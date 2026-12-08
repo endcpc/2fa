@@ -1,69 +1,69 @@
 /**
- * 认证模块
- * 包含认证相关函数
+ * 認證模組
+ * 包含認證相關函式
  */
 
 /**
- * 获取认证相关代码
- * @returns {string} 认证 JavaScript 代码
+ * 取得認證相關程式碼
+ * @returns {string} 認證 JavaScript 程式碼
  */
 export function getAuthCode() {
-	return `    // ========== 认证相关函数 ==========
-    // 注意：现在使用 HttpOnly Cookie 存储 token，不再使用 localStorage
+	return `    // ========== 認證相關函式 ==========
+    // 注意：現在使用 HttpOnly Cookie 儲存 token，不再使用 localStorage
     let loginModalHideTimer = null;
 
-    // 获取存储的令牌（已弃用 - Cookie 自动管理）
+    // 取得儲存的令牌（已棄用 - Cookie 自動管理）
     function getAuthToken() {
-      // Cookie 由浏览器自动管理，前端无需访问
+      // Cookie 由瀏覽器自動管理，前端無需訪問
       return null;
     }
 
-    // 保存令牌（已弃用 - Cookie 自动设置）
+    // 儲存令牌（已棄用 - Cookie 自動設定）
     function saveAuthToken(token, expiresAt = null) {
-      // HttpOnly Cookie 在服务端设置，前端无需操作
-      // 保留此函数仅为向后兼容
+      // HttpOnly Cookie 在服務端設定，前端無需操作
+      // 保留此函式僅為向後相容
     }
 
-    // 清除令牌（已弃用 - Cookie 自动管理）
+    // 清除令牌（已棄用 - Cookie 自動管理）
     function clearAuthToken() {
-      // Cookie 由服务端管理（通过设置过期的 Cookie）
-      // 前端无需手动清除
+      // Cookie 由服務端管理（通過設定過期的 Cookie）
+      // 前端無需手動清除
     }
 
-    // 检查 token 是否即将过期（已弃用）
+    // 檢查 token 是否即將過期（已棄用）
     function isTokenExpiringSoon() {
-      // Cookie 过期由浏览器自动管理
+      // Cookie 過期由瀏覽器自動管理
       return false;
     }
 
-    // 检查 token 是否已过期（已弃用）
+    // 檢查 token 是否已過期（已棄用）
     function isTokenExpired() {
-      // Cookie 过期由浏览器自动管理
+      // Cookie 過期由瀏覽器自動管理
       return false;
     }
 
-    // 刷新 Token
+    // 重新整理 Token
     async function refreshAuthToken() {
-      // Token 由 Cookie 管理，刷新请求会自动携带 Cookie
+      // Token 由 Cookie 管理，重新整理請求會自動攜帶 Cookie
       try {
-        console.log('🔄 正在刷新 Token...');
+        console.log('🔄 正在重新整理 Token...');
         const response = await fetch('/api/refresh-token', {
           method: 'POST',
-          credentials: 'include' // 🍪 自动携带 Cookie
+          credentials: 'include' // 🍪 自動攜帶 Cookie
         });
 
         if (response.ok) {
           const data = await response.json();
           if (data.success) {
-            console.log('✅ Token 刷新成功');
+            console.log('✅ Token 重新整理成功');
             return true;
           }
         }
 
-        console.warn('⚠️ Token 刷新失败');
+        console.warn('⚠️ Token 重新整理失敗');
         return false;
       } catch (error) {
-        console.error('Token 刷新错误:', error);
+        console.error('Token 重新整理錯誤:', error);
         return false;
       }
     }
@@ -78,8 +78,8 @@ export function getAuthCode() {
 
       tokenInput.type = visible ? 'text' : 'password';
       toggleButton.classList.toggle('is-visible', visible);
-      toggleButton.setAttribute('aria-label', visible ? '隐藏密码' : '显示密码');
-      toggleButton.title = visible ? '隐藏密码' : '显示密码';
+      toggleButton.setAttribute('aria-label', visible ? '隱藏密碼' : '顯示密碼');
+      toggleButton.title = visible ? '隱藏密碼' : '顯示密碼';
     }
 
     function toggleLoginPasswordVisibility() {
@@ -92,7 +92,7 @@ export function getAuthCode() {
       setLoginPasswordVisibility(tokenInput.type === 'password');
     }
 
-    // 显示登录模态框
+    // 顯示登入對話框
     function showLoginModal() {
       const modal = document.getElementById('loginModal');
       const tokenInput = document.getElementById('loginToken');
@@ -116,7 +116,7 @@ export function getAuthCode() {
 
       setTimeout(() => tokenInput.focus(), 100);
 
-      // 回车键提交
+      // 回車鍵提交
       tokenInput.onkeypress = function(e) {
         if (e.key === 'Enter') {
           handleLoginSubmit();
@@ -124,7 +124,7 @@ export function getAuthCode() {
       };
     }
 
-    // 隐藏登录模态框
+    // 隱藏登入對話框
     function hideLoginModal() {
       const modal = document.getElementById('loginModal');
       if (!modal) {
@@ -142,14 +142,14 @@ export function getAuthCode() {
       }, 300);
     }
 
-    // 处理登录提交
+    // 處理登入提交
     async function handleLoginSubmit() {
       const tokenInput = document.getElementById('loginToken');
       const errorDiv = document.getElementById('loginError');
       const credential = tokenInput.value.trim();
 
       if (!credential) {
-        errorDiv.textContent = '请输入密码';
+        errorDiv.textContent = '請輸入密碼';
         errorDiv.style.display = 'block';
         return;
       }
@@ -160,78 +160,78 @@ export function getAuthCode() {
           headers: {
             'Content-Type': 'application/json'
           },
-          credentials: 'include', // 🍪 携带 Cookie
+          credentials: 'include', // 🍪 攜帶 Cookie
           body: JSON.stringify({ credential })
         });
 
         const data = await response.json();
 
         if (response.ok && data.success) {
-          // 登录成功 - token 已通过 HttpOnly Cookie 自动设置
+          // 登入成功 - token 已通過 HttpOnly Cookie 自動設定
           hideLoginModal();
 
-          // 显示登录成功信息（包含过期时间）
+          // 顯示登入成功資訊（包含過期時間）
           if (data.expiresIn) {
-            showCenterToast('✅', '登录成功，有效期 ' + data.expiresIn);
+            showCenterToast('✅', '登入成功，有效期 ' + data.expiresIn);
           } else {
-            showCenterToast('✅', '登录成功');
+            showCenterToast('✅', '登入成功');
           }
 
-          // 重新加载密钥列表
+          // 重新載入金鑰列表
           loadSecrets();
         } else {
-          // 登录失败
-          errorDiv.textContent = data.message || '密码错误，请重试';
+          // 登入失敗
+          errorDiv.textContent = data.message || '密碼錯誤，請重試';
           errorDiv.style.display = 'block';
           tokenInput.value = '';
           tokenInput.focus();
         }
       } catch (error) {
-        console.error('登录失败:', error);
-        errorDiv.textContent = '登录失败：' + error.message;
+        console.error('登入失敗:', error);
+        errorDiv.textContent = '登入失敗：' + error.message;
         errorDiv.style.display = 'block';
       }
     }
 
-    // 检查认证状态
+    // 檢查認證狀態
     function checkAuth() {
-      // 🍪 Cookie 认证由服务器验证
-      // 前端无法直接检查 HttpOnly Cookie
-      // 如果 Cookie 无效，API 请求会返回 401，触发登录
-      // 为了更好的用户体验，总是先尝试加载，让服务器决定
+      // 🍪 Cookie 認證由伺服器驗證
+      // 前端無法直接檢查 HttpOnly Cookie
+      // 如果 Cookie 無效，API 請求會返回 401，觸發登入
+      // 為了更好的使用者體驗，總是先嚐試載入，讓伺服器決定
       return true;
     }
     
-    // 定时检查 token 过期（每小时检查一次）
-    // 启动 Token 过期检查（已弃用 - Cookie 自动管理）
+    // 定時檢查 token 過期（每小時檢查一次）
+    // 啟動 Token 過期檢查（已棄用 - Cookie 自動管理）
     function startTokenExpiryCheck() {
-      // HttpOnly Cookie 过期由浏览器自动管理
-      // 保留此函数仅为向后兼容
+      // HttpOnly Cookie 過期由瀏覽器自動管理
+      // 保留此函式僅為向後相容
     }
 
-    // 处理未授权响应
+    // 處理未授權回應
     function handleUnauthorized() {
       clearAuthToken();
 
-      // 清除缓存的密钥数据（安全考虑）
+      // 清除快取的金鑰資料（安全考慮）
       try {
         localStorage.removeItem('2fa-secrets-cache');
       } catch (e) {
-        console.warn('清除缓存失败:', e);
+        console.warn('清除快取失敗:', e);
       }
 
-      showCenterToast('⚠️', '登录已过期，请重新登录');
+      showCenterToast('⚠️', '登入已過期，請重新登入');
       setTimeout(() => {
         showLoginModal();
       }, 1500);
     }
 
-    // 退出登录
+    // 退出登入
     async function logout() {
       let serverSuccess = false;
       let serverErrorMessage = '';
 
-      // 1. 尝试通知服务端清除 Cookie；记录结果但不因失败中止
+      // 1. 嘗試通知服務端清除 Cookie；記錄結果但不因失敗中止
       try {
         const response = await fetch('/api/logout', {
           method: 'POST',
@@ -244,22 +244,22 @@ export function getAuthCode() {
         if (response.ok) {
           serverSuccess = true;
         } else {
-          // 透传服务端错误信息（包括 403 CSRF 拒绝、429 限流等）
+          // 透傳服務端錯誤資訊（包括 403 CSRF 拒絕、429 限流等）
           const data = await response.json().catch(() => ({}));
-          serverErrorMessage = data.message || ('服务器返回 ' + response.status);
-          console.warn('退出登录服务端响应异常:', response.status, serverErrorMessage);
+          serverErrorMessage = data.message || ('伺服器返回 ' + response.status);
+          console.warn('退出登入服務端回應異常:', response.status, serverErrorMessage);
         }
       } catch (error) {
-        // 网络错误不阻塞本地登出；HttpOnly Cookie 由浏览器最终随过期清除
-        console.error('退出登录网络错误:', error);
-        serverErrorMessage = error.message || '网络错误';
+        // 網路錯誤不阻塞本地登出；HttpOnly Cookie 由瀏覽器最終隨過期清除
+        console.error('退出登入網路錯誤:', error);
+        serverErrorMessage = error.message || '網路錯誤';
       }
 
-      // 2. 无论服务端是否确认，都清理本地状态，确保用户视觉上已登出
+      // 2. 無論服務端是否確認，都清理本地狀態，確保使用者視覺上已登出
       try {
         localStorage.removeItem('2fa-secrets-cache');
       } catch (e) {
-        console.warn('清除缓存失败:', e);
+        console.warn('清除快取失敗:', e);
       }
 
       try {
@@ -268,7 +268,7 @@ export function getAuthCode() {
           delete otpIntervals[secretId];
         });
       } catch (e) {
-        console.warn('清除验证码定时器失败:', e);
+        console.warn('清除驗證碼定時器失敗:', e);
       }
 
       secrets = [];
@@ -285,11 +285,11 @@ export function getAuthCode() {
         hideSettingsModal();
       }
 
-      // 3. 反馈给用户
+      // 3. 反饋給使用者
       if (serverSuccess) {
-        showCenterToast('👋', '已退出登录');
+        showCenterToast('👋', '已退出登入');
       } else {
-        showCenterToast('⚠️', '已清除本地登录状态：' + serverErrorMessage);
+        showCenterToast('⚠️', '已清除本地登入狀態：' + serverErrorMessage);
       }
 
       setTimeout(() => {
@@ -303,27 +303,27 @@ export function getAuthCode() {
       window.logout = logout;
     }
 
-    // 为 fetch 请求添加认证（使用 Cookie）并支持自动续期
+    // 為 fetch 請求新增認證（使用 Cookie）並支援自動續期
     async function authenticatedFetch(url, options = {}) {
-      // 🍪 使用 HttpOnly Cookie 进行认证，浏览器自动携带
-      options.credentials = 'include'; // 自动携带 Cookie
+      // 🍪 使用 HttpOnly Cookie 進行認證，瀏覽器自動攜帶
+      options.credentials = 'include'; // 自動攜帶 Cookie
       
       const response = await fetch(url, options);
       
-      // 🔄 自动续期：检查响应头中是否有刷新标记
+      // 🔄 自動續期：檢查回應頭中是否有重新整理標記
       if (response.headers.get('X-Token-Refresh-Needed') === 'true') {
         const remainingDays = response.headers.get('X-Token-Remaining-Days');
-        console.log('⏰ Token 即将过期（剩余 ' + remainingDays + ' 天），正在自动刷新...');
+        console.log('⏰ Token 即將過期（剩餘 ' + remainingDays + ' 天），正在自動重新整理...');
         
-        // 异步刷新 Token（不阻塞当前请求）
+        // 非同步重新整理 Token（不阻塞當前請求）
         refreshAuthToken().then(success => {
           if (success) {
-            console.log('✅ Token 自动续期成功，已延长30天');
+            console.log('✅ Token 自動續期成功，已延長30天');
           } else {
-            console.warn('⚠️  Token 自动续期失败，请稍后重试');
+            console.warn('⚠️  Token 自動續期失敗，請稍後重試');
           }
         }).catch(error => {
-          console.error('❌ Token 自动续期错误:', error);
+          console.error('❌ Token 自動續期錯誤:', error);
         });
       }
       

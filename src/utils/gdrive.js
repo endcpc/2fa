@@ -38,7 +38,7 @@ export function getGoogleDriveDefaultFolderPath() {
 
 export function buildGoogleDriveAuthorizeUrl(env, { redirectUri, state }) {
 	if (!isGoogleDriveOAuthConfigured(env)) {
-		throw new Error('未配置 Google Drive OAuth 凭据');
+		throw new Error('未設定 Google Drive OAuth 憑據');
 	}
 
 	const params = new URLSearchParams({
@@ -79,7 +79,7 @@ export async function fetchGoogleDriveProfile(accessToken) {
 
 	const data = await parseJsonResponse(response);
 	if (!response.ok) {
-		throw new Error(extractProviderError(data, '获取 Google 账户信息失败'));
+		throw new Error(extractProviderError(data, '取得 Google 帳戶資訊失敗'));
 	}
 
 	return {
@@ -103,7 +103,7 @@ export async function getGoogleDriveConfigs(env) {
 
 		return JSON.parse(raw);
 	} catch (error) {
-		logger.error('读取 Google Drive 配置失败', { error: error.message }, error);
+		logger.error('讀取 Google Drive 設定失敗', { error: error.message }, error);
 		throw error;
 	}
 }
@@ -118,7 +118,7 @@ export async function saveGoogleDriveSingleConfig(env, config) {
 	if (config.id) {
 		const index = configs.findIndex((item) => item.id === config.id);
 		if (index === -1) {
-			return { success: false, error: '未找到指定的 Google Drive 目标' };
+			return { success: false, error: '未找到指定的 Google Drive 目標' };
 		}
 
 		configs[index] = {
@@ -145,7 +145,7 @@ export async function deleteGoogleDriveSingleConfig(env, id) {
 	const index = configs.findIndex((item) => item.id === id);
 
 	if (index === -1) {
-		return { success: false, error: '未找到指定的 Google Drive 目标' };
+		return { success: false, error: '未找到指定的 Google Drive 目標' };
 	}
 
 	configs.splice(index, 1);
@@ -171,11 +171,11 @@ export async function pushToAllGoogleDrive(backupKey, backupContent, env) {
 		const enabledConfigs = configs.filter((config) => config.enabled);
 
 		if (enabledConfigs.length === 0) {
-			logger.debug('Google Drive 无已启用目标，跳过推送');
+			logger.debug('Google Drive 無已啟用目標，跳過推送');
 			return null;
 		}
 
-		logger.info('开始推送备份到所有 Google Drive 目标', {
+		logger.info('開始推送備份到所有 Google Drive 目標', {
 			backupKey,
 			totalTargets: enabledConfigs.length,
 		});
@@ -192,7 +192,7 @@ export async function pushToAllGoogleDrive(backupKey, backupContent, env) {
 
 		return { results, successCount, failCount };
 	} catch (error) {
-		logger.warn('Google Drive 推送过程异常', { backupKey, error: error.message });
+		logger.warn('Google Drive 推送過程異常', { backupKey, error: error.message });
 		return null;
 	}
 }
@@ -201,12 +201,12 @@ export async function completeGoogleDriveAuthorization(env, { id, tokenData, pro
 	const configs = await getGoogleDriveConfigs(env);
 	const existing = configs.find((config) => config.id === id);
 	if (!existing) {
-		throw new Error('未找到指定的 Google Drive 目标');
+		throw new Error('未找到指定的 Google Drive 目標');
 	}
 
 	const refreshToken = tokenData.refreshToken || existing.refreshToken;
 	if (!refreshToken) {
-		throw new Error('Google Drive 未返回 refresh token，请删除旧授权后重试');
+		throw new Error('Google Drive 未返回 refresh token，請刪除舊授權後重試');
 	}
 
 	// First-time authorization → enable by default so the user doesn't need to
@@ -229,7 +229,7 @@ export async function completeGoogleDriveAuthorization(env, { id, tokenData, pro
 	});
 
 	if (!result.success) {
-		throw new Error(result.error || '保存 Google Drive 授权信息失败');
+		throw new Error(result.error || '儲存 Google Drive 授權資訊失敗');
 	}
 
 	return result;
@@ -239,18 +239,18 @@ export async function testGoogleDriveConnectionById(env, id) {
 	const configs = await getGoogleDriveConfigs(env);
 	const config = configs.find((item) => item.id === id);
 	if (!config) {
-		throw new Error('未找到指定的 Google Drive 目标');
+		throw new Error('未找到指定的 Google Drive 目標');
 	}
 
 	if (!config.authorized || !config.refreshToken) {
-		throw new Error('Google Drive 目标尚未授权，请重新授权');
+		throw new Error('Google Drive 目標尚未授權，請重新授權');
 	}
 
 	const testContent = JSON.stringify({
 		test: true,
 		provider: 'gdrive',
 		timestamp: new Date().toISOString(),
-		message: '2FA Manager Google Drive 连接测试文件，可安全删除。',
+		message: '2FA Manager Google Drive 連線測試檔案，可安全刪除。',
 	});
 
 	const result = await uploadGoogleDriveFile(GDRIVE_TEST_FILE_NAME, testContent, config, env, {
@@ -264,15 +264,15 @@ export async function testGoogleDriveConnectionById(env, id) {
 		return {
 			success: true,
 			message: config.enabled
-				? 'Google Drive 授权成功，已完成自动连接测试，当前目标保持启用，后续备份会自动推送。'
-				: 'Google Drive 授权成功，已完成自动连接测试。当前目标仍为关闭状态，你可以按需手动启用同步。',
+				? 'Google Drive 授權成功，已完成自動連線測試，當前目標保持啟用，後續備份會自動推送。'
+				: 'Google Drive 授權成功，已完成自動連線測試。當前目標仍為關閉狀態，你可以按需手動啟用同步。',
 		};
 	}
 
 	await saveGoogleDriveSingleConfig(env, { id, enabled: false });
 	return {
 		success: false,
-		message: `Google Drive 授权已保存，但自动连接测试失败：${result.error}`,
+		message: `Google Drive 授權已儲存，但自動連線測試失敗：${result.error}`,
 	};
 }
 
@@ -281,7 +281,7 @@ async function pushToSingleGoogleDrive(backupKey, backupContent, config, env) {
 
 	const result = await uploadGoogleDriveFile(backupKey, backupContent, config, env);
 	if (!result.success) {
-		logger.warn('Google Drive 推送失败', { backupKey, targetName: config.name, error: result.error });
+		logger.warn('Google Drive 推送失敗', { backupKey, targetName: config.name, error: result.error });
 	}
 	return result;
 }
@@ -291,7 +291,7 @@ async function uploadGoogleDriveFile(fileName, fileContent, config, env, options
 
 	try {
 		if (!config.authorized || !config.refreshToken) {
-			throw new Error('Google Drive 目标尚未授权，请重新授权');
+			throw new Error('Google Drive 目標尚未授權，請重新授權');
 		}
 
 		const { accessToken } = await ensureGoogleDriveAccessToken(env, config);
@@ -313,7 +313,7 @@ async function uploadGoogleDriveFile(fileName, fileContent, config, env, options
 
 			const updateData = await parseJsonResponse(updateResponse);
 			if (!updateResponse.ok) {
-				throw new Error(extractProviderError(updateData, `Google Drive 更新文件失败 (${updateResponse.status})`));
+				throw new Error(extractProviderError(updateData, `Google Drive 更新檔案失敗 (${updateResponse.status})`));
 			}
 		} else {
 			const boundary = `2fa-${crypto.randomUUID()}`;
@@ -345,7 +345,7 @@ async function uploadGoogleDriveFile(fileName, fileContent, config, env, options
 
 			const createData = await parseJsonResponse(createResponse);
 			if (!createResponse.ok) {
-				throw new Error(extractProviderError(createData, `Google Drive 上传失败 (${createResponse.status})`));
+				throw new Error(extractProviderError(createData, `Google Drive 上傳失敗 (${createResponse.status})`));
 			}
 		}
 
@@ -388,7 +388,7 @@ async function ensureGoogleDriveAccessToken(env, config) {
 	}
 
 	if (!config.refreshToken) {
-		throw new Error('Google Drive refresh token 不存在，请重新授权');
+		throw new Error('Google Drive refresh token 不存在，請重新授權');
 	}
 
 	const refreshed = await refreshGoogleDriveToken(env, config.refreshToken);
@@ -433,7 +433,7 @@ async function ensureGoogleDriveFolder(accessToken, folderPath) {
 
 		const createData = await parseJsonResponse(createResponse);
 		if (!createResponse.ok) {
-			throw new Error(extractProviderError(createData, `创建 Google Drive 目录失败: ${segment}`));
+			throw new Error(extractProviderError(createData, `建立 Google Drive 目錄失敗: ${segment}`));
 		}
 
 		parentId = createData.id;
@@ -459,7 +459,7 @@ async function findGoogleDriveFolder(accessToken, parentId, folderName) {
 
 	const data = await parseJsonResponse(response);
 	if (!response.ok) {
-		throw new Error(extractProviderError(data, `读取 Google Drive 目录失败: ${folderName}`));
+		throw new Error(extractProviderError(data, `讀取 Google Drive 目錄失敗: ${folderName}`));
 	}
 
 	return (data.files || [])[0] || null;
@@ -482,7 +482,7 @@ async function findGoogleDriveFile(accessToken, parentId, fileName) {
 
 	const data = await parseJsonResponse(response);
 	if (!response.ok) {
-		throw new Error(extractProviderError(data, `查找 Google Drive 文件失败: ${fileName}`));
+		throw new Error(extractProviderError(data, `查詢 Google Drive 檔案失敗: ${fileName}`));
 	}
 
 	return (data.files || [])[0] || null;
@@ -490,7 +490,7 @@ async function findGoogleDriveFile(accessToken, parentId, fileName) {
 
 async function exchangeGoogleDriveToken(env, params) {
 	if (!isGoogleDriveOAuthConfigured(env)) {
-		throw new Error('未配置 Google Drive OAuth 凭据');
+		throw new Error('未設定 Google Drive OAuth 憑據');
 	}
 
 	const body = new URLSearchParams({
@@ -509,7 +509,7 @@ async function exchangeGoogleDriveToken(env, params) {
 
 	const data = await parseJsonResponse(response);
 	if (!response.ok) {
-		throw new Error(extractProviderError(data, 'Google Drive token 交换失败'));
+		throw new Error(extractProviderError(data, 'Google Drive token 交換失敗'));
 	}
 
 	return normalizeGoogleTokenData(data);
@@ -567,19 +567,19 @@ function translateGoogleDriveError(data) {
 		reasons.includes('INSUFFICIENTPERMISSIONS') ||
 		reasons.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT')
 	) {
-		return 'Google Drive 已授权，但当前授权不包含网盘写入权限。请在 Google Cloud 控制台的数据访问中添加 drive.file 权限范围，然后到 Google 账号权限页面删除旧授权，最后回到本应用重新授权。';
+		return 'Google Drive 已授權，但當前授權不包含網盤寫入許可權。請在 Google Cloud 控制台的資料訪問中新增 drive.file 許可權範圍，然後到 Google 帳號許可權頁面刪除舊授權，最後回到本應用重新授權。';
 	}
 
 	if (/access not configured/i.test(message) || /api has not been used/i.test(message) || reasons.includes('ACCESSNOTCONFIGURED')) {
-		return 'Google Drive API 尚未启用。请到 Google Cloud Console 中启用 Google Drive API 后再重试。';
+		return 'Google Drive API 尚未啟用。請到 Google Cloud Console 中啟用 Google Drive API 後再重試。';
 	}
 
 	if (/invalid_grant/i.test(message) || /token has been expired or revoked/i.test(message)) {
-		return 'Google Drive 授权已失效或已被撤销，请重新授权。';
+		return 'Google Drive 授權已失效或已被撤銷，請重新授權。';
 	}
 
 	if (status === 'PERMISSION_DENIED' && /drive/i.test(message)) {
-		return 'Google Drive 拒绝了当前操作。请检查当前账号是否有目标目录权限，并确认授权未失效。';
+		return 'Google Drive 拒絕了當前操作。請檢查當前帳號是否有目標目錄許可權，並確認授權未失效。';
 	}
 
 	return null;

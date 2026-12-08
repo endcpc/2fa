@@ -1,40 +1,40 @@
 ﻿/**
- * Core 核心业务逻辑模块
- * 包含密钥管理、OTP生成、二维码、备份等所有核心功能
+ * Core 核心業務邏輯模組
+ * 包含金鑰管理、OTP生成、QR 碼、備份等所有核心功能
  */
 
 import { SERVICE_LOGOS } from '../config/serviceLogos.js';
 
 /**
- * 获取 Core 相关代码
- * @returns {string} Core JavaScript 代码
+ * 取得 Core 相關程式碼
+ * @returns {string} Core JavaScript 程式碼
  */
 export function getCoreCode() {
-	// 将 SERVICE_LOGOS 配置序列化为客户端代码
+	// 將 SERVICE_LOGOS 設定序列化為客戶端程式碼
 	const serviceLogosJSON = JSON.stringify(SERVICE_LOGOS, null, 2);
 
-	return `    // ========== Service Logos 配置 ==========
-    // 服务名称到域名的映射数据（从 serviceLogos.js 导入）
+	return `    // ========== Service Logos 設定 ==========
+    // 服務名稱到域名的對映資料（從 serviceLogos.js 匯入）
     const SERVICE_LOGOS = ${serviceLogosJSON};
 
-    // ========== Service Logo 处理逻辑（唯一实现） ==========
-    // 注意：逻辑只在客户端实现，服务器端的 serviceLogos.js 只是纯数据配置
+    // ========== Service Logo 處理邏輯（唯一實現） ==========
+    // 注意：邏輯只在客戶端實現，伺服器端的 serviceLogos.js 只是純資料設定
 
     /**
-     * 将服务名拆分为单词数组（处理空格、连字符、点号等分隔符）
+     * 將服務名拆分為單詞陣列（處理空格、連字元、點號等分隔符）
      * @param {string} text - 文本
-     * @returns {string[]} 单词数组
+     * @returns {string[]} 單詞陣列
      */
     function splitWords(text) {
-      // 将连字符放在字符类最后，避免被解析为范围运算符
+      // 將連字元放在字元類最後，避免被解析為範圍運算子
       return text.toLowerCase().trim().split(/[\\\\s._-]+/).filter(Boolean);
     }
 
     /**
-     * 检查 keyWords 是否是 serviceWords 的连续子序列
+     * 檢查 keyWords 是否是 serviceWords 的連續子序列
      * 例如：['google', 'drive'] 匹配 ['google', 'drive', 'backup']
-     * @param {string[]} serviceWords - 服务名单词数组
-     * @param {string[]} keyWords - 键名单词数组
+     * @param {string[]} serviceWords - 服務名單詞陣列
+     * @param {string[]} keyWords - 鍵名單詞陣列
      * @returns {boolean} 是否匹配
      */
     function isWordSequenceMatch(serviceWords, keyWords) {
@@ -54,8 +54,8 @@ export function getCoreCode() {
     }
 
     /**
-     * 根据服务名称获取对应的 logo URL
-     * @param {string} serviceName - 服务名称
+     * 根據服務名稱取得對應的 logo URL
+     * @param {string} serviceName - 服務名稱
      * @returns {string|null} Logo URL 或 null
      */
     function getServiceLogo(serviceName) {
@@ -63,56 +63,56 @@ export function getCoreCode() {
 
       const normalizedName = serviceName.toLowerCase().trim();
 
-      // 1. 精确匹配（最快）
+      // 1. 精確匹配（最快）
       if (SERVICE_LOGOS[normalizedName]) {
         return \`/api/favicon/\${SERVICE_LOGOS[normalizedName]}\`;
       }
 
-      // 2. 单词序列匹配（处理 "Google Drive Backup" 匹配 "google drive" 等场景）
+      // 2. 單詞序列匹配（處理 "Google Drive Backup" 匹配 "google drive" 等場景）
       const serviceWords = splitWords(serviceName);
 
       for (const [key, domain] of Object.entries(SERVICE_LOGOS)) {
         const keyWords = splitWords(key);
 
-        // 检查 key 的单词是否作为连续子序列出现在服务名中
+        // 檢查 key 的單詞是否作為連續子序列出現在服務名中
         if (isWordSequenceMatch(serviceWords, keyWords)) {
           return \`/api/favicon/\${domain}\`;
         }
       }
 
-      // 3. 未找到匹配，返回 null（将显示首字母图标）
+      // 3. 未找到匹配，返回 null（將顯示首字母圖示）
       return null;
     }
 
-    // ========== 原有函数 ==========
+    // ========== 原有函式 ==========
 
-    // 客户端验证Base32密钥格式
+    // 客戶端驗證Base32金鑰格式
     function validateBase32(secret) {
       const base32Regex = /^[A-Z2-7]+=*$/;
       return base32Regex.test(secret.toUpperCase()) && secret.length >= 8;
     }
 
-    // 页面加载时获取密钥列表
+    // 頁面載入時取得金鑰列表
     document.addEventListener('DOMContentLoaded', function() {
-        // 先检查认证状态
+        // 先檢查認證狀態
         if (checkAuth()) {
           loadSecrets();
-          // Cookie 过期由浏览器自动管理，无需定时检查
+          // Cookie 過期由瀏覽器自動管理，無需定時檢查
         }
         initTheme();
         
-        // 恢复用户的排序选择
+        // 恢復使用者的排序選擇
         restoreSortPreference();
 
-        // 排序 popover 外部点击 / Escape 关闭
+        // 排序 popover 外部點選 / Escape 關閉
         if (typeof initSortDropdownOutsideClose === 'function') {
           initSortDropdownOutsideClose();
         }
 
-        // 页面加载后立即刷新所有OTP，确保时间同步
+        // 頁面載入後立即重新整理所有OTP，確保時間同步
         setTimeout(() => {
           if (secrets && secrets.length > 0) {
-            console.log('页面加载完成，立即刷新所有OTP');
+            console.log('頁面載入完成，立即重新整理所有OTP');
             secrets.forEach(secret => {
               updateOTP(secret.id);
             });
@@ -120,7 +120,7 @@ export function getCoreCode() {
         }, 500);
       });
 
-    // 加载密钥列表
+    // 載入金鑰列表
     async function loadSecrets() {
       const CACHE_KEY = '2fa-secrets-cache';
       try {
@@ -132,53 +132,53 @@ export function getCoreCode() {
         }
 
         if (!response.ok) {
-          throw new Error('加载失败: ' + response.statusText);
+          throw new Error('載入失敗: ' + response.statusText);
         }
 
         secrets = await response.json();
 
-        // 成功获取数据后，保存到 localStorage 作为缓存
+        // 成功取得資料後，儲存到 localStorage 作為快取
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify({
             data: secrets,
             timestamp: Date.now()
           }));
         } catch (e) {
-          console.warn('缓存数据失败:', e);
+          console.warn('快取資料失敗:', e);
         }
 
         await renderSecrets();
       } catch (error) {
-        console.error('加载密钥失败:', error);
+        console.error('載入金鑰失敗:', error);
 
-        // 尝试从缓存中读取数据
+        // 嘗試從快取中讀取資料
         try {
           const cached = localStorage.getItem(CACHE_KEY);
           if (cached) {
             const { data, timestamp } = JSON.parse(cached);
             secrets = data;
 
-            // 显示缓存数据
+            // 顯示快取資料
             await renderSecrets();
 
-            // 提示用户正在使用缓存数据
-            const cacheTime = new Date(timestamp).toLocaleString('zh-CN');
-            showCenterToast('💾', '网络异常，显示缓存数据（' + cacheTime + '）');
+            // 提示使用者正在使用快取資料
+            const cacheTime = new Date(timestamp).toLocaleString('zh-TW');
+            showCenterToast('💾', '網路異常，顯示快取資料（' + cacheTime + '）');
 
-            console.log('使用缓存数据，缓存时间:', cacheTime);
+            console.log('使用快取資料，快取時間:', cacheTime);
             return;
           }
         } catch (e) {
-          console.warn('读取缓存失败:', e);
+          console.warn('讀取快取失敗:', e);
         }
 
-        // 既没有网络数据也没有缓存数据，显示空状态
+        // 既沒有網路資料也沒有快取資料，顯示空狀態
         document.getElementById('loading').style.display = 'none';
         document.getElementById('emptyState').style.display = 'block';
       }
     }
 
-    // 渲染密钥列表
+    // 渲染金鑰列表
     async function renderSecrets() {
       filteredSecrets = [...secrets];
       const searchInput = document.getElementById('searchInput');
@@ -189,7 +189,7 @@ export function getCoreCode() {
       }
     }
 
-    // 获取服务商颜色
+    // 取得服務商顏色
     function getServiceColor(serviceName) {
       const colors = [
         '#007bff', '#28a745', '#dc3545', '#ffc107', '#17a2b8',
@@ -205,13 +205,13 @@ export function getCoreCode() {
       return colors[Math.abs(hash) % colors.length];
     }
 
-    // 创建密钥卡片
+    // 建立金鑰卡片
     function createSecretCard(secret) {
       const logoUrl = getServiceLogo(secret.name);
       const isHOTP = secret.type && secret.type.toUpperCase() === 'HOTP';
 
-      return '<div class="secret-card" onclick="copyOTPFromCard(event, &quot;' + secret.id + '&quot;)" title="点击卡片复制验证码">' +
-        // TOTP 显示进度条，HOTP 不显示
+      return '<div class="secret-card" onclick="copyOTPFromCard(event, &quot;' + secret.id + '&quot;)" title="點選卡片複製驗證碼">' +
+        // TOTP 顯示進度條，HOTP 不顯示
         (isHOTP ? '' :
           '<div class="progress-top">' +
             '<div class="progress-top-fill" id="progress-' + secret.id + '"></div>' +
@@ -229,28 +229,28 @@ export function getCoreCode() {
             '<div class="secret-text">' +
             '<h3>' + secret.name + (isHOTP ? ' <span style="font-size: 11px; color: var(--text-tertiary); font-weight: 500;">[HOTP]</span>' : '') + '</h3>' +
             (secret.account ? '<p>' + secret.account + '</p>' : '') +
-            (isHOTP ? '<p style="font-size: 11px; color: var(--text-tertiary); margin-top: 2px;">计数器: ' + (secret.counter || 0) + '</p>' : '') +
+            (isHOTP ? '<p style="font-size: 11px; color: var(--text-tertiary); margin-top: 2px;">計數器: ' + (secret.counter || 0) + '</p>' : '') +
             '</div>' +
           '</div>' +
           '<div class="card-menu" onclick="event.stopPropagation(); toggleCardMenu(&quot;' + secret.id + '&quot;)">' +
             '<div class="menu-dots">⋮</div>' +
             '<div class="card-menu-dropdown" id="menu-' + secret.id + '">' +
-              '<div class="menu-item" onclick="event.stopPropagation(); showQRCode(&quot;' + secret.id + '&quot;); closeAllCardMenus();">二维码</div>' +
-              '<div class="menu-item" onclick="event.stopPropagation(); copyOTPAuthURL(&quot;' + secret.id + '&quot;); closeAllCardMenus();">复制链接</div>' +
-              '<div class="menu-item" onclick="event.stopPropagation(); editSecret(&quot;' + secret.id + '&quot;); closeAllCardMenus();">编辑</div>' +
-              '<div class="menu-item menu-item-danger" onclick="event.stopPropagation(); deleteSecret(&quot;' + secret.id + '&quot;); closeAllCardMenus();">删除</div>' +
+              '<div class="menu-item" onclick="event.stopPropagation(); showQRCode(&quot;' + secret.id + '&quot;); closeAllCardMenus();">QR 碼</div>' +
+              '<div class="menu-item" onclick="event.stopPropagation(); copyOTPAuthURL(&quot;' + secret.id + '&quot;); closeAllCardMenus();">複製連結</div>' +
+              '<div class="menu-item" onclick="event.stopPropagation(); editSecret(&quot;' + secret.id + '&quot;); closeAllCardMenus();">編輯</div>' +
+              '<div class="menu-item menu-item-danger" onclick="event.stopPropagation(); deleteSecret(&quot;' + secret.id + '&quot;); closeAllCardMenus();">刪除</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="otp-preview">' +
           '<div class="otp-main">' +
             '<div class="otp-code-container">' +
-              '<div class="otp-code" id="otp-' + secret.id + '" onclick="event.stopPropagation(); copyOTP(&quot;' + secret.id + '&quot;)" title="点击复制验证码">------</div>' +
+              '<div class="otp-code" id="otp-' + secret.id + '" onclick="event.stopPropagation(); copyOTP(&quot;' + secret.id + '&quot;)" title="點選複製驗證碼">------</div>' +
             '</div>' +
-            // HOTP 不显示"下一个"验证码（因为不是时间基准）
+            // HOTP 不顯示"下一個"驗證碼（因為不是時間基準）
             (isHOTP ? '' :
-              '<div class="otp-next-container" onclick="event.stopPropagation(); copyNextOTP(&quot;' + secret.id + '&quot;)" title="点击复制下一个验证码">' +
-                '<div class="otp-next-label">下一个</div>' +
+              '<div class="otp-next-container" onclick="event.stopPropagation(); copyNextOTP(&quot;' + secret.id + '&quot;)" title="點選複製下一個驗證碼">' +
+                '<div class="otp-next-label">下一個</div>' +
                 '<div class="otp-next-code" id="next-otp-' + secret.id + '">------</div>' +
               '</div>'
             ) +
@@ -259,7 +259,7 @@ export function getCoreCode() {
       '</div>';
     }
 
-    // 渲染过滤后的密钥列表
+    // 渲染過濾後的金鑰列表
     async function renderFilteredSecrets() {
       const loading = document.getElementById('loading');
       const secretsList = document.getElementById('secretsList');
@@ -271,9 +271,9 @@ export function getCoreCode() {
         secretsList.style.display = 'none';
         emptyState.innerHTML =
           '<div class="icon">🔍</div>' +
-          '<h3>未找到匹配的密钥</h3>' +
-          '<p>尝试使用不同的关键字搜索</p>' +
-          '<button style="margin-top: 15px; padding: 8px 16px; background: #3498db; color: white; border: none; border-radius: 6px; cursor: pointer;" onclick="clearSearch()">清除搜索</button>';
+          '<h3>未找到匹配的金鑰</h3>' +
+          '<p>嘗試使用不同的關鍵字搜尋</p>' +
+          '<button style="margin-top: 15px; padding: 8px 16px; background: #3498db; color: white; border: none; border-radius: 6px; cursor: pointer;" onclick="clearSearch()">清除搜尋</button>';
         emptyState.style.display = 'block';
         return;
       }
@@ -282,11 +282,11 @@ export function getCoreCode() {
         secretsList.style.display = 'none';
         emptyState.innerHTML =
           '<div class="icon">🔑</div>' +
-          '<h3>还没有密钥</h3>' +
-          '<p>点击上方按钮添加您的第一个2FA密钥</p>' +
+          '<h3>還沒有金鑰</h3>' +
+          '<p>點選上方按鈕新增您的第一個2FA金鑰</p>' +
           '<div style="margin-top: 20px; font-size: 12px; color: #95a5a6;">' +
-          '快捷键：Ctrl+D 调试模式 | Ctrl+R 刷新验证码<br>' +
-          '数据存储：Cloudflare Workers KV' +
+          '快捷鍵：Ctrl+D 除錯模式 | Ctrl+R 重新整理驗證碼<br>' +
+          '資料儲存：Cloudflare Workers KV' +
           '</div>';
         emptyState.style.display = 'block';
         return;
@@ -295,25 +295,25 @@ export function getCoreCode() {
       emptyState.style.display = 'none';
       secretsList.style.display = 'grid';
 
-      // 应用排序
+      // 應用排序
       const sortedSecrets = sortSecrets(filteredSecrets, currentSortType);
 
       secretsList.innerHTML = sortedSecrets.map(secret => createSecretCard(secret)).join('');
 
-      // 🚀 性能优化：并发计算所有OTP
+      // 🚀 效能最佳化：併發計算所有OTP
       const perfStart = performance.now();
 
-      // 并发计算所有密钥的OTP（等待全部完成）
+      // 併發計算所有金鑰的OTP（等待全部完成）
       await Promise.all(
         sortedSecrets.map(secret => updateOTP(secret.id))
       );
 
-      // 性能监控日志
+      // 效能監控日誌
       const perfEnd = performance.now();
       const duration = (perfEnd - perfStart).toFixed(2);
-      console.log('[性能优化] ' + sortedSecrets.length + '个密钥的OTP并发计算完成，耗时: ' + duration + 'ms');
+      console.log('[效能最佳化] ' + sortedSecrets.length + '個金鑰的OTP併發計算完成，耗時: ' + duration + 'ms');
 
-      // OTP计算完成后再启动定时器
+      // OTP計算完成後再啟動定時器
       sortedSecrets.forEach(secret => {
         startOTPInterval(secret.id);
       });
@@ -328,9 +328,9 @@ export function getCoreCode() {
       });
     }
 
-    // 从卡片点击复制OTP验证码
+    // 從卡片點選複製OTP驗證碼
     async function copyOTPFromCard(event, secretId) {
-      // 检查点击的目标元素，避免在点击交互元素时触发
+      // 檢查點選的目標元素，避免在點選互動元素時觸發
       const target = event.target;
       const isInteractiveElement = target.closest('.card-menu') || 
                                    target.closest('.otp-code') || 
@@ -338,18 +338,18 @@ export function getCoreCode() {
                                    target.closest('.secret-actions') ||
                                    target.closest('.action-btn');
       
-      // 如果点击的是交互元素，不执行复制
+      // 如果點選的是互動元素，不執行復制
       if (isInteractiveElement) {
         return;
       }
       
-      // 执行复制操作
+      // 執行復制操作
       await copyOTP(secretId);
     }
 
-    // 复制OTP验证码
+    // 複製OTP驗證碼
     async function copyOTP(secretId) {
-      // 关闭所有打开的卡片菜单
+      // 關閉所有開啟的卡片選單
       closeAllCardMenus();
 
       const otpElement = document.getElementById('otp-' + secretId);
@@ -374,13 +374,13 @@ export function getCoreCode() {
 
     function showOTPCopyFeedback(secretId) {
       const secret = secrets.find(s => s.id === secretId);
-      const serviceName = secret ? secret.name : '验证码';
+      const serviceName = secret ? secret.name : '驗證碼';
       
-      showCenterToast('✅', serviceName + ' 验证码已复制到剪贴板');
+      showCenterToast('✅', serviceName + ' 驗證碼已複製到剪貼簿');
     }
 
     async function copyNextOTP(secretId) {
-      // 关闭所有打开的卡片菜单
+      // 關閉所有開啟的卡片選單
       closeAllCardMenus();
 
       const nextOtpElement = document.getElementById('next-otp-' + secretId);
@@ -405,21 +405,21 @@ export function getCoreCode() {
 
     function showNextOTPCopyFeedback(secretId) {
       const secret = secrets.find(s => s.id === secretId);
-      const serviceName = secret ? secret.name : '验证码';
+      const serviceName = secret ? secret.name : '驗證碼';
 
-      showCenterToast('⏭️', serviceName + ' 下一个验证码已复制到剪贴板');
+      showCenterToast('⏭️', serviceName + ' 下一個驗證碼已複製到剪貼簿');
     }
 
-    // 复制OTP链接（otpauth://格式）
+    // 複製OTP連結（otpauth://格式）
     async function copyOTPAuthURL(secretId) {
       const secret = secrets.find(s => s.id === secretId);
       if (!secret) {
-        showCenterToast('❌', '未找到密钥');
+        showCenterToast('❌', '未找到金鑰');
         return;
       }
 
       try {
-        // 构建标签
+        // 建置標籤
         const serviceName = secret.name.trim();
         const accountName = secret.account ? secret.account.trim() : '';
         let label;
@@ -429,7 +429,7 @@ export function getCoreCode() {
           label = encodeURIComponent(serviceName);
         }
 
-        // 根据类型构建不同的参数
+        // 根據類型建置不同的引數
         const type = secret.type || 'TOTP';
         let params;
 
@@ -455,20 +455,20 @@ export function getCoreCode() {
             break;
         }
 
-        // 根据类型选择正确的scheme
+        // 根據類型選擇正確的scheme
         const scheme = type.toUpperCase() === 'HOTP' ? 'hotp' : 'totp';
         const otpauthURL = 'otpauth://' + scheme + '/' + label + '?' + params.toString();
 
-        // 复制到剪贴板
+        // 複製到剪貼簿
         await navigator.clipboard.writeText(otpauthURL);
-        showCenterToast('🔗', secret.name + ' 链接已复制到剪贴板');
+        showCenterToast('🔗', secret.name + ' 連結已複製到剪貼簿');
       } catch (err) {
-        console.error('复制链接失败:', err);
-        showCenterToast('❌', '复制链接失败: ' + err.message);
+        console.error('複製連結失敗:', err);
+        showCenterToast('❌', '複製連結失敗: ' + err.message);
       }
     }
 
-    // 切换卡片菜单
+    // 切換卡片選單
     function toggleCardMenu(secretId) {
       const dropdown = document.getElementById('menu-' + secretId);
       if (!dropdown) return;
@@ -497,27 +497,27 @@ export function getCoreCode() {
     });
 
 
-    // 编辑密钥
+    // 編輯金鑰
     function editSecret(id) {
       const secret = secrets.find(s => s.id === id);
       if (!secret) return;
       
       editingId = id;
-      document.getElementById('modalTitle').textContent = '编辑密钥';
+      document.getElementById('modalTitle').textContent = '編輯金鑰';
       document.getElementById('submitBtn').textContent = '更新';
       document.getElementById('secretId').value = id;
       document.getElementById('secretName').value = secret.name;
       document.getElementById('secretService').value = secret.account || '';
       document.getElementById('secretKey').value = secret.secret;
       
-      // 填充高级参数
+      // 填充高階引數
       document.getElementById('secretType').value = secret.type || 'TOTP';
       document.getElementById('secretDigits').value = secret.digits || 6;
       document.getElementById('secretPeriod').value = secret.period || 30;
       document.getElementById('secretAlgorithm').value = secret.algorithm || 'SHA1';
       document.getElementById('secretCounter').value = secret.counter || 0;
       
-      // 如果有非默认的高级参数，显示高级选项
+      // 如果有非預設的高階引數，顯示進階選項
       const hasAdvancedOptions = (secret.type && secret.type !== 'TOTP') ||
                                 (secret.digits && secret.digits !== 6) || 
                                 (secret.period && secret.period !== 30) || 
@@ -544,9 +544,9 @@ export function getCoreCode() {
       if (!secret) return;
 
       const confirmed = await showConfirmDialog({
-        title: '删除密钥',
-        message: '确定要删除 "' + secret.name + '" 吗？\\n该操作无法撤销。',
-        confirmText: '删除',
+        title: '刪除金鑰',
+        message: '確定要刪除 "' + secret.name + '" 嗎？\\n該操作無法撤銷。',
+        confirmText: '刪除',
         cancelText: '取消',
         danger: true
       });
@@ -554,10 +554,10 @@ export function getCoreCode() {
         return;
       }
 
-      // 🔒 删除操作也使用队列，避免与编辑操作产生竞态条件
+      // 🔒 刪除操作也使用佇列，避免與編輯操作產生競態條件
       saveQueue = saveQueue.then(async () => {
         try {
-          console.log('🗑️ [保存队列] 提交删除请求:', secret.name);
+          console.log('🗑️ [儲存佇列] 提交刪除請求:', secret.name);
 
           const response = await authenticatedFetch('/api/secrets/' + id, {
             method: 'DELETE'
@@ -566,16 +566,16 @@ export function getCoreCode() {
           if (response.ok) {
             const result = await response.json();
 
-            // 检查是否为离线排队响应
+            // 檢查是否為離線排隊回應
             if (result.queued && result.offline) {
-              console.log('📥 [离线模式] 删除操作已排队，等待同步:', result.operationId);
-              showCenterToast('📥', result.message || '操作已保存，网络恢复后自动同步');
+              console.log('📥 [離線模式] 刪除操作已排隊，等待同步:', result.operationId);
+              showCenterToast('📥', result.message || '操作已儲存，網路恢復後自動同步');
 
-              // 离线模式下，暂时不更新本地状态，等待同步完成后由 PWA 模块刷新
+              // 離線模式下，暫時不更新本地狀態，等待同步完成後由 PWA 模組重新整理
               return;
             }
 
-            // 正常在线响应，立即删除本地数据
+            // 正常線上回應，立即刪除本地資料
             secrets = secrets.filter(s => s.id !== id);
             await renderSecrets();
 
@@ -584,50 +584,50 @@ export function getCoreCode() {
               delete otpIntervals[id];
             }
 
-            console.log('✅ [保存队列] 删除成功:', secret.name);
+            console.log('✅ [儲存佇列] 刪除成功:', secret.name);
           } else {
-            showCenterToast('❌', '删除失败，请重试');
+            showCenterToast('❌', '刪除失敗，請重試');
           }
         } catch (error) {
-          console.error('❌ [保存队列] 删除失败:', error);
-          showCenterToast('❌', '删除失败：' + error.message);
+          console.error('❌ [儲存佇列] 刪除失敗:', error);
+          showCenterToast('❌', '刪除失敗：' + error.message);
         }
       }).catch(err => {
-        console.error('❌ [保存队列] 队列执行错误:', err);
+        console.error('❌ [儲存佇列] 佇列執行錯誤:', err);
       });
     }
     
-    // 二维码解析工具
+    // QR 碼解析工具
     function showQRScanAndDecode() {
       hideToolsModal();
       showQRDecodeModal();
     }
     
-    // 二维码生成工具
+    // QR 碼生成工具
     function showQRGenerateTool() {
       hideToolsModal();
       showQRGenerateModal();
     }
     
-    // Base32编解码工具
+    // Base32編解碼工具
     function showBase32Tool() {
       hideToolsModal();
       showBase32Modal();
     }
     
-    // 时间戳工具
+    // 時間戳工具
     function showTimestampTool() {
       hideToolsModal();
       showTimestampModal();
     }
     
-    // 密钥检查器
+    // 金鑰檢查器
     function showKeyCheckTool() {
       hideToolsModal();
       showKeyCheckModal();
     }
     
-    // 密钥生成器
+    // 金鑰生成器
     function showKeyGeneratorTool() {
       hideToolsModal();
       showKeyGeneratorModal();
@@ -640,7 +640,7 @@ export function getCoreCode() {
       const account = document.getElementById('secretService').value.trim();
       const secret = document.getElementById('secretKey').value.trim().toUpperCase();
 
-      // 获取高级参数
+      // 取得高階引數
       const type = document.getElementById('secretType').value || 'TOTP';
       const digits = parseInt(document.getElementById('secretDigits').value) || 6;
       const period = parseInt(document.getElementById('secretPeriod').value) || 30;
@@ -648,18 +648,18 @@ export function getCoreCode() {
       const counter = parseInt(document.getElementById('secretCounter').value) || 0;
 
       if (!name || !secret) {
-        showCenterToast('❌', '请填写服务名称和密钥');
+        showCenterToast('❌', '請填寫服務名稱和金鑰');
         return;
       }
 
       const submitBtn = document.getElementById('submitBtn');
       const originalText = submitBtn.textContent;
-      submitBtn.textContent = '保存中...';
+      submitBtn.textContent = '儲存中...';
       submitBtn.disabled = true;
 
-      // 🔒 关键修复：使用队列确保保存操作串行执行，避免并发覆盖
-      // 当快速连续编辑多个密钥时，后端的读-修改-写操作会产生race condition
-      // 通过Promise链式调用，确保前一个保存完成后再执行下一个
+      // 🔒 關鍵修復：使用佇列確保儲存操作序列執行，避免併發覆蓋
+      // 當快速連續編輯多個金鑰時，後端的讀-修改-寫操作會產生race condition
+      // 通過Promise鏈式呼叫，確保前一個儲存完成後再執行下一個
       saveQueue = saveQueue.then(async () => {
         try {
           let response;
@@ -675,7 +675,7 @@ export function getCoreCode() {
           };
 
           const action = editingId ? '更新' : '新增';
-          console.log('🔄 [保存队列] 提交保存请求:', action, name, { period, digits, algorithm });
+          console.log('🔄 [儲存佇列] 提交儲存請求:', action, name, { period, digits, algorithm });
 
           if (editingId) {
             response = await authenticatedFetch('/api/secrets/' + editingId, {
@@ -694,24 +694,24 @@ export function getCoreCode() {
           if (response.ok) {
             const result = await response.json();
 
-            // 检查是否为离线排队响应
+            // 檢查是否為離線排隊回應
             if (result.queued && result.offline) {
-              console.log('📥 [离线模式] 操作已排队，等待同步:', result.operationId);
-              showCenterToast('📥', result.message || '操作已保存，网络恢复后自动同步');
+              console.log('📥 [離線模式] 操作已排隊，等待同步:', result.operationId);
+              showCenterToast('📥', result.message || '操作已儲存，網路恢復後自動同步');
 
-              // 离线模式下，暂时不更新本地状态，等待同步完成后由 PWA 模块刷新
+              // 離線模式下，暫時不更新本地狀態，等待同步完成後由 PWA 模組重新整理
               hideSecretModal();
               return;
             }
 
-            // 正常在线响应，更新本地状态
-            console.log('✅ [保存队列] 保存成功:', result.data ? result.data.secret.name : result.name, '- period:', result.data ? result.data.secret.period : result.period);
+            // 正常線上回應，更新本地狀態
+            console.log('✅ [儲存佇列] 儲存成功:', result.data ? result.data.secret.name : result.name, '- period:', result.data ? result.data.secret.period : result.period);
 
             if (editingId) {
               const index = secrets.findIndex(s => s.id === editingId);
               if (index !== -1) {
                 secrets[index] = result.data ? result.data.secret : result;
-                console.log('✅ [本地更新] 密钥已更新:', secrets[index].name, '- period:', secrets[index].period);
+                console.log('✅ [本地更新] 金鑰已更新:', secrets[index].name, '- period:', secrets[index].period);
               }
             } else {
               secrets.push(result.data ? result.data.secret : result);
@@ -721,26 +721,26 @@ export function getCoreCode() {
             hideSecretModal();
           } else {
             const error = await response.json();
-            const errorMessage = error.message || error.error || '保存失败，请重试';
+            const errorMessage = error.message || error.error || '儲存失敗，請重試';
             showCenterToast('❌', errorMessage);
           }
         } catch (error) {
-          console.error('❌ [保存队列] 保存失败:', error);
-          showCenterToast('❌', '保存失败：' + error.message);
+          console.error('❌ [儲存佇列] 儲存失敗:', error);
+          showCenterToast('❌', '儲存失敗：' + error.message);
         } finally {
           submitBtn.textContent = originalText;
           submitBtn.disabled = false;
         }
       }).catch(err => {
-        // 队列执行失败的最终兜底
-        console.error('❌ [保存队列] 队列执行错误:', err);
+        // 佇列執行失敗的最終兜底
+        console.error('❌ [儲存佇列] 佇列執行錯誤:', err);
         submitBtn.textContent = originalText;
         submitBtn.disabled = false;
       });
     }
 
 
-    // 键盘快捷键
+    // 鍵盤快捷鍵
     document.addEventListener('keydown', function(e) {
       if (e.key === 'Escape') {
         hideSecretModal();
@@ -765,7 +765,7 @@ export function getCoreCode() {
           'border-radius: 6px;' +
           'z-index: 9999;' +
           'font-size: 14px;';
-        debugInfo.textContent = '调试模式: ' + (debugMode ? '开启' : '关闭');
+        debugInfo.textContent = '除錯模式: ' + (debugMode ? '開啟' : '關閉');
         document.body.appendChild(debugInfo);
         
         setTimeout(() => {
@@ -793,7 +793,7 @@ export function getCoreCode() {
           'border-radius: 6px;' +
           'z-index: 9999;' +
           'font-size: 14px;';
-        refreshInfo.textContent = '已手动刷新所有验证码';
+        refreshInfo.textContent = '已手動重新整理所有驗證碼';
         document.body.appendChild(refreshInfo);
         
         setTimeout(() => {
@@ -804,26 +804,26 @@ export function getCoreCode() {
       }
     });
 
-    // 页面卸载时清理定时器
+    // 頁面解除安裝時清理定時器
     window.addEventListener('beforeunload', function() {
       Object.values(otpIntervals).forEach(interval => {
         clearInterval(interval);
       });
     });
 
-    // 🛡️ 安全机制：定期检查所有验证码是否需要更新
-    // 防止定时器失效导致验证码过期
-    // 每5秒检查一次（不会影响性能）
+    // 🛡️ 安全機制：定期檢查所有驗證碼是否需要更新
+    // 防止定時器失效導致驗證碼過期
+    // 每5秒檢查一次（不會影響效能）
     setInterval(() => {
       if (document.hidden) {
-        // 如果页面在后台，跳过检查（节省资源）
+        // 如果頁面在後臺，跳過檢查（節省資源）
         return;
       }
 
       const currentTime = Math.floor(Date.now() / 1000);
       
       secrets.forEach(secret => {
-        // 只检查TOTP类型
+        // 只檢查TOTP類型
         if (secret.type && secret.type.toUpperCase() === 'HOTP') {
           return;
         }
@@ -831,31 +831,31 @@ export function getCoreCode() {
         const otpElement = document.getElementById('otp-' + secret.id);
         if (!otpElement) return;
 
-        // 检查验证码是否为默认值（未初始化或更新失败）
+        // 檢查驗證碼是否為預設值（未初始化或更新失敗）
         if (otpElement.textContent === '------') {
-          console.warn('⚠️  [安全检查] 发现未初始化的验证码:', secret.name);
+          console.warn('⚠️  [安全檢查] 發現未初始化的驗證碼:', secret.name);
           updateOTP(secret.id);
           return;
         }
 
-        // 检查当前时间窗口，判断验证码是否应该更新
+        // 檢查當前時間視窗，判斷驗證碼是否應該更新
         const timeStep = secret.period || 30;
         const currentWindow = Math.floor(currentTime / timeStep);
         
-        // 在时间窗口刚切换时（前3秒），强制刷新验证码
+        // 在時間視窗剛切換時（前3秒），強制重新整理驗證碼
         const secondsInWindow = currentTime % timeStep;
         if (secondsInWindow <= 2) {
-          // 避免重复刷新：检查上次刷新时间
+          // 避免重複重新整理：檢查上次重新整理時間
           const lastRefreshKey = 'lastRefresh-' + secret.id;
           const lastRefreshWindow = window[lastRefreshKey];
           
           if (lastRefreshWindow !== currentWindow) {
-            console.log('🔄 [安全检查] 时间窗口已切换，刷新验证码:', secret.name, '窗口:', currentWindow);
+            console.log('🔄 [安全檢查] 時間視窗已切換，重新整理驗證碼:', secret.name, '視窗:', currentWindow);
             updateOTP(secret.id);
             window[lastRefreshKey] = currentWindow;
           }
         }
       });
-    }, 5000); // 每5秒检查一次
+    }, 5000); // 每5秒檢查一次
 `;
 }

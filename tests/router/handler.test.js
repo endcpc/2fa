@@ -1,12 +1,12 @@
 /**
- * Router Handler 路由处理器测试
- * 测试请求路由和分发逻辑
+ * Router Handler 路由處理器測試
+ * 測試請求路由和分發邏輯
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { handleRequest, handleCORS } from '../../src/router/handler.js';
 
-// ==================== Mock 模块 ====================
+// ==================== Mock 模組 ====================
 
 // Mock API handlers
 vi.mock('../../src/api/secrets/index.js', () => ({
@@ -28,8 +28,8 @@ vi.mock('../../src/api/webdav.js', () => ({
   handleGetWebDAVConfigs: vi.fn(async (request, env) => new Response(JSON.stringify({ destinations: [], count: 0, maxAllowed: 5 }), { status: 200 })),
   handleSaveWebDAVConfig: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true }), { status: 200 })),
   handleDeleteWebDAVConfig: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true }), { status: 200 })),
-  handleTestWebDAV: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '连接成功' }), { status: 200 })),
-  handleToggleWebDAV: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '已启用' }), { status: 200 }))
+  handleTestWebDAV: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '連線成功' }), { status: 200 })),
+  handleToggleWebDAV: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '已啟用' }), { status: 200 }))
 }));
 
 // Mock S3 API handlers
@@ -37,13 +37,13 @@ vi.mock('../../src/api/s3.js', () => ({
   handleGetS3Configs: vi.fn(async (request, env) => new Response(JSON.stringify({ destinations: [], count: 0, maxAllowed: 5 }), { status: 200 })),
   handleSaveS3Config: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true }), { status: 200 })),
   handleDeleteS3Config: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true }), { status: 200 })),
-  handleTestS3: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '连接成功' }), { status: 200 })),
-  handleToggleS3: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '已启用' }), { status: 200 }))
+  handleTestS3: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '連線成功' }), { status: 200 })),
+  handleToggleS3: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '已啟用' }), { status: 200 }))
 }));
 
 // Mock Change Password API handler
 vi.mock('../../src/api/password.js', () => ({
-  handleChangePassword: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '密码修改成功' }), { status: 200 }))
+  handleChangePassword: vi.fn(async (request, env) => new Response(JSON.stringify({ success: true, message: '密碼修改成功' }), { status: 200 }))
 }));
 
 // Mock OneDrive API handlers
@@ -143,7 +143,7 @@ vi.mock('../../src/utils/logger.js', () => ({
 // ==================== Mock 工具 ====================
 
 /**
- * 创建 Mock Request
+ * 建立 Mock Request
  */
 function createMockRequest({
   method = 'GET',
@@ -173,7 +173,7 @@ function createMockRequest({
 }
 
 /**
- * 创建 Mock Environment
+ * 建立 Mock Environment
  */
 function createMockEnv() {
   return {
@@ -188,7 +188,7 @@ function createMockEnv() {
   };
 }
 
-// ==================== 测试套件 ====================
+// ==================== 測試套件 ====================
 
 describe('Router Handler', () => {
 
@@ -196,8 +196,8 @@ describe('Router Handler', () => {
     vi.clearAllMocks();
   });
 
-  describe('handleRequest - 首次设置流程', () => {
-    it('应该在需要设置时渲染设置页面', async () => {
+  describe('handleRequest - 首次設定流程', () => {
+    it('應該在需要設定時渲染設定頁面', async () => {
       const { checkIfSetupRequired } = await import('../../src/utils/auth.js');
       checkIfSetupRequired.mockResolvedValueOnce(true);
 
@@ -211,7 +211,7 @@ describe('Router Handler', () => {
       expect(text).toContain('Setup Page');
     });
 
-    it('应该在已完成设置时重定向到首页', async () => {
+    it('應該在已完成設定時重定向到首頁', async () => {
       const { checkIfSetupRequired } = await import('../../src/utils/auth.js');
       checkIfSetupRequired.mockResolvedValueOnce(false);
 
@@ -224,7 +224,7 @@ describe('Router Handler', () => {
       expect(response.headers.get('Location')).toContain('/');
     });
 
-    it('应该处理首次设置 API 请求', async () => {
+    it('應該處理首次設定 API 請求', async () => {
       const { handleFirstTimeSetup } = await import('../../src/utils/auth.js');
 
       const request = createMockRequest({
@@ -240,7 +240,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该在需要设置时重定向根路径到 /setup', async () => {
+    it('應該在需要設定時重定向根路徑到 /setup', async () => {
       const { checkIfSetupRequired } = await import('../../src/utils/auth.js');
       checkIfSetupRequired.mockResolvedValueOnce(true);
 
@@ -254,8 +254,8 @@ describe('Router Handler', () => {
     });
   });
 
-  describe('handleRequest - 认证检查', () => {
-    it('认证成功后应该允许访问受保护路由', async () => {
+  describe('handleRequest - 認證檢查', () => {
+    it('認證成功後應該允許訪問受保護路由', async () => {
       const { verifyAuthWithDetails, requiresAuth } = await import('../../src/utils/auth.js');
       verifyAuthWithDetails.mockResolvedValueOnce({ valid: true, token: 'test-token' });
       requiresAuth.mockReturnValueOnce(true);
@@ -269,13 +269,13 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('认证失败时应该返回 401', async () => {
+    it('認證失敗時應該返回 401', async () => {
       const { verifyAuthWithDetails, requiresAuth } = await import('../../src/utils/auth.js');
       verifyAuthWithDetails.mockResolvedValueOnce({ valid: false });
       requiresAuth.mockReturnValueOnce(true);
 
       const env = createMockEnv();
-      env.SECRETS_KV.get.mockResolvedValueOnce('hashed-password'); // 有密码
+      env.SECRETS_KV.get.mockResolvedValueOnce('hashed-password'); // 有密碼
 
       const request = createMockRequest({ pathname: '/api/secrets' });
 
@@ -284,12 +284,12 @@ describe('Router Handler', () => {
       expect(response.status).toBe(401);
     });
 
-    it('未配置 KV 存储时应该返回 503', async () => {
+    it('未設定 KV 儲存時應該返回 503', async () => {
       const { verifyAuthWithDetails, requiresAuth } = await import('../../src/utils/auth.js');
       verifyAuthWithDetails.mockResolvedValueOnce({ valid: false });
       requiresAuth.mockReturnValueOnce(true);
 
-      const env = { SECRETS_KV: null }; // 未配置 KV
+      const env = { SECRETS_KV: null }; // 未設定 KV
 
       const request = createMockRequest({ pathname: '/api/secrets' });
 
@@ -297,16 +297,16 @@ describe('Router Handler', () => {
 
       expect(response.status).toBe(503);
       const body = await response.json();
-      expect(body.error).toContain('服务未配置');
+      expect(body.error).toContain('服務未設定');
     });
 
-    it('未设置密码时应该返回 503 并提示访问 /setup', async () => {
+    it('未設定密碼時應該返回 503 並提示訪問 /setup', async () => {
       const { verifyAuthWithDetails, requiresAuth } = await import('../../src/utils/auth.js');
       verifyAuthWithDetails.mockResolvedValueOnce({ valid: false });
       requiresAuth.mockReturnValueOnce(true);
 
       const env = createMockEnv();
-      env.SECRETS_KV.get.mockResolvedValueOnce(null); // 无密码
+      env.SECRETS_KV.get.mockResolvedValueOnce(null); // 無密碼
 
       const request = createMockRequest({ pathname: '/api/secrets' });
 
@@ -314,11 +314,11 @@ describe('Router Handler', () => {
 
       expect(response.status).toBe(503);
       const body = await response.json();
-      expect(body.error).toContain('未设置密码');
+      expect(body.error).toContain('未設定密碼');
       expect(body.message).toContain('/setup');
     });
 
-    it('公开路由应该不需要认证', async () => {
+    it('公開路由應該不需要認證', async () => {
       const { requiresAuth } = await import('../../src/utils/auth.js');
       requiresAuth.mockReturnValueOnce(false);
 
@@ -331,8 +331,8 @@ describe('Router Handler', () => {
     });
   });
 
-  describe('handleRequest - 静态资源路由', () => {
-    it('应该渲染主页面', async () => {
+  describe('handleRequest - 靜態資源路由', () => {
+    it('應該渲染主頁面', async () => {
       const request = createMockRequest({ pathname: '/' });
       const env = createMockEnv();
 
@@ -343,7 +343,7 @@ describe('Router Handler', () => {
       expect(text).toContain('Main Page');
     });
 
-    it('应该处理空路径', async () => {
+    it('應該處理空路徑', async () => {
       const request = createMockRequest({ pathname: '' });
       const env = createMockEnv();
 
@@ -352,7 +352,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该返回 PWA manifest', async () => {
+    it('應該返回 PWA manifest', async () => {
       const request = createMockRequest({ pathname: '/manifest.json' });
       const env = createMockEnv();
 
@@ -362,7 +362,7 @@ describe('Router Handler', () => {
       expect(response.headers.get('Content-Type')).toContain('application/json');
     });
 
-    it('应该返回 Service Worker', async () => {
+    it('應該返回 Service Worker', async () => {
       const request = createMockRequest({ pathname: '/sw.js' });
       const env = createMockEnv();
 
@@ -372,7 +372,7 @@ describe('Router Handler', () => {
       expect(response.headers.get('Content-Type')).toContain('javascript');
     });
 
-    it('应该返回 192px PWA 图标', async () => {
+    it('應該返回 192px PWA 圖示', async () => {
       const request = createMockRequest({ pathname: '/icon-192.png' });
       const env = createMockEnv();
 
@@ -381,7 +381,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该返回 512px PWA 图标', async () => {
+    it('應該返回 512px PWA 圖示', async () => {
       const request = createMockRequest({ pathname: '/icon-512.png' });
       const env = createMockEnv();
 
@@ -391,8 +391,8 @@ describe('Router Handler', () => {
     });
   });
 
-  describe('handleRequest - 登录和 Token 刷新', () => {
-    it('应该处理登录请求', async () => {
+  describe('handleRequest - 登入和 Token 重新整理', () => {
+    it('應該處理登入請求', async () => {
       const { handleLogin } = await import('../../src/utils/auth.js');
 
       const request = createMockRequest({
@@ -408,7 +408,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该处理 Token 刷新请求', async () => {
+    it('應該處理 Token 重新整理請求', async () => {
       const { handleRefreshToken } = await import('../../src/utils/auth.js');
 
       const request = createMockRequest({
@@ -423,7 +423,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该处理退出登录请求', async () => {
+    it('應該處理退出登入請求', async () => {
       const { handleLogout } = await import('../../src/utils/auth.js');
 
       const request = createMockRequest({
@@ -440,8 +440,8 @@ describe('Router Handler', () => {
     });
   });
 
-  describe('handleRequest - API 路由分发', () => {
-    it('应该处理 GET /api/secrets', async () => {
+  describe('handleRequest - API 路由分發', () => {
+    it('應該處理 GET /api/secrets', async () => {
       const { handleGetSecrets } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({ pathname: '/api/secrets' });
@@ -453,7 +453,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该处理 POST /api/secrets', async () => {
+    it('應該處理 POST /api/secrets', async () => {
       const { handleAddSecret } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({
@@ -469,7 +469,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(201);
     });
 
-    it('应该拒绝 /api/secrets 的不支持方法', async () => {
+    it('應該拒絕 /api/secrets 的不支援方法', async () => {
       const request = createMockRequest({
         method: 'PATCH',
         pathname: '/api/secrets'
@@ -480,10 +480,10 @@ describe('Router Handler', () => {
 
       expect(response.status).toBe(405);
       const body = await response.json();
-      expect(body.error).toContain('方法不允许');
+      expect(body.error).toContain('方法不允許');
     });
 
-    it('应该处理 POST /api/secrets/batch', async () => {
+    it('應該處理 POST /api/secrets/batch', async () => {
       const { handleBatchAddSecrets } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({
@@ -499,7 +499,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该拒绝 /api/secrets/batch 的不支持方法', async () => {
+    it('應該拒絕 /api/secrets/batch 的不支援方法', async () => {
       const request = createMockRequest({
         method: 'GET',
         pathname: '/api/secrets/batch'
@@ -511,7 +511,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(405);
     });
 
-    it('应该处理 PUT /api/secrets/{id}', async () => {
+    it('應該處理 PUT /api/secrets/{id}', async () => {
       const { handleUpdateSecret } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({
@@ -527,7 +527,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该处理 DELETE /api/secrets/{id}', async () => {
+    it('應該處理 DELETE /api/secrets/{id}', async () => {
       const { handleDeleteSecret } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({
@@ -542,7 +542,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该拒绝 /api/secrets/{id} 缺少 ID', async () => {
+    it('應該拒絕 /api/secrets/{id} 缺少 ID', async () => {
       const request = createMockRequest({
         method: 'PUT',
         pathname: '/api/secrets/'
@@ -553,10 +553,10 @@ describe('Router Handler', () => {
 
       expect(response.status).toBe(400);
       const body = await response.json();
-      expect(body.error).toContain('无效路径');
+      expect(body.error).toContain('無效路徑');
     });
 
-    it('应该拒绝 /api/secrets/{id} 的不支持方法', async () => {
+    it('應該拒絕 /api/secrets/{id} 的不支援方法', async () => {
       const request = createMockRequest({
         method: 'GET',
         pathname: '/api/secrets/test-id'
@@ -568,7 +568,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(405);
     });
 
-    it('应该处理 POST /api/backup', async () => {
+    it('應該處理 POST /api/backup', async () => {
       const { handleBackupSecrets } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({
@@ -583,7 +583,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该处理 GET /api/backup', async () => {
+    it('應該處理 GET /api/backup', async () => {
       const { handleGetBackups } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({ pathname: '/api/backup' });
@@ -595,7 +595,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该拒绝 /api/backup 的不支持方法', async () => {
+    it('應該拒絕 /api/backup 的不支援方法', async () => {
       const request = createMockRequest({
         method: 'DELETE',
         pathname: '/api/backup'
@@ -607,7 +607,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(405);
     });
 
-    it('应该处理 POST /api/backup/restore', async () => {
+    it('應該處理 POST /api/backup/restore', async () => {
       const { handleRestoreBackup } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({
@@ -623,7 +623,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该拒绝 /api/backup/restore 的不支持方法', async () => {
+    it('應該拒絕 /api/backup/restore 的不支援方法', async () => {
       const request = createMockRequest({
         method: 'GET',
         pathname: '/api/backup/restore'
@@ -635,8 +635,8 @@ describe('Router Handler', () => {
       expect(response.status).toBe(405);
     });
 
-    // WebDAV 配置 API 路由测试
-    it('应该处理 GET /api/webdav/config', async () => {
+    // WebDAV 設定 API 路由測試
+    it('應該處理 GET /api/webdav/config', async () => {
       const { handleGetWebDAVConfigs } = await import('../../src/api/webdav.js');
 
       const request = createMockRequest({ pathname: '/api/webdav/config' });
@@ -648,7 +648,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该处理 POST /api/webdav/config', async () => {
+    it('應該處理 POST /api/webdav/config', async () => {
       const { handleSaveWebDAVConfig } = await import('../../src/api/webdav.js');
 
       const request = createMockRequest({
@@ -664,7 +664,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该处理 DELETE /api/webdav/config', async () => {
+    it('應該處理 DELETE /api/webdav/config', async () => {
       const { handleDeleteWebDAVConfig } = await import('../../src/api/webdav.js');
 
       const request = createMockRequest({
@@ -679,7 +679,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该拒绝 /api/webdav/config 的不支持方法', async () => {
+    it('應該拒絕 /api/webdav/config 的不支援方法', async () => {
       const request = createMockRequest({
         method: 'PATCH',
         pathname: '/api/webdav/config'
@@ -691,7 +691,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(405);
     });
 
-    it('应该处理 POST /api/webdav/test', async () => {
+    it('應該處理 POST /api/webdav/test', async () => {
       const { handleTestWebDAV } = await import('../../src/api/webdav.js');
 
       const request = createMockRequest({
@@ -707,7 +707,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该拒绝 /api/webdav/test 的不支持方法', async () => {
+    it('應該拒絕 /api/webdav/test 的不支援方法', async () => {
       const request = createMockRequest({
         method: 'GET',
         pathname: '/api/webdav/test'
@@ -719,8 +719,8 @@ describe('Router Handler', () => {
       expect(response.status).toBe(405);
     });
 
-    // 修改密码 API 路由测试
-    it('应该处理 POST /api/change-password', async () => {
+    // 修改密碼 API 路由測試
+    it('應該處理 POST /api/change-password', async () => {
       const { handleChangePassword } = await import('../../src/api/password.js');
 
       const request = createMockRequest({
@@ -736,7 +736,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该拒绝 /api/change-password 的不支持方法', async () => {
+    it('應該拒絕 /api/change-password 的不支援方法', async () => {
       const request = createMockRequest({
         method: 'GET',
         pathname: '/api/change-password'
@@ -748,7 +748,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(405);
     });
 
-    it('应该处理 GET /api/backup/export/{key}', async () => {
+    it('應該處理 GET /api/backup/export/{key}', async () => {
       const { handleExportBackup } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({
@@ -762,7 +762,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该拒绝 /api/backup/export/{key} 的不支持方法', async () => {
+    it('應該拒絕 /api/backup/export/{key} 的不支援方法', async () => {
       const request = createMockRequest({
         method: 'POST',
         pathname: '/api/backup/export/backup-123'
@@ -774,7 +774,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(405);
     });
 
-    it('应该返回 404 对未知 API 路径', async () => {
+    it('應該返回 404 對未知 API 路徑', async () => {
       const request = createMockRequest({ pathname: '/api/unknown' });
       const env = createMockEnv();
 
@@ -871,7 +871,7 @@ describe('Router Handler', () => {
     });
 
   describe('handleRequest - OTP 生成路由', () => {
-    it('应该处理 /otp（无 secret）', async () => {
+    it('應該處理 /otp（無 secret）', async () => {
       const { handleGenerateOTP } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({ pathname: '/otp' });
@@ -883,7 +883,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该处理 /otp/{secret}', async () => {
+    it('應該處理 /otp/{secret}', async () => {
       const { handleGenerateOTP } = await import('../../src/api/secrets/index.js');
 
       const request = createMockRequest({ pathname: '/otp/JBSWY3DPEHPK3PXP' });
@@ -895,23 +895,23 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该处理带参数的 /otp/{secret}', async () => {
+    it('應該處理帶引數的 /otp/{secret}', async () => {
       const { handleGenerateOTP } = await import('../../src/api/secrets/index.js');
 
-      // 查询参数在 URL 中，不在 pathname 中
+      // 查詢引數在 URL 中，不在 pathname 中
       const request = createMockRequest({ pathname: '/otp/JBSWY3DPEHPK3PXP' });
       const env = createMockEnv();
 
       const response = await handleRequest(request, env);
 
-      // 路由器只从 pathname 提取 secret，查询参数通过 request 传递
+      // 路由器只從 pathname 提取 secret，查詢引數通過 request 傳遞
       expect(handleGenerateOTP).toHaveBeenCalledWith('JBSWY3DPEHPK3PXP', request);
       expect(response.status).toBe(200);
     });
   });
 
-  describe('handleRequest - 404 和错误处理', () => {
-    it('应该返回 404 对未知路径', async () => {
+  describe('handleRequest - 404 和錯誤處理', () => {
+    it('應該返回 404 對未知路徑', async () => {
       const request = createMockRequest({ pathname: '/unknown-path' });
       const env = createMockEnv();
 
@@ -919,10 +919,10 @@ describe('Router Handler', () => {
 
       expect(response.status).toBe(404);
       const body = await response.json();
-      expect(body.error).toContain('页面未找到');
+      expect(body.error).toContain('頁面未找到');
     });
 
-    it('应该捕获并处理异常', async () => {
+    it('應該捕獲並處理異常', async () => {
       const { createMainPage } = await import('../../src/ui/page.js');
       createMainPage.mockRejectedValueOnce(new Error('Test error'));
 
@@ -933,14 +933,14 @@ describe('Router Handler', () => {
 
       expect(response.status).toBe(500);
       const body = await response.json();
-      expect(body.error).toContain('服务器错误');
+      expect(body.error).toContain('伺服器錯誤');
     });
 
-    it('应该记录错误日志', async () => {
+    it('應該記錄錯誤日誌', async () => {
       const { getLogger } = await import('../../src/utils/logger.js');
       const { createMainPage } = await import('../../src/ui/page.js');
 
-      // 创建一个持久的 mock logger
+      // 建立一個持久的 mock logger
       const mockLogger = {
         info: vi.fn(),
         error: vi.fn(),
@@ -961,7 +961,7 @@ describe('Router Handler', () => {
   });
 
   describe('handleCORS', () => {
-    it('应该返回 CORS 预检响应', () => {
+    it('應該返回 CORS 預檢回應', () => {
       const request = createMockRequest({
         method: 'OPTIONS',
         pathname: '/api/secrets',
@@ -978,7 +978,7 @@ describe('Router Handler', () => {
       expect(response.headers.get('Access-Control-Allow-Methods')).toBeDefined();
     });
 
-    it('非预检请求应该返回 null', () => {
+    it('非預檢請求應該返回 null', () => {
       const request = createMockRequest({ method: 'GET', pathname: '/' });
 
       const response = handleCORS(request);
@@ -986,7 +986,7 @@ describe('Router Handler', () => {
       expect(response).toBeNull();
     });
 
-    it('OPTIONS 但缺少 Access-Control-Request-Method 应该返回 null', () => {
+    it('OPTIONS 但缺少 Access-Control-Request-Method 應該返回 null', () => {
       const request = createMockRequest({ method: 'OPTIONS', pathname: '/api/secrets' });
 
       const response = handleCORS(request);
@@ -995,8 +995,8 @@ describe('Router Handler', () => {
     });
   });
 
-  describe('集成测试', () => {
-    it('完整的密钥添加流程', async () => {
+  describe('整合測試', () => {
+    it('完整的金鑰新增流程', async () => {
       const { verifyAuthWithDetails, requiresAuth } = await import('../../src/utils/auth.js');
       const { handleAddSecret } = await import('../../src/api/secrets/index.js');
 
@@ -1017,7 +1017,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(201);
     });
 
-    it('完整的备份创建流程', async () => {
+    it('完整的備份建立流程', async () => {
       const { verifyAuthWithDetails, requiresAuth } = await import('../../src/utils/auth.js');
       const { handleBackupSecrets } = await import('../../src/api/secrets/index.js');
 
@@ -1037,7 +1037,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(200);
     });
 
-    it('公开 OTP 路由不需要认证', async () => {
+    it('公開 OTP 路由不需要認證', async () => {
       const { requiresAuth } = await import('../../src/utils/auth.js');
       const { handleGenerateOTP } = await import('../../src/api/secrets/index.js');
 
@@ -1053,13 +1053,13 @@ describe('Router Handler', () => {
     });
   });
 
-  describe('边界条件', () => {
-    it('应该处理没有 KV 环境的情况', async () => {
+  describe('邊界條件', () => {
+    it('應該處理沒有 KV 環境的情況', async () => {
       const { requiresAuth, verifyAuthWithDetails } = await import('../../src/utils/auth.js');
       requiresAuth.mockReturnValueOnce(true);
       verifyAuthWithDetails.mockResolvedValueOnce({ valid: false });
 
-      const env = {}; // 没有 SECRETS_KV
+      const env = {}; // 沒有 SECRETS_KV
 
       const request = createMockRequest({ pathname: '/api/secrets' });
 
@@ -1068,7 +1068,7 @@ describe('Router Handler', () => {
       expect(response.status).toBe(503);
     });
 
-    it('应该处理极长的路径', async () => {
+    it('應該處理極長的路徑', async () => {
       const longPath = '/api/' + 'a'.repeat(10000);
       const request = createMockRequest({ pathname: longPath });
       const env = createMockEnv();
@@ -1078,17 +1078,17 @@ describe('Router Handler', () => {
       expect(response.status).toBe(404);
     });
 
-    it('应该处理 URL 中的特殊字符', async () => {
+    it('應該處理 URL 中的特殊字元', async () => {
       const request = createMockRequest({ pathname: '/api/secrets/test%20id%2F123' });
       const env = createMockEnv();
 
       const response = await handleRequest(request, env);
 
-      // 应该正确处理 URL 编码
+      // 應該正確處理 URL 編碼
       expect(response).toBeDefined();
     });
 
-    it('应该处理查询参数', async () => {
+    it('應該處理查詢引數', async () => {
       const request = createMockRequest({ pathname: '/api/secrets?limit=10&offset=0' });
       const env = createMockEnv();
 
@@ -1098,8 +1098,8 @@ describe('Router Handler', () => {
     });
   });
 
-  describe('性能测试', () => {
-    it('路由匹配应该快速执行', async () => {
+  describe('效能測試', () => {
+    it('路由匹配應該快速執行', async () => {
       const request = createMockRequest({ pathname: '/api/secrets' });
       const env = createMockEnv();
 

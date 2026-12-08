@@ -1,13 +1,13 @@
 /**
- * S3 兼容存储客户端模块
- * 实现备份自动推送到多个 S3 兼容存储（AWS S3、Cloudflare R2、MinIO、阿里云 OSS 等）
+ * S3 相容儲存客戶端模組
+ * 實現備份自動推送到多個 S3 相容儲存（AWS S3、Cloudflare R2、MinIO、阿里雲 OSS 等）
  *
- * 设计原则：
- * - 推送失败只 warn 不抛异常，不阻断备份流程
- * - 配置支持加密存储（有 ENCRYPTION_KEY 时加密）
- * - 支持多目标并行推送，每个目标独立记录状态
- * - 15s 超时（AbortController）
- * - 使用 aws4fetch 实现 AWS Signature V4 签名
+ * 設計原則：
+ * - 推送失敗只 warn 不拋異常，不阻斷備份流程
+ * - 設定支援加密儲存（有 ENCRYPTION_KEY 時加密）
+ * - 支援多目標並行推送，每個目標獨立記錄狀態
+ * - 15s 超時（AbortController）
+ * - 使用 aws4fetch 實現 AWS Signature V4 簽名
  */
 
 import { AwsClient } from 'aws4fetch';
@@ -15,18 +15,18 @@ import { encryptData, decryptData, isEncrypted } from './encryption.js';
 import { getLogger } from './logger.js';
 import { getBackupContentType } from './backup-format.js';
 
-// ==================== 多目标配置管理 ====================
+// ==================== 多目標設定管理 ====================
 
 /**
- * 读取所有 S3 配置（含自动迁移）
- * @param {Object} env - 环境变量对象
- * @returns {Promise<Array>} 配置数组
+ * 讀取所有 S3 設定（含自動遷移）
+ * @param {Object} env - 環境變數物件
+ * @returns {Promise<Array>} 設定陣列
  */
 export async function getS3Configs(env) {
 	const logger = getLogger(env);
 
 	try {
-		// 先尝试读取新格式
+		// 先嚐試讀取新格式
 		const raw = await env.SECRETS_KV.get('s3_configs', 'text');
 
 		if (raw) {
@@ -36,13 +36,13 @@ export async function getS3Configs(env) {
 			return JSON.parse(raw);
 		}
 
-		// 新格式不存在，检查旧格式并迁移
+		// 新格式不存在，檢查舊格式並遷移
 		const oldRaw = await env.SECRETS_KV.get('s3_config', 'text');
 		if (!oldRaw) {
 			return [];
 		}
 
-		logger.info('检测到旧版 S3 配置，开始迁移');
+		logger.info('檢測到舊版 S3 設定，開始遷移');
 
 		const oldConfig = isEncrypted(oldRaw) ? await decryptData(oldRaw, env) : JSON.parse(oldRaw);
 
@@ -62,7 +62,7 @@ export async function getS3Configs(env) {
 
 		const configs = [newConfig];
 
-		// 迁移状态
+		// 遷移狀態
 		const [oldSuccess, oldError] = await Promise.all([
 			env.SECRETS_KV.get('s3_last_success', 'json'),
 			env.SECRETS_KV.get('s3_last_error', 'json'),
@@ -79,28 +79,28 @@ export async function getS3Configs(env) {
 			await env.SECRETS_KV.put(`s3_status_${id}`, JSON.stringify(status));
 		}
 
-		// 保存新格式
+		// 儲存新格式
 		await _saveConfigsToKV(env, 's3_configs', configs);
 
-		// 删除旧 key
+		// 刪除舊 key
 		await Promise.all([
 			env.SECRETS_KV.delete('s3_config'),
 			env.SECRETS_KV.delete('s3_last_success'),
 			env.SECRETS_KV.delete('s3_last_error'),
 		]);
 
-		logger.info('S3 配置迁移完成', { id, name: newConfig.name });
+		logger.info('S3 設定遷移完成', { id, name: newConfig.name });
 		return configs;
 	} catch (error) {
-		logger.error('读取 S3 配置失败', { error: error.message }, error);
+		logger.error('讀取 S3 設定失敗', { error: error.message }, error);
 		throw error;
 	}
 }
 
 /**
- * 保存整个 S3 配置数组
- * @param {Object} env - 环境变量对象
- * @param {Array} configs - 配置数组
+ * 儲存整個 S3 設定陣列
+ * @param {Object} env - 環境變數物件
+ * @param {Array} configs - 設定陣列
  * @returns {Promise<Object>} { success, encrypted, warning? }
  */
 export async function saveS3Configs(env, configs) {
@@ -108,19 +108,19 @@ export async function saveS3Configs(env, configs) {
 }
 
 /**
- * 新增或更新单个 S3 配置
- * @param {Object} env - 环境变量对象
- * @param {Object} config - 配置对象（有 id 则更新，无 id 则新增）
+ * 新增或更新單個 S3 設定
+ * @param {Object} env - 環境變數物件
+ * @param {Object} config - 設定物件（有 id 則更新，無 id 則新增）
  * @returns {Promise<Object>} { success, id, encrypted, warning? }
  */
 export async function saveS3SingleConfig(env, config) {
 	const configs = await getS3Configs(env);
 
 	if (config.id) {
-		// 更新现有
+		// 更新現有
 		const idx = configs.findIndex((c) => c.id === config.id);
 		if (idx === -1) {
-			return { success: false, error: '未找到指定的 S3 目标' };
+			return { success: false, error: '未找到指定的 S3 目標' };
 		}
 		configs[idx] = { ...configs[idx], ...config };
 	} else {
@@ -136,9 +136,9 @@ export async function saveS3SingleConfig(env, config) {
 }
 
 /**
- * 删除单个 S3 配置
- * @param {Object} env - 环境变量对象
- * @param {string} id - 目标 ID
+ * 刪除單個 S3 設定
+ * @param {Object} env - 環境變數物件
+ * @param {string} id - 目標 ID
  * @returns {Promise<Object>} { success }
  */
 export async function deleteS3SingleConfig(env, id) {
@@ -146,26 +146,26 @@ export async function deleteS3SingleConfig(env, id) {
 	const idx = configs.findIndex((c) => c.id === id);
 
 	if (idx === -1) {
-		return { success: false, error: '未找到指定的 S3 目标' };
+		return { success: false, error: '未找到指定的 S3 目標' };
 	}
 
 	configs.splice(idx, 1);
 	await _saveConfigsToKV(env, 's3_configs', configs);
 
-	// 清理状态 key
+	// 清理狀態 key
 	try {
 		await env.SECRETS_KV.delete(`s3_status_${id}`);
 	} catch {
-		// 静默忽略
+		// 靜默忽略
 	}
 
 	return { success: true };
 }
 
 /**
- * 读取单个目标的状态
- * @param {Object} env - 环境变量对象
- * @param {string} id - 目标 ID
+ * 讀取單個目標的狀態
+ * @param {Object} env - 環境變數物件
+ * @param {string} id - 目標 ID
  * @returns {Promise<Object>} { lastSuccess?, lastError? }
  */
 export async function getS3Status(env, id) {
@@ -180,11 +180,11 @@ export async function getS3Status(env, id) {
 // ==================== 推送功能 ====================
 
 /**
- * 推送备份到所有已启用的 S3 目标（并行）
- * @param {string} backupKey - 备份文件名
- * @param {string} backupContent - 备份内容
- * @param {Object} env - 环境变量对象
- * @returns {Promise<Object|null>} 推送结果汇总或 null
+ * 推送備份到所有已啟用的 S3 目標（並行）
+ * @param {string} backupKey - 備份檔名
+ * @param {string} backupContent - 備份內容
+ * @param {Object} env - 環境變數物件
+ * @returns {Promise<Object|null>} 推送結果彙總或 null
  */
 export async function pushToAllS3(backupKey, backupContent, env) {
 	const logger = getLogger(env);
@@ -194,11 +194,11 @@ export async function pushToAllS3(backupKey, backupContent, env) {
 		const enabledConfigs = configs.filter((c) => c.enabled);
 
 		if (enabledConfigs.length === 0) {
-			logger.debug('S3 无已启用目标，跳过推送');
+			logger.debug('S3 無已啟用目標，跳過推送');
 			return null;
 		}
 
-		logger.info('开始推送备份到所有 S3 目标', {
+		logger.info('開始推送備份到所有 S3 目標', {
 			backupKey,
 			totalTargets: enabledConfigs.length,
 		});
@@ -216,13 +216,13 @@ export async function pushToAllS3(backupKey, backupContent, env) {
 
 		return { results, successCount, failCount };
 	} catch (error) {
-		logger.warn('S3 推送过程异常', { backupKey, error: error.message });
+		logger.warn('S3 推送過程異常', { backupKey, error: error.message });
 		return null;
 	}
 }
 
 /**
- * 推送备份到单个 S3 目标
+ * 推送備份到單個 S3 目標
  * @private
  */
 async function _pushToSingleS3(backupKey, backupContent, config, env) {
@@ -233,7 +233,7 @@ async function _pushToSingleS3(backupKey, backupContent, config, env) {
 		const prefix = config.prefix ? config.prefix.replace(/\/+$/, '') + '/' : '';
 		const targetUrl = `${endpoint}/${config.bucket}/${prefix}${backupKey}`;
 
-		logger.info('开始推送备份到 S3', {
+		logger.info('開始推送備份到 S3', {
 			backupKey,
 			targetName: config.name,
 			bucket: config.bucket,
@@ -277,67 +277,67 @@ async function _pushToSingleS3(backupKey, backupContent, config, env) {
 				return { success: true, id: config.id, name: config.name, backupKey, status: response.status };
 			}
 
-			const errorMsg = `S3 服务器返回 ${response.status}: ${response.statusText}`;
-			logger.warn('S3 推送失败', { backupKey, targetName: config.name, status: response.status });
+			const errorMsg = `S3 伺服器返回 ${response.status}: ${response.statusText}`;
+			logger.warn('S3 推送失敗', { backupKey, targetName: config.name, status: response.status });
 
 			await _recordS3StatusError(env, config.id, backupKey, errorMsg);
 			return { success: false, id: config.id, name: config.name, backupKey, error: errorMsg };
 		} catch (fetchError) {
 			clearTimeout(timeoutId);
 
-			const errorMsg = fetchError.name === 'AbortError' ? 'S3 推送超时（15s）' : `S3 推送失败: ${fetchError.message}`;
+			const errorMsg = fetchError.name === 'AbortError' ? 'S3 推送超時（15s）' : `S3 推送失敗: ${fetchError.message}`;
 			logger.warn(errorMsg, { backupKey, targetName: config.name });
 
 			try {
 				await _recordS3StatusError(env, config.id, backupKey, errorMsg);
 			} catch {
-				// 静默忽略
+				// 靜默忽略
 			}
 			return { success: false, id: config.id, name: config.name, backupKey, error: errorMsg };
 		}
 	} catch (error) {
-		logger.warn('S3 推送过程异常', { backupKey, targetName: config.name, error: error.message });
+		logger.warn('S3 推送過程異常', { backupKey, targetName: config.name, error: error.message });
 
 		try {
 			await _recordS3StatusError(env, config.id, backupKey, error.message);
 		} catch {
-			// 静默忽略
+			// 靜默忽略
 		}
 
 		return { success: false, id: config.id, name: config.name, backupKey, error: error.message };
 	}
 }
 
-// ==================== 连接测试 ====================
+// ==================== 連線測試 ====================
 
 /**
- * 将 fetch 异常转换为简短友好提示
+ * 將 fetch 異常轉換為簡短友好提示
  * @private
  */
-function _friendlyFetchError(error, prefix = '连接') {
+function _friendlyFetchError(error, prefix = '連線') {
 	const msg = error.message || '';
 
 	if (/redirect/i.test(msg) || msg.length > 200) {
-		return `${prefix}失败：Endpoint 地址不正确或存在重定向`;
+		return `${prefix}失敗：Endpoint 地址不正確或存在重定向`;
 	}
 	if (/dns|getaddrinfo|ENOTFOUND/i.test(msg)) {
-		return `${prefix}失败：域名无法解析`;
+		return `${prefix}失敗：域名無法解析`;
 	}
 	if (/ECONNREFUSED/i.test(msg)) {
-		return `${prefix}失败：连接被拒绝`;
+		return `${prefix}失敗：連線被拒絕`;
 	}
 	if (/certificate|ssl|tls/i.test(msg)) {
-		return `${prefix}失败：SSL 证书错误`;
+		return `${prefix}失敗：SSL 證書錯誤`;
 	}
 
-	// 兜底：截断过长的消息
+	// 兜底：截斷過長的訊息
 	const short = msg.length > 60 ? msg.slice(0, 60) + '…' : msg;
-	return `${prefix}失败：${short}`;
+	return `${prefix}失敗：${short}`;
 }
 
 /**
- * 测试 S3 连接
- * @param {Object} config - 配置对象
+ * 測試 S3 連線
+ * @param {Object} config - 設定物件
  * @returns {Promise<Object>} { success, message }
  */
 export async function testS3Connection(config) {
@@ -351,10 +351,10 @@ export async function testS3Connection(config) {
 		service: 's3',
 	});
 
-	// 第一步：ListObjectsV2 验证认证和 Bucket 访问
+	// 第一步：ListObjectsV2 驗證認證和 Bucket 訪問
 	const listUrl = `${endpoint}/${config.bucket}?list-type=2&max-keys=1`;
 
-	// 每个网络请求独立 15s 超时，避免第一步耗时挤占第二步预算
+	// 每個網路請求獨立 15s 超時，避免第一步耗時擠佔第二步預算
 	const fetchWithTimeout = async (url, options) => {
 		const controller = new AbortController();
 		const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -374,32 +374,32 @@ export async function testS3Connection(config) {
 		});
 
 		if (listResponse.status === 401 || listResponse.status === 403) {
-			return { success: false, message: '认证失败，请检查 Access Key ID 和 Secret Access Key' };
+			return { success: false, message: '認證失敗，請檢查 Access Key ID 和 Secret Access Key' };
 		}
 
 		if (listResponse.status === 404) {
-			return { success: false, message: 'Bucket 不存在，请检查 Bucket 名称' };
+			return { success: false, message: 'Bucket 不存在，請檢查 Bucket 名稱' };
 		}
 
 		if (!listResponse.ok) {
-			return { success: false, message: `连接失败：服务器返回 ${listResponse.status} ${listResponse.statusText}` };
+			return { success: false, message: `連線失敗：伺服器返回 ${listResponse.status} ${listResponse.statusText}` };
 		}
 	} catch (error) {
 		if (error.name === 'AbortError') {
-			return { success: false, message: '连接超时（15s），请检查 Endpoint 地址' };
+			return { success: false, message: '連線超時（15s），請檢查 Endpoint 地址' };
 		}
 
 		return { success: false, message: _friendlyFetchError(error) };
 	}
 
-	// 第二步：上传测试文件
+	// 第二步：上傳測試檔案
 	const prefix = config.prefix ? config.prefix.replace(/\/+$/, '') + '/' : '';
 	const testFileName = '.2fa-s3-test.txt';
 	const testFileUrl = `${endpoint}/${config.bucket}/${prefix}${testFileName}`;
 	const testContent = JSON.stringify({
 		test: true,
 		timestamp: new Date().toISOString(),
-		message: '2FA Manager S3 连接测试文件，可安全删除',
+		message: '2FA Manager S3 連線測試檔案，可安全刪除',
 	});
 
 	try {
@@ -412,27 +412,27 @@ export async function testS3Connection(config) {
 		});
 
 		if (putResponse.ok) {
-			return { success: true, message: `连接成功，已验证写入权限（测试文件：${prefix}${testFileName}）` };
+			return { success: true, message: `連線成功，已驗證寫入許可權（測試檔案：${prefix}${testFileName}）` };
 		}
 
 		if (putResponse.status === 401 || putResponse.status === 403) {
-			return { success: false, message: '写入测试失败：没有写入权限，请检查 Access Key 权限' };
+			return { success: false, message: '寫入測試失敗：沒有寫入許可權，請檢查 Access Key 許可權' };
 		}
 
-		return { success: false, message: `写入测试失败：服务器返回 ${putResponse.status} ${putResponse.statusText}` };
+		return { success: false, message: `寫入測試失敗：伺服器返回 ${putResponse.status} ${putResponse.statusText}` };
 	} catch (error) {
 		if (error.name === 'AbortError') {
-			return { success: false, message: '写入测试超时（15s）' };
+			return { success: false, message: '寫入測試超時（15s）' };
 		}
 
-		return { success: false, message: _friendlyFetchError(error, '写入') };
+		return { success: false, message: _friendlyFetchError(error, '寫入') };
 	}
 }
 
-// ==================== 内部工具函数 ====================
+// ==================== 內部工具函式 ====================
 
 /**
- * 保存配置数组到 KV（含加密）
+ * 儲存設定陣列到 KV（含加密）
  * @private
  */
 async function _saveConfigsToKV(env, key, configs) {
@@ -445,14 +445,14 @@ async function _saveConfigsToKV(env, key, configs) {
 		encrypted = true;
 	} else {
 		await env.SECRETS_KV.put(key, JSON.stringify(configs));
-		warning = 'ENCRYPTION_KEY 未配置，S3 密钥以明文存储。建议配置加密密钥。';
+		warning = 'ENCRYPTION_KEY 未設定，S3 金鑰以明文儲存。建議設定加密金鑰。';
 	}
 
 	return { success: true, encrypted, warning };
 }
 
 /**
- * 记录 S3 目标状态
+ * 記錄 S3 目標狀態
  * @private
  */
 async function _recordS3Status(env, id, statusUpdate) {
@@ -461,12 +461,12 @@ async function _recordS3Status(env, id, statusUpdate) {
 		const merged = { ...existing, ...statusUpdate };
 		await env.SECRETS_KV.put(`s3_status_${id}`, JSON.stringify(merged));
 	} catch {
-		// 静默忽略
+		// 靜默忽略
 	}
 }
 
 /**
- * 记录 S3 推送错误
+ * 記錄 S3 推送錯誤
  * @private
  */
 async function _recordS3StatusError(env, id, backupKey, errorMsg) {
@@ -479,10 +479,10 @@ async function _recordS3StatusError(env, id, backupKey, errorMsg) {
 	});
 }
 
-// ==================== 兼容性导出 ====================
+// ==================== 相容性匯出 ====================
 
 /**
- * 读取单个 S3 配置（兼容旧 API）
+ * 讀取單個 S3 設定（相容舊 API）
  * @deprecated 使用 getS3Configs 代替
  */
 export async function getS3Config(env) {
@@ -491,7 +491,7 @@ export async function getS3Config(env) {
 }
 
 /**
- * 保存单个 S3 配置（兼容旧 API）
+ * 儲存單個 S3 設定（相容舊 API）
  * @deprecated 使用 saveS3SingleConfig 代替
  */
 export async function saveS3Config(env, config) {
@@ -499,7 +499,7 @@ export async function saveS3Config(env, config) {
 }
 
 /**
- * 推送到 S3（兼容旧 API）
+ * 推送到 S3（相容舊 API）
  * @deprecated 使用 pushToAllS3 代替
  */
 export async function pushToS3(backupKey, backupContent, env) {

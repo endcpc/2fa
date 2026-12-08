@@ -44,7 +44,7 @@ export async function createOAuthState(env, payload) {
  */
 export async function consumeOAuthState(env, state, expectedProvider) {
 	if (!state || typeof state !== 'string') {
-		throw new Error('缺少 OAuth state 参数');
+		throw new Error('缺少 OAuth state 引數');
 	}
 
 	const key = `${OAUTH_STATE_PREFIX}${state}`;
@@ -52,27 +52,27 @@ export async function consumeOAuthState(env, state, expectedProvider) {
 	await env.SECRETS_KV.delete(key).catch(() => {});
 
 	if (!raw) {
-		throw new Error('OAuth state 无效或已过期');
+		throw new Error('OAuth state 無效或已過期');
 	}
 
 	let parsed;
 	try {
 		parsed = JSON.parse(raw);
 	} catch {
-		throw new Error('OAuth state 数据损坏');
+		throw new Error('OAuth state 資料損壞');
 	}
 
 	if (parsed.provider !== expectedProvider) {
-		throw new Error('OAuth state 与目标 provider 不匹配');
+		throw new Error('OAuth state 與目標 provider 不匹配');
 	}
 
 	const createdAt = Date.parse(parsed.createdAt || '');
 	if (!Number.isFinite(createdAt)) {
-		throw new Error('OAuth state 缺少创建时间');
+		throw new Error('OAuth state 缺少建立時間');
 	}
 
 	if (Date.now() - createdAt > OAUTH_STATE_TTL_SECONDS * 1000) {
-		throw new Error('OAuth state 已过期，请重新授权');
+		throw new Error('OAuth state 已過期，請重新授權');
 	}
 
 	return parsed;
@@ -151,7 +151,7 @@ export async function saveOAuthConfigsToKv(env, key, configs, providerName) {
 		encrypted = true;
 	} else {
 		await env.SECRETS_KV.put(key, JSON.stringify(configs));
-		warning = `ENCRYPTION_KEY 未配置，${providerName} 凭据将以明文存储。建议立即配置加密密钥。`;
+		warning = `ENCRYPTION_KEY 未設定，${providerName} 憑據將以明文儲存。建議立即設定加密金鑰。`;
 	}
 
 	return { success: true, encrypted, warning };
@@ -233,10 +233,10 @@ export function createOAuthPopupResponse(request, payload) {
 	const appUrl = `${targetOrigin}/`;
 	const appearance = resolvePopupAppearance(payload);
 	const title = payload.title || appearance.title;
-	const description = payload.message || (payload.success ? '云盘授权已完成。' : '云盘授权未完成。');
+	const description = payload.message || (payload.success ? '雲盤授權已完成。' : '雲盤授權未完成。');
 
 	const html = `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -288,8 +288,8 @@ export function createOAuthPopupResponse(request, payload) {
     <div class="icon">${appearance.icon}</div>
     <h1>${escapeHtml(title)}</h1>
     <p>${escapeHtml(description)}</p>
-    <p>如果窗口没有自动关闭，请返回应用继续操作。</p>
-    <a href="${escapeHtml(appUrl)}">返回应用</a>
+    <p>如果視窗沒有自動關閉，請返回應用繼續操作。</p>
+    <a href="${escapeHtml(appUrl)}">返回應用</a>
   </div>
   <script>
     (function () {
@@ -323,20 +323,20 @@ function resolvePopupAppearance(payload) {
 		case 'warning':
 			return {
 				icon: '⚠️',
-				title: '授权成功，但连接测试失败',
+				title: '授權成功，但連線測試失敗',
 				httpStatus: 200,
 			};
 		case 'error':
 			return {
 				icon: '❌',
-				title: '授权失败',
+				title: '授權失敗',
 				httpStatus: 400,
 			};
 		case 'success':
 		default:
 			return {
 				icon: '✅',
-				title: '授权成功',
+				title: '授權成功',
 				httpStatus: 200,
 			};
 	}
@@ -398,7 +398,7 @@ function getOAuthStateSigningSecret(env) {
 		}
 	}
 
-	throw new Error('缺少 OAuth state 签名密钥');
+	throw new Error('缺少 OAuth state 簽名金鑰');
 }
 
 function encodeOAuthStatePreview(value) {

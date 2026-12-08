@@ -40,7 +40,7 @@ export function getOneDriveToolCode() {
         _oneDriveExpectedCallbackOrigin = null;
         loadOneDriveDestinations();
         const icon = data.severity === 'warning' ? '⚠️' : (data.success ? '✅' : '❌');
-        showCenterToast(icon, data.message || (data.success ? 'OneDrive 授权成功' : 'OneDrive 授权失败'));
+        showCenterToast(icon, data.message || (data.success ? 'OneDrive 授權成功' : 'OneDrive 授權失敗'));
       });
     }
 
@@ -64,14 +64,14 @@ export function getOneDriveToolCode() {
             warningEl.style.display = 'none';
           } else {
             warningEl.style.display = 'block';
-            warningEl.textContent = '服务端未配置 OneDrive OAuth 凭据。当前仍可新增、查看和编辑目标，但暂时无法完成授权或启用同步。';
+            warningEl.textContent = '服務端未設定 OneDrive OAuth 憑據。當前仍可新增、檢視和編輯目標，但暫時無法完成授權或啟用同步。';
           }
         }
 
         if (data.destinations && data.destinations.length > 0) {
           listEl.innerHTML = data.destinations.map(dest => _renderOneDriveCard(dest)).join('');
         } else {
-          listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--text-tertiary); font-size: 13px;">暂无 OneDrive 目标，点击下方按钮添加</div>';
+          listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--text-tertiary); font-size: 13px;">暫無 OneDrive 目標，點選下方按鈕新增</div>';
         }
 
         const canAdd = data.count < data.maxAllowed;
@@ -79,36 +79,36 @@ export function getOneDriveToolCode() {
         addBtn.style.display = canAdd ? 'block' : 'none';
         hideOneDriveForm();
       } catch (error) {
-        console.error('加载 OneDrive 配置失败:', error);
-        listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--danger-color); font-size: 13px;">加载失败，请稍后重试</div>';
+        console.error('載入 OneDrive 設定失敗:', error);
+        listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--danger-color); font-size: 13px;">載入失敗，請稍後重試</div>';
       }
     }
 
     function _renderOneDriveCard(dest) {
       let statusDot = 'dest-status-dot-gray';
-      let statusText = '未授权';
+      let statusText = '未授權';
 
       if (dest.status.lastError) {
         statusDot = 'dest-status-dot-red';
-        statusText = '失败: ' + dest.status.lastError.error;
+        statusText = '失敗: ' + dest.status.lastError.error;
       } else if (dest.status.lastSuccess) {
         statusDot = 'dest-status-dot-green';
         statusText = new Date(dest.status.lastSuccess.timestamp).toLocaleString();
       } else if (dest.authorized) {
-        statusText = '已授权，等待首次推送';
+        statusText = '已授權，等待首次推送';
       }
 
       const enabledClass = dest.enabled ? '' : 'dest-card-disabled';
       const accountText = dest.account && (dest.account.email || dest.account.displayName)
-        ? ((dest.account.displayName || 'OneDrive 账户') + (dest.account.email ? ' · ' + dest.account.email : ''))
-        : '未授权';
+        ? ((dest.account.displayName || 'OneDrive 帳戶') + (dest.account.email ? ' · ' + dest.account.email : ''))
+        : '未授權';
 
       return '<div class="dest-card ' + enabledClass + '" data-id="' + dest.id + '">'
         + '<div class="dest-card-header">'
         + '<div class="dest-card-info">'
         + '<span class="dest-card-name">' + _escapeOneDriveHtml(dest.name) + '</span>'
         + '<span class="dest-card-url">' + _escapeOneDriveHtml(accountText) + '</span>'
-        + '<span class="dest-card-url">应用目录: ' + _escapeOneDriveHtml(dest.config.folderPath || '/2FA-Backups') + '</span>'
+        + '<span class="dest-card-url">應用目錄: ' + _escapeOneDriveHtml(dest.config.folderPath || '/2FA-Backups') + '</span>'
         + '</div>'
         + '<label class="dest-toggle" onclick="event.stopPropagation()">'
         + '<input type="checkbox" ' + (dest.enabled ? 'checked' : '') + ' ' + (!dest.authorized ? 'disabled ' : '') + 'onchange="toggleOneDriveDest(\\'' + dest.id + '\\', this.checked)" />'
@@ -120,9 +120,9 @@ export function getOneDriveToolCode() {
         + '<span class="dest-status-text">' + _escapeOneDriveHtml(statusText) + '</span>'
         + '</div>'
         + '<div class="dest-card-actions">'
-        + '<button class="btn btn-sm btn-info" onclick="event.stopPropagation(); authorizeOneDriveDest(\\'' + dest.id + '\\')" style="font-size: 12px; padding: 4px 12px;">' + (dest.authorized ? '重新授权' : '授权') + '</button>'
-        + '<button class="btn btn-sm" onclick="event.stopPropagation(); editOneDriveDest(\\'' + dest.id + '\\')" style="font-size: 12px; padding: 4px 12px;">编辑</button>'
-        + '<button class="btn btn-sm btn-danger-outline" onclick="event.stopPropagation(); deleteOneDriveDest(\\'' + dest.id + '\\', \\'' + _escapeOneDriveHtml(dest.name).replace(/'/g, "\\\\'") + '\\')" style="font-size: 12px; padding: 4px 12px;">删除</button>'
+        + '<button class="btn btn-sm btn-info" onclick="event.stopPropagation(); authorizeOneDriveDest(\\'' + dest.id + '\\')" style="font-size: 12px; padding: 4px 12px;">' + (dest.authorized ? '重新授權' : '授權') + '</button>'
+        + '<button class="btn btn-sm" onclick="event.stopPropagation(); editOneDriveDest(\\'' + dest.id + '\\')" style="font-size: 12px; padding: 4px 12px;">編輯</button>'
+        + '<button class="btn btn-sm btn-danger-outline" onclick="event.stopPropagation(); deleteOneDriveDest(\\'' + dest.id + '\\', \\'' + _escapeOneDriveHtml(dest.name).replace(/'/g, "\\\\'") + '\\')" style="font-size: 12px; padding: 4px 12px;">刪除</button>'
         + '</div>'
         + '</div>';
     }
@@ -160,7 +160,7 @@ export function getOneDriveToolCode() {
         document.getElementById('oneDriveFolderPath').value = dest.config.folderPath || '/2FA-Backups';
         showOneDriveForm(id);
       } catch (error) {
-        showCenterToast('❌', '加载 OneDrive 配置失败: ' + error.message);
+        showCenterToast('❌', '載入 OneDrive 設定失敗: ' + error.message);
       }
     }
 
@@ -170,7 +170,7 @@ export function getOneDriveToolCode() {
       const folderPath = document.getElementById('oneDriveFolderPath').value.trim() || '/2FA-Backups';
 
       if (!name) {
-        showCenterToast('⚠️', '请填写目标名称');
+        showCenterToast('⚠️', '請填寫目標名稱');
         return null;
       }
 
@@ -185,7 +185,7 @@ export function getOneDriveToolCode() {
 
       const data = await response.json();
       if (!response.ok || !data.success) {
-        throw new Error(data.message || '保存失败');
+        throw new Error(data.message || '儲存失敗');
       }
 
       if (data.warning) {
@@ -198,17 +198,17 @@ export function getOneDriveToolCode() {
     async function saveOneDriveConfig() {
       const saveBtn = document.getElementById('oneDriveSaveBtn');
       const originalText = saveBtn.textContent;
-      saveBtn.textContent = '保存中...';
+      saveBtn.textContent = '儲存中...';
       saveBtn.disabled = true;
 
       try {
         const data = await _upsertOneDriveConfig();
         if (!data) return;
 
-        showCenterToast('✅', 'OneDrive 配置已保存');
+        showCenterToast('✅', 'OneDrive 設定已儲存');
         loadOneDriveDestinations();
       } catch (error) {
-        showCenterToast('❌', '保存失败: ' + error.message);
+        showCenterToast('❌', '儲存失敗: ' + error.message);
       } finally {
         saveBtn.textContent = originalText;
         saveBtn.disabled = false;
@@ -222,7 +222,7 @@ export function getOneDriveToolCode() {
       const originalText = hadFormButton ? authBtn.textContent : '';
 
       if (hadFormButton) {
-        authBtn.textContent = '准备授权...';
+        authBtn.textContent = '準備授權...';
         authBtn.disabled = true;
       }
 
@@ -244,7 +244,7 @@ export function getOneDriveToolCode() {
 
         if (!response.ok || !data.success || !data.authorizeUrl) {
           if (popup && !popup.closed) popup.close();
-          throw new Error(data.message || '启动授权失败');
+          throw new Error(data.message || '啟動授權失敗');
         }
 
         _oneDriveExpectedCallbackOrigin = _resolveOneDriveCallbackOrigin(data.callbackOrigin);
@@ -255,11 +255,11 @@ export function getOneDriveToolCode() {
           window.location.href = data.authorizeUrl;
         }
 
-        showCenterToast('ℹ️', '请在弹出窗口中完成 OneDrive 授权');
+        showCenterToast('ℹ️', '請在彈出視窗中完成 OneDrive 授權');
         loadOneDriveDestinations();
       } catch (error) {
         _oneDriveExpectedCallbackOrigin = null;
-        showCenterToast('❌', '授权失败: ' + error.message);
+        showCenterToast('❌', '授權失敗: ' + error.message);
       } finally {
         if (hadFormButton) {
           authBtn.textContent = originalText;
@@ -279,9 +279,9 @@ export function getOneDriveToolCode() {
 
     async function deleteOneDriveDest(id, name) {
       const confirmed = await showConfirmDialog({
-        title: '删除 OneDrive 目标',
-        message: '确定要删除 OneDrive 目标"' + name + '"吗？\\n删除后该目标将不再接收备份推送。',
-        confirmText: '删除',
+        title: '刪除 OneDrive 目標',
+        message: '確定要刪除 OneDrive 目標"' + name + '"嗎？\\n刪除後該目標將不再接收備份推送。',
+        confirmText: '刪除',
         cancelText: '取消',
         danger: true
       });
@@ -296,13 +296,13 @@ export function getOneDriveToolCode() {
         const data = await response.json();
 
         if (data.success) {
-          showCenterToast('✅', 'OneDrive 目标已删除');
+          showCenterToast('✅', 'OneDrive 目標已刪除');
           loadOneDriveDestinations();
         } else {
-          showCenterToast('❌', data.message || '删除失败');
+          showCenterToast('❌', data.message || '刪除失敗');
         }
       } catch (error) {
-        showCenterToast('❌', '删除失败: ' + error.message);
+        showCenterToast('❌', '刪除失敗: ' + error.message);
       }
     }
 
@@ -318,11 +318,11 @@ export function getOneDriveToolCode() {
         if (data.success) {
           showCenterToast('✅', data.message);
         } else {
-          showCenterToast('❌', data.message || '操作失败');
+          showCenterToast('❌', data.message || '操作失敗');
         }
         loadOneDriveDestinations();
       } catch (error) {
-        showCenterToast('❌', '操作失败: ' + error.message);
+        showCenterToast('❌', '操作失敗: ' + error.message);
         loadOneDriveDestinations();
       }
     }

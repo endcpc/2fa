@@ -1,5 +1,5 @@
 /**
- * WebDAV API 端点单元测试
+ * WebDAV API 端點單元測試
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
@@ -87,7 +87,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 
 	// ==================== handleGetWebDAVConfigs ====================
 	describe('handleGetWebDAVConfigs', () => {
-		it('未配置时应返回空目标列表', async () => {
+		it('未設定時應返回空目標列表', async () => {
 			const request = createMockRequest({}, 'GET');
 			const response = await handleGetWebDAVConfigs(request, env);
 			const data = await response.json();
@@ -98,7 +98,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			expect(data.maxAllowed).toBe(5);
 		});
 
-		it('已配置时应返回目标列表（密码为空）', async () => {
+		it('已設定時應返回目標列表（密碼為空）', async () => {
 			const configs = [
 				{
 					id: 'uuid-1',
@@ -130,7 +130,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			expect(dest.config.hasPassword).toBe(true);
 		});
 
-		it('应返回各目标的推送状态', async () => {
+		it('應返回各目標的推送狀態', async () => {
 			const configs = [
 				{
 					id: 'uuid-1',
@@ -161,7 +161,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 
 	// ==================== handleSaveWebDAVConfig ====================
 	describe('handleSaveWebDAVConfig', () => {
-		it('应成功保存新配置', async () => {
+		it('應成功儲存新設定', async () => {
 			const request = createMockRequest({
 				name: 'TestNAS',
 				url: 'https://dav.example.com',
@@ -179,7 +179,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			expect(data.encrypted).toBe(true);
 		});
 
-		it('缺少 name 字段时应返回 400', async () => {
+		it('缺少 name 欄位時應返回 400', async () => {
 			const request = createMockRequest({
 				url: 'https://dav.example.com',
 				username: 'user',
@@ -190,7 +190,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			expect(response.status).toBe(400);
 		});
 
-		it('首次配置时密码为空应返回 400', async () => {
+		it('首次設定時密碼為空應返回 400', async () => {
 			const request = createMockRequest({
 				name: 'NAS',
 				url: 'https://dav.example.com',
@@ -202,11 +202,11 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			const data = await response.json();
 
 			expect(response.status).toBe(400);
-			expect(data.message).toContain('密码');
+			expect(data.message).toContain('密碼');
 		});
 
-		it('更新配置时密码为空应保留旧密码', async () => {
-			// 先保存初始配置
+		it('更新設定時密碼為空應保留舊密碼', async () => {
+			// 先儲存初始設定
 			const addReq = createMockRequest({
 				name: 'NAS',
 				url: 'https://dav.example.com',
@@ -217,7 +217,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			const addResp = await handleSaveWebDAVConfig(addReq, env);
 			const addData = await addResp.json();
 
-			// 更新配置时不提供密码
+			// 更新設定時不提供密碼
 			const updateReq = createMockRequest({
 				id: addData.id,
 				name: 'NAS-Updated',
@@ -234,7 +234,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			expect(data.success).toBe(true);
 		});
 
-		it('缺少 ENCRYPTION_KEY 时不应覆盖已有加密配置', async () => {
+		it('缺少 ENCRYPTION_KEY 時不應覆蓋已有加密設定', async () => {
 			const addResp = await handleSaveWebDAVConfig(
 				createMockRequest({
 					name: 'NAS',
@@ -271,8 +271,8 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 
 	// ==================== handleDeleteWebDAVConfig ====================
 	describe('handleDeleteWebDAVConfig', () => {
-		it('应成功删除指定配置', async () => {
-			// 先添加
+		it('應成功刪除指定設定', async () => {
+			// 先新增
 			const addReq = createMockRequest({
 				name: 'NAS',
 				url: 'https://dav.example.com',
@@ -283,7 +283,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			const addResp = await handleSaveWebDAVConfig(addReq, env);
 			const addData = await addResp.json();
 
-			// 删除
+			// 刪除
 			const deleteReq = createMockRequest({}, 'DELETE', `https://example.com/api/webdav/config?id=${addData.id}`);
 			const response = await handleDeleteWebDAVConfig(deleteReq, env);
 			const data = await response.json();
@@ -292,14 +292,14 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			expect(data.success).toBe(true);
 		});
 
-		it('缺少 id 参数应返回 400', async () => {
+		it('缺少 id 引數應返回 400', async () => {
 			const request = createMockRequest({}, 'DELETE', 'https://example.com/api/webdav/config');
 			const response = await handleDeleteWebDAVConfig(request, env);
 
 			expect(response.status).toBe(400);
 		});
 
-		it('删除不存在的 id 应返回 404', async () => {
+		it('刪除不存在的 id 應返回 404', async () => {
 			const request = createMockRequest({}, 'DELETE', 'https://example.com/api/webdav/config?id=non-existent');
 			const response = await handleDeleteWebDAVConfig(request, env);
 
@@ -309,7 +309,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 
 	// ==================== handleTestWebDAV ====================
 	describe('handleTestWebDAV', () => {
-		it('连接成功时应返回 200', async () => {
+		it('連線成功時應返回 200', async () => {
 			const originalFetch = globalThis.fetch;
 			globalThis.fetch = vi.fn().mockResolvedValue({
 				ok: true,
@@ -336,8 +336,8 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			}
 		});
 
-		it('密码为空且有已保存配置（通过 id）应使用保存的密码', async () => {
-			// 先保存配置
+		it('密碼為空且有已儲存設定（通過 id）應使用儲存的密碼', async () => {
+			// 先儲存設定
 			const addReq = createMockRequest({
 				name: 'NAS',
 				url: 'https://dav.example.com',
@@ -374,8 +374,8 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 				globalThis.fetch = originalFetch;
 			}
 		});
-		it('无 id 且密码为空时应返回 400（不得回退已保存凭据）', async () => {
-			// 先保存一个配置（确保 KV 中有凭据可被误用）
+		it('無 id 且密碼為空時應返回 400（不得回退已儲存憑據）', async () => {
+			// 先儲存一個設定（確保 KV 中有憑據可被誤用）
 			await handleSaveWebDAVConfig(
 				createMockRequest({
 					name: 'NAS',
@@ -387,7 +387,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 				env,
 			);
 
-			// 不带 id、密码为空 → 必须 400，不能回退使用已保存的密码
+			// 不帶 id、密碼為空 → 必須 400，不能回退使用已儲存的密碼
 			const request = createMockRequest({
 				name: 'Other',
 				url: 'https://evil.example.com',
@@ -403,8 +403,8 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 
 	// ==================== handleToggleWebDAV ====================
 	describe('handleToggleWebDAV', () => {
-		it('应成功启用/禁用目标', async () => {
-			// 先添加
+		it('應成功啟用/停用目標', async () => {
+			// 先新增
 			const addReq = createMockRequest({
 				name: 'NAS',
 				url: 'https://dav.example.com',
@@ -415,7 +415,7 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 			const addResp = await handleSaveWebDAVConfig(addReq, env);
 			const addData = await addResp.json();
 
-			// 禁用
+			// 停用
 			const toggleReq = createMockRequest(
 				{ id: addData.id, enabled: false },
 				'POST',
@@ -426,10 +426,10 @@ describe('WebDAV API Module (Multi-Destination)', () => {
 
 			expect(response.status).toBe(200);
 			expect(data.success).toBe(true);
-			expect(data.message).toBe('已禁用');
+			expect(data.message).toBe('已停用');
 		});
 
-		it('不存在的 id 应返回 404', async () => {
+		it('不存在的 id 應返回 404', async () => {
 			const request = createMockRequest(
 				{ id: 'non-existent', enabled: false },
 				'POST',

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * Service Worker 自动版本管理补丁脚本
- * 修改 serviceworker.js 以支持动态版本注入
+ * Service Worker 自動版本管理補丁指令碼
+ * 修改 serviceworker.js 以支援動態版本注入
  */
 
 import { readFileSync, writeFileSync } from 'fs';
@@ -13,26 +13,26 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const swPath = join(__dirname, '..', 'src', 'ui', 'serviceworker.js');
 
-console.log('📝 正在修补 Service Worker...');
+console.log('📝 正在修補 Service Worker...');
 
-// 读取原始文件
+// 讀取原始檔案
 let content = readFileSync(swPath, 'utf-8');
 
-// 修补 1: 修改函数签名以接收 env 参数
+// 修補 1: 修改函式簽名以接收 env 引數
 content = content.replace(
   /export function createServiceWorker\(\) \{/,
   'export function createServiceWorker(env = {}) {'
 );
 
-// 修补 2: 在函数开头添加版本管理逻辑
-const versionLogic = `  // 🚀 自动版本管理：从环境变量读取版本号
-  // 支持多种版本策略：
-  // 1. env.SW_VERSION - 构建时注入的版本号（推荐）
-  // 2. env.BUILD_TIMESTAMP - 构建时间戳
-  // 3. 'v1' - 默认版本（后备）
+// 修補 2: 在函式開頭新增版本管理邏輯
+const versionLogic = `  // 🚀 自動版本管理：從環境變數讀取版本號
+  // 支援多種版本策略：
+  // 1. env.SW_VERSION - 建置時注入的版本號（推薦）
+  // 2. env.BUILD_TIMESTAMP - 建置時間戳
+  // 3. 'v1' - 預設版本（後備）
   const version = env.SW_VERSION || env.BUILD_TIMESTAMP || 'v1';
 
-  // 生成缓存名称
+  // 生成快取名稱
   const CACHE_NAME = \`2fa-cache-\${version}\`;
   const RUNTIME_CACHE = \`2fa-runtime-\${version}\`;
 
@@ -43,7 +43,7 @@ content = content.replace(
   `$1${versionLogic}$2`
 );
 
-// 修补 3: 更新 Service Worker 内部的版本信息
+// 修補 3: 更新 Service Worker 內部的版本資訊
 content = content.replace(
   /const CACHE_NAME = '2fa-v1';/,
   "const CACHE_NAME = '${CACHE_NAME}';"
@@ -54,22 +54,22 @@ content = content.replace(
   "const RUNTIME_CACHE = '${RUNTIME_CACHE}';"
 );
 
-// 修补 4: 添加版本常量和日志
+// 修補 4: 新增版本常量和日誌
 content = content.replace(
   /(const STORE_NAME = 'pending-operations';)/,
-  `const SW_VERSION = '\${version}';\n$1\n\n// 版本信息（用于调试）\nconsole.log('[SW] Service Worker 版本:', SW_VERSION);\nconsole.log('[SW] 缓存名称:', CACHE_NAME);`
+  `const SW_VERSION = '\${version}';\n$1\n\n// 版本資訊（用於除錯）\nconsole.log('[SW] Service Worker 版本:', SW_VERSION);\nconsole.log('[SW] 快取名稱:', CACHE_NAME);`
 );
 
-// 修补 5: 更新 JSDoc 注释
+// 修補 5: 更新 JSDoc 註釋
 content = content.replace(
   / \* 版本: 1\.0\.0/,
-  ` * 版本: \${version}\n * 生成时间: \${new Date().toISOString()}\n *\n * ⚡ 自动版本管理：\n * - 每次部署自动更新缓存版本\n * - 自动清理旧版本缓存\n * - 无需手动维护版本号`
+  ` * 版本: \${version}\n * 生成時間: \${new Date().toISOString()}\n *\n * ⚡ 自動版本管理：\n * - 每次部署自動更新快取版本\n * - 自動清理舊版本快取\n * - 無需手動維護版本號`
 );
 
-// 写回文件
+// 寫回檔案
 writeFileSync(swPath, content, 'utf-8');
 
-console.log('✅ Service Worker 修补完成！');
-console.log('   - 支持动态版本管理');
-console.log('   - 自动清理旧缓存');
-console.log('   - 版本号从环境变量注入');
+console.log('✅ Service Worker 修補完成！');
+console.log('   - 支援動態版本管理');
+console.log('   - 自動清理舊快取');
+console.log('   - 版本號從環境變數注入');

@@ -1,25 +1,25 @@
 /**
- * 二维码模块
- * 包含所有二维码生成、扫描和处理功能
+ * QR 碼模組
+ * 包含所有QR 碼生成、掃描和處理功能
  */
 
 /**
- * 获取二维码相关代码
- * @returns {string} 二维码 JavaScript 代码
+ * 取得QR 碼相關程式碼
+ * @returns {string} QR 碼 JavaScript 程式碼
  */
 export function getQRCodeCode() {
-	return `    // ========== 二维码功能模块 ==========
+	return `    // ========== QR 碼功能模組 ==========
 
-    // 连续扫描模式状态
+    // 連續掃描模式狀態
     let continuousScanMode = false;
     let continuousScanCount = 0;
 
-    // 切换连续扫描模式
+    // 切換連續掃描模式
     function toggleContinuousScan() {
       const toggle = document.getElementById('continuousScanToggle');
       continuousScanMode = toggle.checked;
 
-      // 更新计数器显示
+      // 更新計數器顯示
       const counter = document.getElementById('scanCounter');
       if (continuousScanMode) {
         counter.style.display = 'block';
@@ -29,16 +29,16 @@ export function getQRCodeCode() {
         document.getElementById('scanCountNum').textContent = '0';
       }
 
-      console.log('连续扫描模式:', continuousScanMode ? '开启' : '关闭');
+      console.log('連續掃描模式:', continuousScanMode ? '開啟' : '關閉');
     }
 
-    // 更新扫描计数
+    // 更新掃描計數
     function updateScanCount() {
       continuousScanCount++;
       document.getElementById('scanCountNum').textContent = continuousScanCount;
     }
 
-    // 显示二维码
+    // 顯示QR 碼
     function showQRCode(secretId) {
       console.log('showQRCode called with secretId:', secretId);
       const secret = secrets.find(s => s.id === secretId);
@@ -58,7 +58,7 @@ export function getQRCodeCode() {
         label = encodeURIComponent(serviceName);
       }
 
-      // 根据类型构建不同的参数
+      // 根據類型建置不同的引數
       const type = secret.type || 'TOTP';
       let params;
 
@@ -84,13 +84,13 @@ export function getQRCodeCode() {
           break;
       }
 
-      // 根据类型选择正确的scheme
+      // 根據類型選擇正確的scheme
       const scheme = type.toUpperCase() === 'HOTP' ? 'hotp' : 'totp';
       currentOTPAuthURL = 'otpauth://' + scheme + '/' + label + '?' + params.toString();
 
-      document.getElementById('qrTitle').textContent = secret.name + ' 二维码';
+      document.getElementById('qrTitle').textContent = secret.name + ' QR 碼';
       document.getElementById('qrSubtitle').textContent = secret.account ?
-        '账户: ' + secret.account : '扫描此二维码导入到其他2FA应用';
+        '帳戶: ' + secret.account : '掃描此QR 碼匯入到其他2FA應用';
 
       generateQRCodeForModal(currentOTPAuthURL);
       const modal = document.getElementById('qrModal');
@@ -99,12 +99,12 @@ export function getQRCodeCode() {
       disableBodyScroll();
     }
 
-    // 为模态框生成二维码
+    // 為對話框生成QR 碼
     async function generateQRCodeForModal(text) {
       const container = document.querySelector('.qr-code-container');
       container.innerHTML = '';
 
-      // 显示加载状态
+      // 顯示載入狀態
       const loadingDiv = document.createElement('div');
       loadingDiv.textContent = '🔄 生成中...';
       loadingDiv.style.cssText =
@@ -118,19 +118,19 @@ export function getQRCodeCode() {
         let qrDataURL = null;
         let generationMethod = 'unknown';
 
-        console.log('开始生成二维码（客户端）...');
+        console.log('開始生成QR 碼（客戶端）...');
 
-        // 使用客户端本地生成二维码（隐私安全）
+        // 使用客戶端本地生成QR 碼（隱私安全）
         qrDataURL = await generateQRCodeDataURL(text, {
           width: 200,
           height: 200
         });
         generationMethod = 'client_local';
 
-        // 创建图片元素
+        // 建立圖片元素
         const img = document.createElement('img');
         img.src = qrDataURL;
-        img.alt = '2FA二维码';
+        img.alt = '2FAQR 碼';
         img.className = 'qr-code';
         img.style.cssText =
           'width: 200px;' +
@@ -143,40 +143,40 @@ export function getQRCodeCode() {
         img.onload = function() {
           container.innerHTML = '';
           container.appendChild(img);
-          console.log('二维码显示成功 - 生成方式:', generationMethod);
+          console.log('QR 碼顯示成功 - 生成方式:', generationMethod);
         };
 
         img.onerror = function() {
-          console.error('二维码显示失败');
+          console.error('QR 碼顯示失敗');
           container.innerHTML =
             '<div style="width: 200px; height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f8f9fa; border: 2px dashed #dee2e6; border-radius: 8px; text-align: center; font-size: 12px; color: #6c757d; line-height: 1.4;">' +
             '<div style="font-size: 24px; margin-bottom: 10px;">❌</div>' +
-            '<div style="margin-bottom: 8px; font-weight: bold;">二维码生成失败</div>' +
-            '<div style="margin-bottom: 8px;">请检查网络连接</div>' +
-            '<div>或稍后重试</div>' +
+            '<div style="margin-bottom: 8px; font-weight: bold;">QR 碼生成失敗</div>' +
+            '<div style="margin-bottom: 8px;">請檢查網路連線</div>' +
+            '<div>或稍後重試</div>' +
             '</div>';
         };
 
       } catch (error) {
-        console.error('二维码生成过程发生错误:', error);
+        console.error('QR 碼生成過程發生錯誤:', error);
         container.innerHTML =
           '<div style="width: 200px; height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f8f9fa; border: 2px dashed #dee2e6; border-radius: 8px; text-align: center; font-size: 12px; color: #6c757d; line-height: 1.4;">' +
           '<div style="font-size: 24px; margin-bottom: 10px;">⚠️</div>' +
-          '<div style="margin-bottom: 8px; font-weight: bold;">生成失败</div>' +
-          '<div style="margin-bottom: 8px;">发生未知错误</div>' +
+          '<div style="margin-bottom: 8px; font-weight: bold;">生成失敗</div>' +
+          '<div style="margin-bottom: 8px;">發生未知錯誤</div>' +
           '<div>' + error.message + '</div>' +
           '</div>';
       }
     }
 
-    // 显示二维码扫描器
+    // 顯示QR 碼掃描器
     function showQRScanner() {
       const modal = document.getElementById('qrScanModal');
       modal.style.display = 'flex';
       setTimeout(() => modal.classList.add('show'), 10);
       initScanModalDragPaste();
 
-      // 重置连续扫描状态
+      // 重置連續掃描狀態
       continuousScanMode = false;
       continuousScanCount = 0;
       const toggle = document.getElementById('continuousScanToggle');
@@ -191,7 +191,7 @@ export function getQRCodeCode() {
       disableBodyScroll();
     }
 
-    // 隐藏二维码扫描器
+    // 隱藏QR 碼掃描器
     function hideQRScanner() {
       const modal = document.getElementById('qrScanModal');
       if (!modal || !modal.classList.contains('show')) return;
@@ -200,7 +200,7 @@ export function getQRCodeCode() {
       stopQRScanner();
       enableBodyScroll();
 
-      // 重置连续扫描状态
+      // 重置連續掃描狀態
       continuousScanMode = false;
       continuousScanCount = 0;
       const toggle = document.getElementById('continuousScanToggle');
@@ -211,14 +211,14 @@ export function getQRCodeCode() {
         document.getElementById('scanCountNum').textContent = '0';
       }
 
-      // 重置文件输入框，确保下次可以选择同一个文件
+      // 重置檔案輸入框，確保下次可以選擇同一個檔案
       const fileInput = document.getElementById('qrImageInput');
       if (fileInput) {
         fileInput.value = '';
       }
     }
 
-    // 启动二维码扫描器
+    // 啟動QR 碼掃描器
     async function startQRScanner() {
       const video = document.getElementById('scannerVideo');
       const status = document.getElementById('scannerStatus');
@@ -226,14 +226,14 @@ export function getQRCodeCode() {
 
       try {
         error.style.display = 'none';
-        status.textContent = '正在启动摄像头...';
+        status.textContent = '正在啟動攝像頭...';
         status.style.display = 'block';
 
-        // 检查浏览器支持 - 增强iPad兼容性
+        // 檢查瀏覽器支援 - 增強iPad相容性
         if (!navigator.mediaDevices) {
-          // 尝试 polyfill for older browsers
+          // 嘗試 polyfill for older browsers
           if (navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia) {
-            // 为旧版浏览器创建 polyfill
+            // 為舊版瀏覽器建立 polyfill
             navigator.mediaDevices = {};
             navigator.mediaDevices.getUserMedia = function(constraints) {
               const getUserMedia = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
@@ -245,19 +245,19 @@ export function getQRCodeCode() {
               });
             };
           } else {
-            throw new Error('您的浏览器不支持摄像头功能，请使用现代浏览器');
+            throw new Error('您的瀏覽器不支援攝像頭功能，請使用現代瀏覽器');
           }
         }
 
         if (!navigator.mediaDevices.getUserMedia) {
-          throw new Error('您的浏览器不支持摄像头功能，请使用现代浏览器');
+          throw new Error('您的瀏覽器不支援攝像頭功能，請使用現代瀏覽器');
         }
 
-        // iPad 特殊处理：检查设备类型和权限
+        // iPad 特殊處理：檢查裝置類型和許可權
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
         const isIPad = /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-        console.log('设备检测:', {
+        console.log('裝置檢測:', {
           userAgent: navigator.userAgent,
           isIOS,
           isIPad,
@@ -271,16 +271,16 @@ export function getQRCodeCode() {
           scanStream = null;
         }
 
-        // 尝试不同的摄像头配置 - iPad 优化
+        // 嘗試不同的攝像頭設定 - iPad 最佳化
         let configs;
 
         if (isIPad || isIOS) {
-          // iPad/iOS 特殊配置
+          // iPad/iOS 特殊設定
           configs = [
             {
               video: {
                 facingMode: 'environment',
-                width: { ideal: 640, max: 1280 },  // 降低分辨率要求
+                width: { ideal: 640, max: 1280 },  // 降低解析度要求
                 height: { ideal: 480, max: 720 }
               }
             },
@@ -298,28 +298,28 @@ export function getQRCodeCode() {
               }
             },
             {
-              video: true  // 最简单的配置
+              video: true  // 最簡單的設定
             }
           ];
         } else {
-          // 其他设备的标准配置
+          // 其他裝置的標準設定
           configs = [
             {
               video: {
-                facingMode: 'environment', // 后置摄像头
+                facingMode: 'environment', // 後置攝像頭
                 width: { ideal: 1280, max: 1920 },
                 height: { ideal: 720, max: 1080 }
               }
             },
             {
               video: {
-                facingMode: 'user', // 前置摄像头
+                facingMode: 'user', // 前置攝像頭
                 width: { ideal: 640 },
                 height: { ideal: 480 }
               }
             },
             {
-              video: true // 默认摄像头
+              video: true // 預設攝像頭
             }
           ];
         }
@@ -327,36 +327,36 @@ export function getQRCodeCode() {
         let stream = null;
         for (let i = 0; i < configs.length; i++) {
           try {
-            console.log('尝试摄像头配置:', configs[i]);
+            console.log('嘗試攝像頭設定:', configs[i]);
             stream = await navigator.mediaDevices.getUserMedia(configs[i]);
-            console.log('摄像头配置成功');
+            console.log('攝像頭設定成功');
             break;
           } catch (e) {
-            console.warn('摄像头配置 ' + (i + 1) + ' 失败:', e.message);
+            console.warn('攝像頭設定 ' + (i + 1) + ' 失敗:', e.message);
             if (i === configs.length - 1) {
-              throw e; // 最后一个配置也失败了，抛出错误
+              throw e; // 最後一個設定也失敗了，丟擲錯誤
             }
           }
         }
 
         if (!stream) {
-          throw new Error('无法获取摄像头访问权限');
+          throw new Error('無法取得攝像頭訪問許可權');
         }
 
         scanStream = stream;
         video.srcObject = scanStream;
 
-        // 等待视频加载并播放
+        // 等待影片載入並播放
         await new Promise((resolve, reject) => {
           const timeout = setTimeout(() => {
-            reject(new Error('摄像头加载超时'));
+            reject(new Error('攝像頭載入超時'));
           }, 10000);
 
           video.onloadedmetadata = () => {
             clearTimeout(timeout);
             video.play()
               .then(() => {
-                console.log('摄像头启动成功，分辨率:', video.videoWidth + 'x' + video.videoHeight);
+                console.log('攝像頭啟動成功，解析度:', video.videoWidth + 'x' + video.videoHeight);
                 resolve();
               })
               .catch(reject);
@@ -364,7 +364,7 @@ export function getQRCodeCode() {
 
           video.onerror = () => {
             clearTimeout(timeout);
-            reject(new Error('摄像头播放失败'));
+            reject(new Error('攝像頭播放失敗'));
           };
         });
 
@@ -372,24 +372,24 @@ export function getQRCodeCode() {
         status.style.display = 'none';
         isScanning = true;
 
-        // 创建画布用于分析图像
+        // 建立畫布用於分析影像
         if (!scannerCanvas) {
           scannerCanvas = document.createElement('canvas');
           scannerContext = scannerCanvas.getContext('2d');
-          console.log('画布创建成功');
+          console.log('畫布建立成功');
         }
 
-        // 延迟开始扫描，确保视频稳定
+        // 延遲開始掃描，確保影片穩定
         setTimeout(() => {
           if (isScanning) {
-            console.log('开始二维码扫描循环');
+            console.log('開始QR 碼掃描迴圈');
             scanForQRCode();
           }
         }, 500);
 
       } catch (err) {
-        console.error('启动摄像头失败:', err);
-        console.error('错误详情:', {
+        console.error('啟動攝像頭失敗:', err);
+        console.error('錯誤詳情:', {
           name: err.name,
           message: err.message,
           userAgent: navigator.userAgent,
@@ -398,46 +398,46 @@ export function getQRCodeCode() {
           getUserMediaSupport: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
         });
 
-        let errorMsg = '摄像头启动失败: ' + err.message;
+        let errorMsg = '攝像頭啟動失敗: ' + err.message;
 
-        // iPad 特殊错误处理
+        // iPad 特殊錯誤處理
         const isIPad = /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
         if (err.name === 'NotAllowedError') {
           if (isIPad) {
-            errorMsg = 'iPad 摄像头权限被拒绝。请在 Safari 设置中允许摄像头访问，或尝试在地址栏点击"aA"图标允许摄像头权限';
+            errorMsg = 'iPad 攝像頭許可權被拒絕。請在 Safari 設定中允許攝像頭訪問，或嘗試在位址列點選"aA"圖示允許攝像頭許可權';
           } else {
-            errorMsg = '摄像头权限被拒绝，请在浏览器设置中允许摄像头访问';
+            errorMsg = '攝像頭許可權被拒絕，請在瀏覽器設定中允許攝像頭訪問';
           }
         } else if (err.name === 'NotFoundError') {
           if (isIPad) {
-            errorMsg = 'iPad 未找到摄像头设备，请确保在系统设置中允许浏览器访问摄像头';
+            errorMsg = 'iPad 未找到攝像頭裝置，請確保在系統設定中允許瀏覽器訪問攝像頭';
           } else {
-            errorMsg = '未找到摄像头设备，请确保设备连接正常';
+            errorMsg = '未找到攝像頭裝置，請確保裝置連線正常';
           }
         } else if (err.name === 'NotReadableError') {
           if (isIPad) {
-            errorMsg = 'iPad 摄像头被其他应用占用，请关闭其他摄像头应用后重试';
+            errorMsg = 'iPad 攝像頭被其他應用佔用，請關閉其他攝像頭應用後重試';
           } else {
-            errorMsg = '摄像头被其他应用占用，请关闭其他摄像头应用';
+            errorMsg = '攝像頭被其他應用佔用，請關閉其他攝像頭應用';
           }
         } else if (err.name === 'OverconstrainedError') {
           if (isIPad) {
-            errorMsg = 'iPad 摄像头不支持请求的配置，正在尝试兼容模式...';
+            errorMsg = 'iPad 攝像頭不支援請求的設定，正在嘗試相容模式...';
           } else {
-            errorMsg = '摄像头不支持请求的配置，请尝试其他设备';
+            errorMsg = '攝像頭不支援請求的設定，請嘗試其他裝置';
           }
         } else if (err.message.includes('getUserMedia is not implemented')) {
-          errorMsg = '您的浏览器版本过旧，请更新到最新版本的 Safari 或 Chrome';
+          errorMsg = '您的瀏覽器版本過舊，請更新到最新版本的 Safari 或 Chrome';
         } else if (location.protocol !== 'https:') {
-          errorMsg = '摄像头功能需要HTTPS协议，请使用 https:// 访问';
+          errorMsg = '攝像頭功能需要HTTPS協議，請使用 https:// 訪問';
         }
 
         showScannerError(errorMsg);
       }
     }
 
-    // 停止二维码扫描器
+    // 停止QR 碼掃描器
     function stopQRScanner() {
       isScanning = false;
       if (scanInterval) {
@@ -450,13 +450,13 @@ export function getQRCodeCode() {
       }
     }
 
-    // 重试启动摄像头
+    // 重試啟動攝像頭
     function retryCamera() {
       document.getElementById('scannerError').style.display = 'none';
       startQRScanner();
     }
 
-    // 显示扫描器错误
+    // 顯示掃描器錯誤
     function showScannerError(message) {
       const error = document.getElementById('scannerError');
       const errorMessage = document.getElementById('errorMessage');
@@ -467,7 +467,7 @@ export function getQRCodeCode() {
       error.style.display = 'block';
     }
 
-    // 扫描二维码
+    // 掃描QR 碼
     function scanForQRCode() {
       if (!isScanning) return;
 
@@ -476,7 +476,7 @@ export function getQRCodeCode() {
 
       if (video.readyState === video.HAVE_ENOUGH_DATA) {
         try {
-          // 设置画布尺寸
+          // 設定畫布尺寸
           const videoWidth = video.videoWidth;
           const videoHeight = video.videoHeight;
 
@@ -484,73 +484,73 @@ export function getQRCodeCode() {
             scannerCanvas.width = videoWidth;
             scannerCanvas.height = videoHeight;
 
-            // 绘制当前帧到画布
+            // 繪製當前幀到畫布
             scannerContext.drawImage(video, 0, 0, videoWidth, videoHeight);
 
-            // 获取图像数据
+            // 取得影像資料
             const imageData = scannerContext.getImageData(0, 0, videoWidth, videoHeight);
 
-            // 尝试解析二维码
+            // 嘗試解析QR 碼
             const qrCode = decodeQRCode(imageData);
 
             if (qrCode) {
-              console.log('二维码扫描成功!');
+              console.log('QR 碼掃描成功!');
               processScannedQRCode(qrCode);
               return;
             }
           }
         } catch (error) {
-          console.error('扫描过程出错:', error);
+          console.error('掃描過程出錯:', error);
         }
       } else {
-        // 视频还未准备好
-        status.textContent = '正在加载摄像头...';
+        // 影片還未準備好
+        status.textContent = '正在載入攝像頭...';
       }
 
-      // 继续扫描（提高频率到60fps）
+      // 繼續掃描（提高頻率到60fps）
       requestAnimationFrame(scanForQRCode);
     }
 
-    // 使用jsQR库进行二维码解码
+    // 使用jsQR庫進行QR 碼解碼
     function decodeQRCode(imageData) {
       try {
-        // 检查jsQR库是否已加载
+        // 檢查jsQR庫是否已載入
         if (typeof jsQR === 'undefined') {
-          console.warn('jsQR库未加载，无法解析二维码');
+          console.warn('jsQR庫未載入，無法解析QR 碼');
           return null;
         }
 
-        // 使用jsQR库进行解析
+        // 使用jsQR庫進行解析
         const qrResult = jsQR(imageData.data, imageData.width, imageData.height, {
-          inversionAttempts: "dontInvert", // 提高性能
+          inversionAttempts: "dontInvert", // 提高效能
         });
 
         if (qrResult && qrResult.data) {
-          console.log('二维码解析成功:', qrResult.data);
+          console.log('QR 碼解析成功:', qrResult.data);
           return qrResult.data;
         }
 
         return null;
       } catch (error) {
-        console.error('二维码解析失败:', error);
+        console.error('QR 碼解析失敗:', error);
         return null;
       }
     }
 
-    // 处理扫描到的二维码
+    // 處理掃描到的QR 碼
     function processScannedQRCode(qrCodeData) {
       try {
-        console.log('扫描到二维码:', qrCodeData);
+        console.log('掃描到QR 碼:', qrCodeData);
 
-        // 检查是否是 Google Authenticator 迁移格式
+        // 檢查是否是 Google Authenticator 遷移格式
         if (qrCodeData.startsWith('otpauth-migration://')) {
           processGoogleMigration(qrCodeData);
           return;
         }
 
-        // 检查是否是有效的 OTP Auth URL
+        // 檢查是否是有效的 OTP Auth URL
         if (!qrCodeData.startsWith('otpauth://totp/') && !qrCodeData.startsWith('otpauth://hotp/')) {
-          showScannerError('这不是有效的2FA二维码');
+          showScannerError('這不是有效的2FAQR 碼');
           return;
         }
 
@@ -559,13 +559,13 @@ export function getQRCodeCode() {
         const pathParts = url.pathname.substring(1).split(':');
         const params = new URLSearchParams(url.search);
 
-        // 对URL编码的部分进行解码
+        // 對URL編碼的部分進行解碼
         const issuer = decodeURIComponent(params.get('issuer') || (pathParts.length > 1 ? pathParts[0] : ''));
         const account = decodeURIComponent(pathParts.length > 1 ? pathParts[1] : pathParts[0]);
         const secret = params.get('secret');
 
-        // 解析类型和高级参数
-        const urlType = url.protocol.replace(':', '').split('//')[1]; // 提取协议后的类型
+        // 解析類型和高階引數
+        const urlType = url.protocol.replace(':', '').split('//')[1]; // 提取協議後的類型
         let type = 'TOTP';
         if (urlType === 'hotp') {
           type = 'HOTP';
@@ -577,21 +577,21 @@ export function getQRCodeCode() {
         const counter = parseInt(params.get('counter')) || 0;
 
         if (!secret) {
-          showScannerError('二维码中缺少密钥信息');
+          showScannerError('QR 碼中缺少金鑰資訊');
           return;
         }
 
-        // 直接保存密钥（不显示编辑界面）
-        // 连续扫描模式下不关闭扫描器，在保存成功后继续扫描
+        // 直接儲存金鑰（不顯示編輯介面）
+        // 連續掃描模式下不關閉掃描器，在儲存成功後繼續掃描
         directSaveFromQR(issuer, account, secret, { type, digits, period, algorithm, counter });
 
       } catch (error) {
-        console.error('解析二维码失败:', error);
-        showScannerError('解析二维码失败: ' + error.message);
+        console.error('解析QR 碼失敗:', error);
+        showScannerError('解析QR 碼失敗: ' + error.message);
       }
     }
 
-    // 直接保存扫描到的密钥（不显示编辑界面）
+    // 直接儲存掃描到的金鑰（不顯示編輯介面）
     async function directSaveFromQR(issuer, account, secret, options = {}) {
       const newSecret = {
         name: issuer || account || '未命名',
@@ -605,7 +605,7 @@ export function getQRCodeCode() {
       };
 
       try {
-        showCenterToast('⏳', '正在保存...');
+        showCenterToast('⏳', '正在儲存...');
 
         const response = await authenticatedFetch('/api/secrets', {
           method: 'POST',
@@ -617,31 +617,31 @@ export function getQRCodeCode() {
 
         if (response.ok) {
           const result = await response.json();
-          console.log('密钥保存成功:', result);
-          showCenterToast('✅', '密钥添加成功：' + newSecret.name);
-          // 刷新密钥列表
+          console.log('金鑰儲存成功:', result);
+          showCenterToast('✅', '金鑰新增成功：' + newSecret.name);
+          // 重新整理金鑰列表
           loadSecrets();
 
-          // 连续扫描模式处理
+          // 連續掃描模式處理
           if (continuousScanMode) {
-            // 更新计数
+            // 更新計數
             updateScanCount();
-            // 继续扫描（延迟一下让用户看到提示）
+            // 繼續掃描（延遲一下讓使用者看到提示）
             setTimeout(() => {
               if (isScanning && continuousScanMode) {
-                console.log('连续扫描模式：继续扫描下一个二维码');
+                console.log('連續掃描模式：繼續掃描下一個QR 碼');
                 scanForQRCode();
               }
             }, 800);
           } else {
-            // 非连续模式，关闭扫描器
+            // 非連續模式，關閉掃描器
             hideQRScanner();
           }
         } else {
           const errorText = await response.text();
-          console.error('保存密钥失败:', response.status, errorText);
-          // 解析错误信息，只显示简短提示
-          let errorMsg = '保存失败';
+          console.error('儲存金鑰失敗:', response.status, errorText);
+          // 解析錯誤資訊，只顯示簡短提示
+          let errorMsg = '儲存失敗';
           try {
             const errorJson = JSON.parse(errorText);
             if (response.status === 409) {
@@ -653,22 +653,22 @@ export function getQRCodeCode() {
             errorMsg = errorText;
           }
           showCenterToast('❌', errorMsg);
-          // 失败时也继续扫描（如果是连续模式）
+          // 失敗時也繼續掃描（如果是連續模式）
           if (continuousScanMode && isScanning) {
             setTimeout(() => scanForQRCode(), 1000);
           }
         }
       } catch (error) {
-        console.error('保存密钥出错:', error);
-        showCenterToast('❌', '保存出错：' + error.message);
-        // 出错时也继续扫描（如果是连续模式）
+        console.error('儲存金鑰出錯:', error);
+        showCenterToast('❌', '儲存出錯：' + error.message);
+        // 出錯時也繼續掃描（如果是連續模式）
         if (continuousScanMode && isScanning) {
           setTimeout(() => scanForQRCode(), 1000);
         }
       }
     }
 
-    // 上传图片扫描二维码
+    // 上傳圖片掃描QR 碼
     function uploadImageForScan() {
       const input = document.createElement('input');
       input.type = 'file';
@@ -697,10 +697,10 @@ export function getQRCodeCode() {
                 hideQRScanner();
                 processScannedQRCode(code.data);
               } else {
-                showCenterToast('❌', '未在图片中找到二维码，请尝试其他图片');
+                showCenterToast('❌', '未在圖片中找到QR 碼，請嘗試其他圖片');
               }
             } else {
-              showCenterToast('❌', '二维码解析库未加载');
+              showCenterToast('❌', 'QR 碼解析庫未載入');
             }
           };
           img.src = e.target.result;
@@ -710,64 +710,64 @@ export function getQRCodeCode() {
       input.click();
     }
 
-    // 处理图片上传和解析
+    // 處理圖片上傳和解析
     function handleImageUpload(event) {
       const file = event.target.files[0];
       if (!file) {
-        console.log('没有选择文件');
+        console.log('沒有選擇檔案');
         return;
       }
 
-      console.log('选择了文件:', file.name, file.type, file.size);
+      console.log('選擇了檔案:', file.name, file.type, file.size);
 
-      // 检查文件类型
+      // 檢查檔案類型
       if (!file.type.startsWith('image/')) {
-        showScannerError('请选择图片文件（支持 JPG、PNG、GIF、WebP 等格式）');
+        showScannerError('請選擇圖片檔案（支援 JPG、PNG、GIF、WebP 等格式）');
         return;
       }
 
-      // 检查文件大小（限制为10MB）
+      // 檢查檔案大小（限制為10MB）
       if (file.size > 10 * 1024 * 1024) {
-        showScannerError('图片文件过大，请选择小于10MB的图片');
+        showScannerError('圖片檔案過大，請選擇小於10MB的圖片');
         return;
       }
 
-      // 显示加载状态
+      // 顯示載入狀態
       const status = document.getElementById('scannerStatus');
       const error = document.getElementById('scannerError');
       const originalText = status.textContent;
 
-      status.textContent = '正在分析图片...';
+      status.textContent = '正在分析圖片...';
       status.style.display = 'block';
       status.style.color = '#17a2b8';
       error.style.display = 'none';
 
-      console.log('开始处理图片文件...');
+      console.log('開始處理圖片檔案...');
 
-      // 创建 FileReader
+      // 建立 FileReader
       const reader = new FileReader();
 
       reader.onload = function(e) {
-        console.log('FileReader加载完成');
+        console.log('FileReader載入完成');
 
         try {
-          // 创建图片元素
+          // 建立圖片元素
           const img = new Image();
 
           img.onload = function() {
-            console.log('图片加载成功，尺寸:', img.width + 'x' + img.height);
+            console.log('圖片載入成功，尺寸:', img.width + 'x' + img.height);
 
             try {
-              // 检查jsQR库是否可用
+              // 檢查jsQR庫是否可用
               if (typeof jsQR === 'undefined') {
-                throw new Error('二维码解析库未加载，请刷新页面重试');
+                throw new Error('QR 碼解析庫未載入，請重新整理頁面重試');
               }
 
-              // 创建 canvas 来处理图片
+              // 建立 canvas 來處理圖片
               const canvas = document.createElement('canvas');
               const ctx = canvas.getContext('2d');
 
-              // 限制最大尺寸以提高性能
+              // 限制最大尺寸以提高效能
               let { width, height } = img;
               const maxSize = 1000;
 
@@ -775,26 +775,26 @@ export function getQRCodeCode() {
                 const ratio = Math.min(maxSize / width, maxSize / height);
                 width = Math.floor(width * ratio);
                 height = Math.floor(height * ratio);
-                console.log('缩放图片到:', width + 'x' + height);
+                console.log('縮放圖片到:', width + 'x' + height);
               }
 
-              // 设置 canvas 尺寸
+              // 設定 canvas 尺寸
               canvas.width = width;
               canvas.height = height;
 
-              // 将图片绘制到 canvas
+              // 將圖片繪製到 canvas
               ctx.drawImage(img, 0, 0, width, height);
 
-              // 获取图像数据
+              // 取得影像資料
               const imageData = ctx.getImageData(0, 0, width, height);
-              console.log('获取图像数据成功，像素数:', imageData.data.length / 4);
+              console.log('取得影像資料成功，畫素數:', imageData.data.length / 4);
 
-              // 尝试解析二维码（多种配置）
-              status.textContent = '正在解析二维码...';
+              // 嘗試解析QR 碼（多種設定）
+              status.textContent = '正在解析QR 碼...';
 
               let qrCode = null;
 
-              // 尝试不同的解析选项
+              // 嘗試不同的解析選項
               const parseOptions = [
                 { inversionAttempts: "dontInvert" },
                 { inversionAttempts: "onlyInvert" },
@@ -804,74 +804,74 @@ export function getQRCodeCode() {
 
               for (let i = 0; i < parseOptions.length && !qrCode; i++) {
                 try {
-                  console.log('尝试解析选项 ' + (i + 1) + ':', parseOptions[i]);
+                  console.log('嘗試解析選項 ' + (i + 1) + ':', parseOptions[i]);
                   const result = jsQR(imageData.data, imageData.width, imageData.height, parseOptions[i]);
                   if (result && result.data) {
                     qrCode = result.data;
-                    console.log('二维码解析成功（选项 ' + (i + 1) + '）:', qrCode);
+                    console.log('QR 碼解析成功（選項 ' + (i + 1) + '）:', qrCode);
                     break;
                   }
                 } catch (parseError) {
-                  console.warn('解析选项 ' + (i + 1) + ' 失败:', parseError);
+                  console.warn('解析選項 ' + (i + 1) + ' 失敗:', parseError);
                 }
               }
 
               if (qrCode) {
-                status.textContent = '二维码解析成功！';
+                status.textContent = 'QR 碼解析成功！';
                 status.style.color = '#4CAF50';
 
-                console.log('成功解析到二维码:', qrCode);
+                console.log('成功解析到QR 碼:', qrCode);
 
-                // 处理解析到的二维码
+                // 處理解析到的QR 碼
                 setTimeout(() => {
                   processScannedQRCode(qrCode);
                 }, 1000);
               } else {
-                console.log('未找到二维码');
-                showScannerError('未在图片中找到有效的二维码' + '\\n\\n' + '请确保：' + '\\n' + '• 图片清晰度足够' + '\\n' + '• 二维码完整可见' + '\\n' + '• 包含有效的2FA二维码');
+                console.log('未找到QR 碼');
+                showScannerError('未在圖片中找到有效的QR 碼' + '\\n\\n' + '請確保：' + '\\n' + '• 圖片清晰度足夠' + '\\n' + '• QR 碼完整可見' + '\\n' + '• 包含有效的2FAQR 碼');
               }
             } catch (error) {
-              console.error('图片处理失败:', error);
-              showScannerError('图片处理失败: ' + error.message);
+              console.error('圖片處理失敗:', error);
+              showScannerError('圖片處理失敗: ' + error.message);
             }
           };
 
           img.onerror = function() {
-            console.error('图片加载失败');
-            showScannerError('图片加载失败，请选择有效的图片文件' + '\\n' + '支持格式：JPG、PNG、GIF、WebP');
+            console.error('圖片載入失敗');
+            showScannerError('圖片載入失敗，請選擇有效的圖片檔案' + '\\n' + '支援格式：JPG、PNG、GIF、WebP');
           };
 
-          // 设置图片源
+          // 設定圖片源
           img.src = e.target.result;
 
         } catch (error) {
-          console.error('图片读取失败:', error);
-          showScannerError('图片读取失败: ' + error.message);
+          console.error('圖片讀取失敗:', error);
+          showScannerError('圖片讀取失敗: ' + error.message);
         }
       };
 
       reader.onerror = function() {
-        console.error('FileReader读取失败');
-        showScannerError('文件读取失败，请重试');
+        console.error('FileReader讀取失敗');
+        showScannerError('檔案讀取失敗，請重試');
       };
 
       reader.onprogress = function(e) {
         if (e.lengthComputable) {
           const percent = Math.round((e.loaded / e.total) * 100);
-          status.textContent = '正在加载图片... ' + percent + '%';
+          status.textContent = '正在載入圖片... ' + percent + '%';
         }
       };
 
-      // 读取文件为 data URL
+      // 讀取檔案為 data URL
       reader.readAsDataURL(file);
 
-      // 清空文件输入，允许重复选择同一文件
+      // 清空檔案輸入，允許重複選擇同一檔案
       event.target.value = '';
     }
 
-    // ========== 剪贴板粘贴识别二维码 ==========
+    // ========== 剪貼簿貼上識別QR 碼 ==========
 
-    // 从剪贴板读取图片并识别二维码
+    // 從剪貼簿讀取圖片並識別QR 碼
     async function pasteImageForScan() {
       try {
         const clipboardItems = await navigator.clipboard.read();
@@ -886,21 +886,21 @@ export function getQRCodeCode() {
         }
 
         if (!imageBlob) {
-          showCenterToast('❌', '剪贴板中没有图片，请先截图或复制图片');
+          showCenterToast('❌', '剪貼簿中沒有圖片，請先截圖或複製圖片');
           return;
         }
 
         processImageBlobForScan(imageBlob);
       } catch (error) {
         if (error.name === 'NotAllowedError') {
-          showCenterToast('❌', '请允许浏览器访问剪贴板');
+          showCenterToast('❌', '請允許瀏覽器訪問剪貼簿');
         } else {
-          showCenterToast('❌', '读取剪贴板失败: ' + error.message);
+          showCenterToast('❌', '讀取剪貼簿失敗: ' + error.message);
         }
       }
     }
 
-    // 处理图片 Blob 并识别二维码（粘贴/拖拽共用）
+    // 處理圖片 Blob 並識別QR 碼（貼上/拖拽共用）
     function processImageBlobForScan(blob) {
       const reader = new FileReader();
       reader.onload = function(e) {
@@ -924,11 +924,11 @@ export function getQRCodeCode() {
           const imageData = ctx.getImageData(0, 0, width, height);
 
           if (typeof jsQR === 'undefined') {
-            showCenterToast('❌', '二维码解析库未加载');
+            showCenterToast('❌', 'QR 碼解析庫未載入');
             return;
           }
 
-          // 尝试多种解析选项
+          // 嘗試多種解析選項
           const parseOptions = [
             { inversionAttempts: "dontInvert" },
             { inversionAttempts: "onlyInvert" },
@@ -947,20 +947,20 @@ export function getQRCodeCode() {
           if (qrCode) {
             processScannedQRCode(qrCode);
           } else {
-            showCenterToast('❌', '未在图片中找到二维码，请尝试其他图片');
+            showCenterToast('❌', '未在圖片中找到QR 碼，請嘗試其他圖片');
           }
         };
         img.onerror = function() {
-          showCenterToast('❌', '图片加载失败');
+          showCenterToast('❌', '圖片載入失敗');
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(blob);
     }
 
-    // ========== 拖拽 + Ctrl+V 事件监听 ==========
+    // ========== 拖拽 + Ctrl+V 事件監聽 ==========
 
-    // 初始化扫描模态框的拖拽和粘贴事件
+    // 初始化掃描對話框的拖拽和貼上事件
     function initScanModalDragPaste() {
       const modal = document.getElementById('qrScanModal');
       if (!modal || modal.dataset.dragPasteInit) return;
@@ -990,12 +990,12 @@ export function getQRCodeCode() {
         if (files.length > 0 && files[0].type.startsWith('image/')) {
           processImageBlobForScan(files[0]);
         } else {
-          showCenterToast('❌', '请拖入图片文件');
+          showCenterToast('❌', '請拖入圖片檔案');
         }
       });
     }
 
-    // Ctrl+V 粘贴事件监听（仅处理扫描模态框）
+    // Ctrl+V 貼上事件監聽（僅處理掃描對話框）
     document.addEventListener('paste', function(e) {
       const scanModal = document.getElementById('qrScanModal');
       if (!scanModal || !scanModal.classList.contains('show')) return;

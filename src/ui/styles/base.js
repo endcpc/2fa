@@ -1,5 +1,5 @@
 /**
- * 基础样式模块 - 使用 CSS 变量
+ * 基礎樣式模組 - 使用 CSS 變數
  */
 export function getBaseStyles() {
 	return `    * {
@@ -50,7 +50,7 @@ export function getBaseStyles() {
       padding: 30px 20px 20px 20px;
     }
 
-    /* 搜索功能样式 */
+    /* 搜尋功能樣式 */
     .search-section {
       margin-bottom: 20px;
     }
@@ -105,7 +105,7 @@ export function getBaseStyles() {
       font-weight: 400;
     }
 
-    /* 隐藏浏览器原生的搜索清除按钮（type="search" 自带的"x"号） */
+    /* 隱藏瀏覽器原生的搜尋清除按鈕（type="search" 自帶的"x"號） */
     .search-input::-webkit-search-cancel-button {
       display: none;
       -webkit-appearance: none;
@@ -143,7 +143,7 @@ export function getBaseStyles() {
       text-align: left;
     }
 
-    /* 平板和中等屏幕优化 */
+    /* 平板和中等螢幕最佳化 */
     @media (min-width: 481px) and (max-width: 768px) {
       .search-action-row {
         gap: 12px;
@@ -154,7 +154,7 @@ export function getBaseStyles() {
       }
     }
 
-    /* 搜索框和操作按钮的水平布局 */
+    /* 搜尋框和操作按鈕的水平佈局 */
     .search-action-row {
       display: flex;
       align-items: center;
@@ -193,7 +193,7 @@ export function getBaseStyles() {
       box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
     }
 
-    /* ========== P1.2 排序 popover（搜索右侧 icon-button） ========== */
+    /* ========== P1.2 排序 popover（搜尋右側 icon-button） ========== */
     .sort-select-hidden {
       display: none !important;
     }
@@ -283,7 +283,7 @@ export function getBaseStyles() {
       font-weight: bold;
     }
 
-    /* 手机端：隐藏 trigger 文字，保留 icon，压缩为 44x44 icon-button */
+    /* 手機端：隱藏 trigger 文字，保留 icon，壓縮為 44x44 icon-button */
     @media (max-width: 768px) {
       .sort-trigger-label {
         display: none;
@@ -297,7 +297,7 @@ export function getBaseStyles() {
       }
     }
 
-    /* 独立的操作菜单容器 - 固定在右下角，兼容 iOS safe area */
+    /* 獨立的操作選單容器 - 固定在右下角，相容 iOS safe area */
     .action-menu-float {
       position: fixed;
       bottom: calc(24px + env(safe-area-inset-bottom, 0px));
@@ -346,7 +346,7 @@ export function getBaseStyles() {
       background: var(--danger-dark);
     }
 
-    /* 优化后的子菜单设计 - FAB 在右下角，子菜单向上展开 */
+    /* 最佳化後的子選單設計 - FAB 在右下角，子菜單向上展開 */
     .action-submenu {
       position: absolute;
       bottom: 70px;
@@ -408,7 +408,7 @@ export function getBaseStyles() {
       flex: 1;
     }
 
-    /* 为每个菜单项添加特色颜色 - 根据新顺序调整 */
+    /* 為每個選單項新增特色顏色 - 根據新順序調整 */
     .action-submenu.show .submenu-item:nth-child(1):hover {
       background: var(--primary-50);
       color: var(--primary-600);
@@ -458,7 +458,7 @@ export function getBaseStyles() {
       visibility: visible;
     }
 
-    /* 响应式调整 — P1.2：搜索与排序 icon-button 同行展示 */
+    /* 回應式調整 — P1.2：搜尋與排序 icon-button 同行展示 */
     @media (max-width: 768px) {
       .search-action-row {
         flex-direction: row;
@@ -476,7 +476,7 @@ export function getBaseStyles() {
         width: auto;
       }
 
-      /* menu 在手机上贴右对齐，不超过屏幕宽度 */
+      /* menu 在手機上貼右對齊，不超過螢幕寬度 */
       .sort-menu {
         max-width: calc(100vw - 32px);
       }

@@ -1,13 +1,13 @@
 /**
- * 二维码解析工具模块
+ * QR 碼解析工具模組
  */
 
 /**
- * 获取二维码解析工具代码
- * @returns {string} 二维码解析工具 JavaScript 代码
+ * 取得QR 碼解析工具程式碼
+ * @returns {string} QR 碼解析工具 JavaScript 程式碼
  */
 export function getQRDecodeToolCode() {
-	return `    // ==================== 二维码解析工具 ====================
+	return `    // ==================== QR 碼解析工具 ====================
 
     let decodeStream = null;
     let decodeInterval = null;
@@ -35,7 +35,7 @@ export function getQRDecodeToolCode() {
 
       container.style.display = 'block';
       error.style.display = 'none';
-      status.textContent = '正在启动摄像头...';
+      status.textContent = '正在啟動攝像頭...';
       status.style.display = 'block';
 
       startDecodeCamera();
@@ -48,11 +48,11 @@ export function getQRDecodeToolCode() {
       const errorMessage = document.getElementById('decodeErrorMessage');
 
       try {
-        // 检查浏览器支持 - 增强iPad兼容性
+        // 檢查瀏覽器支援 - 增強iPad相容性
         if (!navigator.mediaDevices) {
-          // 尝试 polyfill for older browsers
+          // 嘗試 polyfill for older browsers
           if (navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia) {
-            // 为旧版浏览器创建 polyfill
+            // 為舊版瀏覽器建立 polyfill
             navigator.mediaDevices = {};
             navigator.mediaDevices.getUserMedia = function(constraints) {
               const getUserMedia = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
@@ -64,19 +64,19 @@ export function getQRDecodeToolCode() {
               });
             };
           } else {
-            throw new Error('您的浏览器不支持摄像头功能，请使用现代浏览器');
+            throw new Error('您的瀏覽器不支援攝像頭功能，請使用現代瀏覽器');
           }
         }
 
         if (!navigator.mediaDevices.getUserMedia) {
-          throw new Error('您的浏览器不支持摄像头功能，请使用现代浏览器');
+          throw new Error('您的瀏覽器不支援攝像頭功能，請使用現代瀏覽器');
         }
 
-        // iPad 特殊处理：检查设备类型和权限
+        // iPad 特殊處理：檢查裝置類型和許可權
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
         const isIPad = /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-        console.log('工具模块设备检测:', {
+        console.log('工具模組裝置檢測:', {
           userAgent: navigator.userAgent,
           isIOS,
           isIPad,
@@ -90,16 +90,16 @@ export function getQRDecodeToolCode() {
           decodeStream = null;
         }
 
-        // 尝试不同的摄像头配置 - iPad 优化
+        // 嘗試不同的攝像頭設定 - iPad 最佳化
         let configs;
 
         if (isIPad || isIOS) {
-          // iPad/iOS 特殊配置
+          // iPad/iOS 特殊設定
           configs = [
             {
               video: {
                 facingMode: 'environment',
-                width: { ideal: 640, max: 1280 },  // 降低分辨率要求
+                width: { ideal: 640, max: 1280 },  // 降低解析度要求
                 height: { ideal: 480, max: 720 }
               }
             },
@@ -117,11 +117,11 @@ export function getQRDecodeToolCode() {
               }
             },
             {
-              video: true  // 最简单的配置
+              video: true  // 最簡單的設定
             }
           ];
         } else {
-          // 其他设备的标准配置
+          // 其他裝置的標準設定
           configs = [
             {
               video: {
@@ -156,16 +156,16 @@ export function getQRDecodeToolCode() {
         }
 
         if (!stream) {
-          throw new Error('无法获取摄像头访问权限');
+          throw new Error('無法取得攝像頭訪問許可權');
         }
 
         decodeStream = stream;
         video.srcObject = decodeStream;
 
-        // 等待视频加载并播放
+        // 等待影片載入並播放
         await new Promise((resolve, reject) => {
           const timeout = setTimeout(() => {
-            reject(new Error('摄像头加载超时'));
+            reject(new Error('攝像頭載入超時'));
           }, 10000);
 
           video.onloadedmetadata = () => {
@@ -177,7 +177,7 @@ export function getQRDecodeToolCode() {
 
           video.onerror = () => {
             clearTimeout(timeout);
-            reject(new Error('摄像头播放失败'));
+            reject(new Error('攝像頭播放失敗'));
           };
         });
 
@@ -185,7 +185,7 @@ export function getQRDecodeToolCode() {
         status.style.display = 'none';
         isDecodeScanning = true;
 
-        // 开始扫描
+        // 開始掃描
         setTimeout(() => {
           if (isDecodeScanning) {
             scanForDecodeQRCode();
@@ -193,16 +193,16 @@ export function getQRDecodeToolCode() {
         }, 500);
 
       } catch (err) {
-        let errorMsg = '摄像头启动失败: ' + err.message;
+        let errorMsg = '攝像頭啟動失敗: ' + err.message;
 
         if (err.name === 'NotAllowedError') {
-          errorMsg = '摄像头权限被拒绝，请在浏览器设置中允许摄像头访问';
+          errorMsg = '攝像頭許可權被拒絕，請在瀏覽器設定中允許攝像頭訪問';
         } else if (err.name === 'NotFoundError') {
-          errorMsg = '未找到摄像头设备，请确保设备连接正常';
+          errorMsg = '未找到攝像頭裝置，請確保裝置連線正常';
         } else if (err.name === 'NotReadableError') {
-          errorMsg = '摄像头被其他应用占用，请关闭其他摄像头应用';
+          errorMsg = '攝像頭被其他應用佔用，請關閉其他攝像頭應用';
         } else if (err.name === 'OverconstrainedError') {
-          errorMsg = '摄像头不支持请求的配置，请尝试其他设备';
+          errorMsg = '攝像頭不支援請求的設定，請嘗試其他裝置';
         }
 
         errorMessage.textContent = errorMsg;
@@ -252,13 +252,13 @@ export function getQRDecodeToolCode() {
             const qrCode = decodeQRCode(imageData);
 
             if (qrCode) {
-              console.log('二维码解析成功:', qrCode);
+              console.log('QR 碼解析成功:', qrCode);
               processDecodeResult(qrCode);
               return;
             }
           }
         } catch (error) {
-          console.error('扫描过程出错:', error);
+          console.error('掃描過程出錯:', error);
         }
       }
 
@@ -266,18 +266,18 @@ export function getQRDecodeToolCode() {
     }
 
     function processDecodeResult(qrCodeData) {
-      // 停止扫描
+      // 停止掃描
       stopDecodeScanner();
       document.getElementById('decodeScannerContainer').style.display = 'none';
 
-      // 显示结果
+      // 顯示結果
       const resultContent = document.getElementById('decodeResultContent');
       const resultSection = document.getElementById('decodeResultSection');
 
       resultContent.textContent = qrCodeData;
       resultSection.style.display = 'block';
 
-      showCenterToast('✅', '二维码解析成功');
+      showCenterToast('✅', 'QR 碼解析成功');
     }
 
     function uploadImageForDecode() {
@@ -307,10 +307,10 @@ export function getQRDecodeToolCode() {
               if (code) {
                 processDecodeResult(code.data);
               } else {
-                showCenterToast('❌', '未在图片中找到二维码，请尝试其他图片');
+                showCenterToast('❌', '未在圖片中找到QR 碼，請嘗試其他圖片');
               }
             } else {
-              showCenterToast('❌', '二维码解析库未加载');
+              showCenterToast('❌', 'QR 碼解析庫未載入');
             }
           };
           img.src = e.target.result;
@@ -323,22 +323,22 @@ export function getQRDecodeToolCode() {
     async function copyDecodeResult() {
       const content = document.getElementById('decodeResultContent').textContent;
       if (!content) {
-        showCenterToast('❌', '没有可复制的内容');
+        showCenterToast('❌', '沒有可複製的內容');
         return;
       }
 
       try {
         await navigator.clipboard.writeText(content);
-        showCenterToast('✅', '内容已复制到剪贴板');
+        showCenterToast('✅', '內容已複製到剪貼簿');
       } catch (error) {
-        showCenterToast('❌', '复制失败');
+        showCenterToast('❌', '複製失敗');
       }
     }
 
     async function generateDecodeQRCode() {
       const content = document.getElementById('decodeResultContent').textContent;
       if (!content) {
-        showCenterToast('❌', '没有可生成二维码的内容');
+        showCenterToast('❌', '沒有可生成QR 碼的內容');
         return;
       }
 
@@ -348,7 +348,7 @@ export function getQRDecodeToolCode() {
         let qrDataURL = null;
         let generationMethod = 'unknown';
 
-        // 使用客户端本地生成二维码（隐私安全）
+        // 使用客戶端本地生成QR 碼（隱私安全）
         qrDataURL = await generateQRCodeDataURL(content, {
           width: 200,
           height: 200
@@ -360,16 +360,16 @@ export function getQRDecodeToolCode() {
           document.getElementById('decodeQRSection').style.display = 'block';
         };
         qrImage.onerror = function() {
-          showCenterToast('❌', '二维码生成失败');
+          showCenterToast('❌', 'QR 碼生成失敗');
         };
 
       } catch (error) {
-        console.error('二维码生成过程发生错误:', error);
-        showCenterToast('❌', '二维码生成失败: ' + error.message);
+        console.error('QR 碼生成過程發生錯誤:', error);
+        showCenterToast('❌', 'QR 碼生成失敗: ' + error.message);
       }
     }
 
-    // ========== 剪贴板粘贴识别二维码（解析工具） ==========
+    // ========== 剪貼簿貼上識別QR 碼（解析工具） ==========
 
     async function pasteImageForDecode() {
       try {
@@ -385,16 +385,16 @@ export function getQRDecodeToolCode() {
         }
 
         if (!imageBlob) {
-          showCenterToast('❌', '剪贴板中没有图片，请先截图或复制图片');
+          showCenterToast('❌', '剪貼簿中沒有圖片，請先截圖或複製圖片');
           return;
         }
 
         processImageBlobForDecode(imageBlob);
       } catch (error) {
         if (error.name === 'NotAllowedError') {
-          showCenterToast('❌', '请允许浏览器访问剪贴板');
+          showCenterToast('❌', '請允許瀏覽器訪問剪貼簿');
         } else {
-          showCenterToast('❌', '读取剪贴板失败: ' + error.message);
+          showCenterToast('❌', '讀取剪貼簿失敗: ' + error.message);
         }
       }
     }
@@ -422,7 +422,7 @@ export function getQRDecodeToolCode() {
           const imageData = ctx.getImageData(0, 0, width, height);
 
           if (typeof jsQR === 'undefined') {
-            showCenterToast('❌', '二维码解析库未加载');
+            showCenterToast('❌', 'QR 碼解析庫未載入');
             return;
           }
 
@@ -444,18 +444,18 @@ export function getQRDecodeToolCode() {
           if (qrCode) {
             processDecodeResult(qrCode);
           } else {
-            showCenterToast('❌', '未在图片中找到二维码，请尝试其他图片');
+            showCenterToast('❌', '未在圖片中找到QR 碼，請嘗試其他圖片');
           }
         };
         img.onerror = function() {
-          showCenterToast('❌', '图片加载失败');
+          showCenterToast('❌', '圖片載入失敗');
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(blob);
     }
 
-    // 初始化解析模态框的拖拽和粘贴事件
+    // 初始化解析對話框的拖拽和貼上事件
     function initDecodeModalDragPaste() {
       const modal = document.getElementById('qrDecodeModal');
       if (!modal || modal.dataset.dragPasteInit) return;
@@ -485,11 +485,11 @@ export function getQRDecodeToolCode() {
         if (files.length > 0 && files[0].type.startsWith('image/')) {
           processImageBlobForDecode(files[0]);
         } else {
-          showCenterToast('❌', '请拖入图片文件');
+          showCenterToast('❌', '請拖入圖片檔案');
         }
       });
 
-      // Ctrl+V 粘贴事件（仅处理解析工具模态框）
+      // Ctrl+V 貼上事件（僅處理解析工具對話框）
       document.addEventListener('paste', function(e) {
         if (!modal.classList.contains('show')) return;
 

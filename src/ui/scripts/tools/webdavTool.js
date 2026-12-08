@@ -1,15 +1,15 @@
 /**
- * WebDAV 同步工具模块
- * 提供多目标 WebDAV 配置管理 UI
+ * WebDAV 同步工具模組
+ * 提供多目標 WebDAV 設定管理 UI
  */
 
 /**
- * 获取 WebDAV 工具代码
- * @returns {string} WebDAV 工具 JavaScript 代码
+ * 取得 WebDAV 工具程式碼
+ * @returns {string} WebDAV 工具 JavaScript 程式碼
  */
 export function getWebdavToolCode() {
 	return `
-    // ==================== WebDAV 同步工具（多目标） ====================
+    // ==================== WebDAV 同步工具（多目標） ====================
 
     let _webdavOnClose = null;
 
@@ -34,21 +34,21 @@ export function getWebdavToolCode() {
         const response = await authenticatedFetch('/api/webdav/config');
         const data = await response.json();
 
-        // 渲染目标列表
+        // 渲染目標列表
         if (data.destinations && data.destinations.length > 0) {
           listEl.innerHTML = data.destinations.map(dest => _renderWebdavCard(dest)).join('');
         } else {
-          listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--text-tertiary); font-size: 13px;">暂无 WebDAV 目标，点击下方按钮添加</div>';
+          listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--text-tertiary); font-size: 13px;">暫無 WebDAV 目標，點選下方按鈕新增</div>';
         }
 
-        // 达到上限时隐藏添加按钮
+        // 達到上限時隱藏新增按鈕
         addBtn.style.display = data.count >= data.maxAllowed ? 'none' : 'block';
 
-        // 隐藏表单
+        // 隱藏表單
         hideWebdavForm();
       } catch (error) {
-        console.error('加载 WebDAV 配置失败:', error);
-        listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--danger-color); font-size: 13px;">加载失败，请稍后重试</div>';
+        console.error('載入 WebDAV 設定失敗:', error);
+        listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--danger-color); font-size: 13px;">載入失敗，請稍後重試</div>';
       }
     }
 
@@ -58,7 +58,7 @@ export function getWebdavToolCode() {
 
       if (dest.status.lastError) {
         statusDot = 'dest-status-dot-red';
-        statusText = '失败: ' + dest.status.lastError.error;
+        statusText = '失敗: ' + dest.status.lastError.error;
       } else if (dest.status.lastSuccess) {
         statusDot = 'dest-status-dot-green';
         statusText = new Date(dest.status.lastSuccess.timestamp).toLocaleString();
@@ -82,8 +82,8 @@ export function getWebdavToolCode() {
         + '<span class="dest-status-text">' + _escapeHtml(statusText) + '</span>'
         + '</div>'
         + '<div class="dest-card-actions">'
-        + '<button class="btn btn-sm" onclick="event.stopPropagation(); editWebdavDest(\\'' + dest.id + '\\')" style="font-size: 12px; padding: 4px 12px;">编辑</button>'
-        + '<button class="btn btn-sm btn-danger-outline" onclick="event.stopPropagation(); deleteWebdavDest(\\'' + dest.id + '\\', \\'' + _escapeHtml(dest.name).replace(/'/g, "\\\\'") + '\\')" style="font-size: 12px; padding: 4px 12px;">删除</button>'
+        + '<button class="btn btn-sm" onclick="event.stopPropagation(); editWebdavDest(\\'' + dest.id + '\\')" style="font-size: 12px; padding: 4px 12px;">編輯</button>'
+        + '<button class="btn btn-sm btn-danger-outline" onclick="event.stopPropagation(); deleteWebdavDest(\\'' + dest.id + '\\', \\'' + _escapeHtml(dest.name).replace(/'/g, "\\\\'") + '\\')" style="font-size: 12px; padding: 4px 12px;">刪除</button>'
         + '</div>'
         + '</div>';
     }
@@ -101,13 +101,13 @@ export function getWebdavToolCode() {
       addBtn.style.display = 'none';
 
       if (!id) {
-        // 新增模式：清空表单
+        // 新增模式：清空表單
         document.getElementById('webdavEditId').value = '';
         document.getElementById('webdavName').value = '';
         document.getElementById('webdavUrl').value = '';
         document.getElementById('webdavUsername').value = '';
         document.getElementById('webdavPassword').value = '';
-        document.getElementById('webdavPassword').placeholder = '请输入密码';
+        document.getElementById('webdavPassword').placeholder = '請輸入密碼';
         document.getElementById('webdavPath').value = '/';
       }
     }
@@ -128,12 +128,12 @@ export function getWebdavToolCode() {
         document.getElementById('webdavUrl').value = dest.config.url;
         document.getElementById('webdavUsername').value = dest.config.username;
         document.getElementById('webdavPassword').value = '';
-        document.getElementById('webdavPassword').placeholder = dest.config.hasPassword ? '已保存（留空保持不变）' : '请输入密码';
+        document.getElementById('webdavPassword').placeholder = dest.config.hasPassword ? '已儲存（留空保持不變）' : '請輸入密碼';
         document.getElementById('webdavPath').value = dest.config.path || '/';
 
         showWebdavForm(id);
       } catch (error) {
-        showCenterToast('❌', '加载配置失败: ' + error.message);
+        showCenterToast('❌', '載入設定失敗: ' + error.message);
       }
     }
 
@@ -146,13 +146,13 @@ export function getWebdavToolCode() {
       const path = document.getElementById('webdavPath').value.trim() || '/';
 
       if (!name || !url || !username) {
-        showCenterToast('⚠️', '请填写目标名称、服务器地址和用户名');
+        showCenterToast('⚠️', '請填寫目標名稱、伺服器地址和使用者名稱');
         return;
       }
 
       const saveBtn = document.getElementById('webdavSaveBtn');
       const originalText = saveBtn.textContent;
-      saveBtn.textContent = '保存中...';
+      saveBtn.textContent = '儲存中...';
       saveBtn.disabled = true;
 
       try {
@@ -170,14 +170,14 @@ export function getWebdavToolCode() {
           if (data.warning) {
             showCenterToast('⚠️', data.warning);
           } else {
-            showCenterToast('✅', 'WebDAV 配置已保存');
+            showCenterToast('✅', 'WebDAV 設定已儲存');
           }
           loadWebdavDestinations();
         } else {
-          showCenterToast('❌', data.message || '保存失败');
+          showCenterToast('❌', data.message || '儲存失敗');
         }
       } catch (error) {
-        showCenterToast('❌', '保存失败: ' + error.message);
+        showCenterToast('❌', '儲存失敗: ' + error.message);
       } finally {
         saveBtn.textContent = originalText;
         saveBtn.disabled = false;
@@ -193,13 +193,13 @@ export function getWebdavToolCode() {
       const path = document.getElementById('webdavPath').value.trim() || '/';
 
       if (!name || !url || !username) {
-        showCenterToast('⚠️', '请填写目标名称、服务器地址和用户名');
+        showCenterToast('⚠️', '請填寫目標名稱、伺服器地址和使用者名稱');
         return;
       }
 
       const testBtn = document.getElementById('webdavTestBtn');
       const originalText = testBtn.textContent;
-      testBtn.textContent = '测试中...';
+      testBtn.textContent = '測試中...';
       testBtn.disabled = true;
 
       try {
@@ -214,12 +214,12 @@ export function getWebdavToolCode() {
         const data = await response.json();
 
         if (data.success) {
-          showCenterToast('✅', data.message || '连接成功');
+          showCenterToast('✅', data.message || '連線成功');
         } else {
-          showCenterToast('❌', data.message || '连接失败');
+          showCenterToast('❌', data.message || '連線失敗');
         }
       } catch (error) {
-        showCenterToast('❌', '测试失败: ' + error.message);
+        showCenterToast('❌', '測試失敗: ' + error.message);
       } finally {
         testBtn.textContent = originalText;
         testBtn.disabled = false;
@@ -228,9 +228,9 @@ export function getWebdavToolCode() {
 
     async function deleteWebdavDest(id, name) {
       const confirmed = await showConfirmDialog({
-        title: '删除 WebDAV 目标',
-        message: '确定要删除 WebDAV 目标「' + name + '」吗？\\n删除后该目标将不再接收备份推送。',
-        confirmText: '删除',
+        title: '刪除 WebDAV 目標',
+        message: '確定要刪除 WebDAV 目標「' + name + '」嗎？\\n刪除後該目標將不再接收備份推送。',
+        confirmText: '刪除',
         cancelText: '取消',
         danger: true
       });
@@ -245,13 +245,13 @@ export function getWebdavToolCode() {
         const data = await response.json();
 
         if (data.success) {
-          showCenterToast('✅', 'WebDAV 目标已删除');
+          showCenterToast('✅', 'WebDAV 目標已刪除');
           loadWebdavDestinations();
         } else {
-          showCenterToast('❌', data.message || '删除失败');
+          showCenterToast('❌', data.message || '刪除失敗');
         }
       } catch (error) {
-        showCenterToast('❌', '删除失败: ' + error.message);
+        showCenterToast('❌', '刪除失敗: ' + error.message);
       }
     }
 
@@ -268,11 +268,11 @@ export function getWebdavToolCode() {
           showCenterToast('✅', data.message);
           loadWebdavDestinations();
         } else {
-          showCenterToast('❌', data.message || '操作失败');
+          showCenterToast('❌', data.message || '操作失敗');
           loadWebdavDestinations();
         }
       } catch (error) {
-        showCenterToast('❌', '操作失败: ' + error.message);
+        showCenterToast('❌', '操作失敗: ' + error.message);
         loadWebdavDestinations();
       }
     }

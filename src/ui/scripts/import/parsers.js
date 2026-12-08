@@ -1,21 +1,21 @@
 /**
- * 导入解析器模块
- * 包含各种格式的解析函数（CSV、HTML、JSON等）
+ * 匯入解析器模組
+ * 包含各種格式的解析函式（CSV、HTML、JSON等）
  */
 
 /**
- * 获取CSV解析器代码
- * @returns {string} JavaScript 代码
+ * 取得CSV解析器程式碼
+ * @returns {string} JavaScript 程式碼
  */
 export function getCSVParserCode() {
 	return `
     // ========== CSV 解析器 ==========
 
     /**
-     * 解析CSV格式的导入数据
-     * 支持2FA导出的CSV格式和Bitwarden Authenticator CSV格式
-     * @param {string} csvContent - CSV内容
-     * @returns {Array<string>} - 转换为 otpauth:// URL 格式的数组
+     * 解析CSV格式的匯入資料
+     * 支援2FA匯出的CSV格式和Bitwarden Authenticator CSV格式
+     * @param {string} csvContent - CSV內容
+     * @returns {Array<string>} - 轉換為 otpauth:// URL 格式的陣列
      */
     function parseCSVImport(csvContent) {
       const otpauthUrls = [];
@@ -25,39 +25,39 @@ export function getCSVParserCode() {
         const lines = csvContent.split('\\n').filter(line => line.trim());
 
         if (lines.length < 2) {
-          console.warn('CSV文件内容太少');
+          console.warn('CSV檔案內容太少');
           return otpauthUrls;
         }
 
-        // 检查第一行是否是标题行
+        // 檢查第一行是否是標題行
         const header = lines[0];
 
-        // 检测 Bitwarden Authenticator CSV 格式: folder,favorite,type,name,login_uri,login_totp
+        // 檢測 Bitwarden Authenticator CSV 格式: folder,favorite,type,name,login_uri,login_totp
         if (header.includes('login_totp') && header.includes('folder')) {
-          console.log('检测到 Bitwarden Authenticator CSV 格式');
+          console.log('檢測到 Bitwarden Authenticator CSV 格式');
 
           for (let i = 1; i < lines.length; i++) {
             try {
               const line = lines[i].trim();
               if (!line) continue;
 
-              // 查找 otpauth:// URL
+              // 查詢 otpauth:// URL
               const otpauthMatch = line.match(/otpauth:\\/\\/[^,\\s]+/);
               if (otpauthMatch) {
                 otpauthUrls.push(decodeURIComponent(otpauthMatch[0]));
                 console.log('Bitwarden Auth CSV 第', i + 1, '行解析成功');
               }
             } catch (err) {
-              console.error('解析 Bitwarden Auth CSV 第', i + 1, '行失败:', err);
+              console.error('解析 Bitwarden Auth CSV 第', i + 1, '行失敗:', err);
             }
           }
 
-          console.log('成功从 Bitwarden Authenticator CSV 解析', otpauthUrls.length, '条密钥');
+          console.log('成功從 Bitwarden Authenticator CSV 解析', otpauthUrls.length, '條金鑰');
           return otpauthUrls;
         }
 
-        // 原有的 2FA CSV 格式检测
-        const isCSVFormat = header.includes('服务名称') || header.includes('密钥') ||
+        // 原有的 2FA CSV 格式檢測
+        const isCSVFormat = header.includes('服務名稱') || header.includes('金鑰') || header.includes('服务名称') || header.includes('密钥') ||
                            header.toLowerCase().includes('service') || header.toLowerCase().includes('secret');
 
         if (!isCSVFormat) {
@@ -65,19 +65,19 @@ export function getCSVParserCode() {
           return otpauthUrls;
         }
 
-        // 解析标题行，确定列的索引
+        // 解析標題行，確定列的索引
         const headers = parseCSVLine(header);
-        const serviceIndex = headers.findIndex(h => h === '服务名称' || h.toLowerCase() === 'service');
-        const accountIndex = headers.findIndex(h => h === '账户信息' || h === '账户' || h.toLowerCase() === 'account');
-        const secretIndex = headers.findIndex(h => h === '密钥' || h.toLowerCase() === 'secret');
-        const typeIndex = headers.findIndex(h => h === '类型' || h.toLowerCase() === 'type');
-        const digitsIndex = headers.findIndex(h => h === '位数' || h.toLowerCase() === 'digits');
-        const periodIndex = headers.findIndex(h => h.includes('周期') || h.toLowerCase().includes('period'));
-        const algoIndex = headers.findIndex(h => h === '算法' || h.toLowerCase() === 'algorithm');
+        const serviceIndex = headers.findIndex(h => h === '服務名稱' || h === '服务名称' || h.toLowerCase() === 'service');
+        const accountIndex = headers.findIndex(h => h === '帳戶資訊' || h === '帳戶' || h === '账户信息' || h === '账户' || h.toLowerCase() === 'account');
+        const secretIndex = headers.findIndex(h => h === '金鑰' || h === '密钥' || h.toLowerCase() === 'secret');
+        const typeIndex = headers.findIndex(h => h === '類型' || h === '类型' || h.toLowerCase() === 'type');
+        const digitsIndex = headers.findIndex(h => h === '位數' || h === '位数' || h.toLowerCase() === 'digits');
+        const periodIndex = headers.findIndex(h => h.includes('週期') || h.includes('周期') || h.toLowerCase().includes('period'));
+        const algoIndex = headers.findIndex(h => h === '演算法' || h === '算法' || h.toLowerCase() === 'algorithm');
 
         console.log('CSV列索引:', { serviceIndex, accountIndex, secretIndex, typeIndex, digitsIndex, periodIndex, algoIndex });
 
-        // 解析数据行（跳过标题行）
+        // 解析資料行（跳過標題行）
         for (let i = 1; i < lines.length; i++) {
           try {
             const line = lines[i].trim();
@@ -93,16 +93,16 @@ export function getCSVParserCode() {
             const period = periodIndex >= 0 ? parseInt(fields[periodIndex]) || 30 : 30;
             const algo = algoIndex >= 0 ? fields[algoIndex] : 'SHA1';
 
-            // 验证必要数据
+            // 驗證必要資料
             if (!secret || !secret.trim()) {
-              console.warn('第', i + 1, '行：跳过空密钥');
+              console.warn('第', i + 1, '行：跳過空金鑰');
               continue;
             }
 
-            // 清理密钥
+            // 清理金鑰
             const cleanSecret = secret.replace(/\\s+/g, '').toUpperCase();
 
-            // 构建 otpauth:// URL
+            // 建置 otpauth:// URL
             let label = '';
             if (service && account) {
               label = encodeURIComponent(service) + ':' + encodeURIComponent(account);
@@ -127,14 +127,14 @@ export function getCSVParserCode() {
             console.log('CSV第', i + 1, '行解析成功:', service, account);
 
           } catch (err) {
-            console.error('解析CSV第', i + 1, '行失败:', err);
+            console.error('解析CSV第', i + 1, '行失敗:', err);
           }
         }
 
-        console.log('成功从CSV解析', otpauthUrls.length, '条密钥');
+        console.log('成功從CSV解析', otpauthUrls.length, '條金鑰');
 
       } catch (error) {
-        console.error('解析CSV失败:', error);
+        console.error('解析CSV失敗:', error);
       }
 
       return otpauthUrls;
@@ -143,8 +143,8 @@ export function getCSVParserCode() {
 }
 
 /**
- * 获取JSON解析器代码（LastPass等格式）
- * @returns {string} JavaScript 代码
+ * 取得JSON解析器程式碼（LastPass等格式）
+ * @returns {string} JavaScript 程式碼
  */
 export function getJSONParserCode() {
 	return `
@@ -234,14 +234,14 @@ export function getJSONParserCode() {
           if (otpauthUrl) {
             otpauthUrls.push(otpauthUrl);
           } else {
-            console.warn('跳过无密钥的 ' + formatName + ' 条目 (索引 ' + index + ')');
+            console.warn('跳過無金鑰的 ' + formatName + ' 條目 (索引 ' + index + ')');
           }
         } catch (err) {
-          console.error('解析 ' + formatName + ' 条目失败 (索引 ' + index + '):', err);
+          console.error('解析 ' + formatName + ' 條目失敗 (索引 ' + index + '):', err);
         }
       });
 
-      console.log('成功解析 ' + formatName + ' 格式，共 ' + otpauthUrls.length + ' 条');
+      console.log('成功解析 ' + formatName + ' 格式，共 ' + otpauthUrls.length + ' 條');
       return otpauthUrls;
     }
 
@@ -252,23 +252,23 @@ export function getJSONParserCode() {
         try {
           const uri = selector(entry, index);
           if (typeof uri !== 'string' || !uri.trim()) {
-            console.warn('跳过无 otpauth URI 的 ' + formatName + ' 条目 (索引 ' + index + ')');
+            console.warn('跳過無 otpauth URI 的 ' + formatName + ' 條目 (索引 ' + index + ')');
             return;
           }
 
           const trimmedUri = uri.trim().replace(/&amp;/g, '&');
           if (!trimmedUri.startsWith('otpauth://')) {
-            console.warn('跳过非 otpauth URI 的 ' + formatName + ' 条目 (索引 ' + index + ')');
+            console.warn('跳過非 otpauth URI 的 ' + formatName + ' 條目 (索引 ' + index + ')');
             return;
           }
 
           otpauthUrls.push(trimmedUri);
         } catch (err) {
-          console.error('解析 ' + formatName + ' 条目失败 (索引 ' + index + '):', err);
+          console.error('解析 ' + formatName + ' 條目失敗 (索引 ' + index + '):', err);
         }
       });
 
-      console.log('成功解析 ' + formatName + ' 格式，共 ' + otpauthUrls.length + ' 条');
+      console.log('成功解析 ' + formatName + ' 格式，共 ' + otpauthUrls.length + ' 條');
       return otpauthUrls;
     }
 
@@ -285,7 +285,7 @@ export function getJSONParserCode() {
           algorithm: secret.algorithm || secret.algo || 'SHA1',
           counter: secret.counter || 0
         }),
-        '本应用 JSON'
+        '本應用 JSON'
       );
     }
 
@@ -333,7 +333,7 @@ export function getJSONParserCode() {
         try {
           const totpValue = String(item?.login?.totp || '').trim();
           if (!totpValue) {
-            console.warn('跳过无 totp 字段的 Bitwarden Authenticator 条目 (索引 ' + index + ')');
+            console.warn('跳過無 totp 欄位的 Bitwarden Authenticator 條目 (索引 ' + index + ')');
             return;
           }
 
@@ -353,17 +353,17 @@ export function getJSONParserCode() {
           });
 
           if (!otpauthUrl) {
-            console.warn('跳过无密钥的 Bitwarden Authenticator 条目 (索引 ' + index + ')');
+            console.warn('跳過無金鑰的 Bitwarden Authenticator 條目 (索引 ' + index + ')');
             return;
           }
 
           otpauthUrls.push(otpauthUrl);
         } catch (err) {
-          console.error('解析 Bitwarden Authenticator 条目失败 (索引 ' + index + '):', err);
+          console.error('解析 Bitwarden Authenticator 條目失敗 (索引 ' + index + '):', err);
         }
       });
 
-      console.log('成功解析 Bitwarden Authenticator JSON 格式，共 ' + otpauthUrls.length + ' 条');
+      console.log('成功解析 Bitwarden Authenticator JSON 格式，共 ' + otpauthUrls.length + ' 條');
       return otpauthUrls;
     }
 
@@ -472,19 +472,19 @@ export function getJSONParserCode() {
 
     /**
      * 解析 LastPass JSON 格式
-     * @param {Object} jsonData - JSON 数据
-     * @returns {Array<string>} otpauth:// URL 数组
+     * @param {Object} jsonData - JSON 資料
+     * @returns {Array<string>} otpauth:// URL 陣列
      */
     function parseLastPassJSON(jsonData) {
       const otpauthUrls = [];
 
       try {
-        // LastPass JSON 结构: { accounts: [...] }
+        // LastPass JSON 結構: { accounts: [...] }
         const accounts = jsonData.accounts || [];
 
         accounts.forEach((account, index) => {
           try {
-            // LastPass 账户结构
+            // LastPass 帳戶結構
             const issuer = account.issuerName || account.issuer || '';
             const name = account.userName || account.name || '';
             const secret = account.secret || '';
@@ -493,7 +493,7 @@ export function getJSONParserCode() {
             const algo = account.algorithm || 'SHA1';
 
             if (!secret) {
-              console.warn('跳过无密钥的 LastPass 条目 (索引 ' + index + ')');
+              console.warn('跳過無金鑰的 LastPass 條目 (索引 ' + index + ')');
               return;
             }
 
@@ -508,30 +508,30 @@ export function getJSONParserCode() {
             });
 
             if (!otpauthUrl) {
-              console.warn('跳过无密钥的 LastPass 条目 (索引 ' + index + ')');
+              console.warn('跳過無金鑰的 LastPass 條目 (索引 ' + index + ')');
               return;
             }
 
             otpauthUrls.push(otpauthUrl);
 
-            console.log('LastPass 条目 ' + (index + 1) + ':', issuer, name);
+            console.log('LastPass 條目 ' + (index + 1) + ':', issuer, name);
           } catch (err) {
-            console.error('解析 LastPass 条目失败 (索引 ' + index + '):', err);
+            console.error('解析 LastPass 條目失敗 (索引 ' + index + '):', err);
           }
         });
 
-        console.log('成功解析 LastPass 格式，共 ' + otpauthUrls.length + ' 条');
+        console.log('成功解析 LastPass 格式，共 ' + otpauthUrls.length + ' 條');
       } catch (error) {
-        console.error('解析 LastPass JSON 失败:', error);
+        console.error('解析 LastPass JSON 失敗:', error);
       }
 
       return otpauthUrls;
     }
 
     /**
-     * 统一解析支持的 JSON 导入格式
-     * @param {Object|Array} jsonData - JSON 数据
-     * @returns {Array<string>} otpauth:// URL 数组
+     * 統一解析支援的 JSON 匯入格式
+     * @param {Object|Array} jsonData - JSON 資料
+     * @returns {Array<string>} otpauth:// URL 陣列
      */
     function parseJsonImport(jsonData) {
       if (Array.isArray(jsonData)) {
@@ -557,11 +557,11 @@ export function getJSONParserCode() {
           return parseProtonJSON(jsonData);
         }
 
-        throw new Error('未识别的 JSON 导入格式');
+        throw new Error('未識別的 JSON 匯入格式');
       }
 
       if (!jsonData || typeof jsonData !== 'object') {
-        throw new Error('未识别的 JSON 导入格式');
+        throw new Error('未識別的 JSON 匯入格式');
       }
 
       if (Array.isArray(jsonData.secrets)) {
@@ -604,7 +604,7 @@ export function getJSONParserCode() {
         return parse2FASJSON(jsonData);
       }
 
-      throw new Error('未识别的 JSON 导入格式');
+      throw new Error('未識別的 JSON 匯入格式');
     }
 `;
 }

@@ -68,8 +68,8 @@ export async function handleGetOneDriveConfigs(request, env) {
 			request,
 		);
 	} catch (error) {
-		logger.error('获取 OneDrive 配置失败', { error: error.message }, error);
-		return createErrorResponse('获取配置失败', error.message, 500, request);
+		logger.error('取得 OneDrive 設定失敗', { error: error.message }, error);
+		return createErrorResponse('取得設定失敗', error.message, 500, request);
 	}
 }
 
@@ -90,19 +90,19 @@ export async function handleSaveOneDriveConfig(request, env) {
 		if (!body.id) {
 			const existing = await getOneDriveConfigs(env);
 			if (existing.length >= MAX_ALLOWED) {
-				return createErrorResponse('保存配置失败', `最多只允许配置 ${MAX_ALLOWED} 个 OneDrive 目标`, 400, request);
+				return createErrorResponse('儲存設定失敗', `最多隻允許設定 ${MAX_ALLOWED} 個 OneDrive 目標`, 400, request);
 			}
 		}
 
 		const result = await saveOneDriveSingleConfig(env, body);
 		if (!result.success) {
-			return createErrorResponse('保存配置失败', result.error, 400, request);
+			return createErrorResponse('儲存設定失敗', result.error, 400, request);
 		}
 
 		return createJsonResponse(
 			{
 				success: true,
-				message: 'OneDrive 配置已保存',
+				message: 'OneDrive 設定已儲存',
 				id: result.id,
 				encrypted: result.encrypted,
 				warning: result.warning,
@@ -111,8 +111,8 @@ export async function handleSaveOneDriveConfig(request, env) {
 			request,
 		);
 	} catch (error) {
-		logger.error('保存 OneDrive 配置失败', { error: error.message }, error);
-		return createErrorResponse('保存配置失败', error.message, 500, request);
+		logger.error('儲存 OneDrive 設定失敗', { error: error.message }, error);
+		return createErrorResponse('儲存設定失敗', error.message, 500, request);
 	}
 }
 
@@ -128,25 +128,25 @@ export async function handleDeleteOneDriveConfig(request, env) {
 		const url = new URL(request.url);
 		const id = url.searchParams.get('id');
 		if (!id) {
-			return createErrorResponse('请求验证失败', '缺少目标 ID', 400, request);
+			return createErrorResponse('請求驗證失敗', '缺少目標 ID', 400, request);
 		}
 
 		const result = await deleteOneDriveSingleConfig(env, id);
 		if (!result.success) {
-			return createErrorResponse('删除配置失败', result.error, 404, request);
+			return createErrorResponse('刪除設定失敗', result.error, 404, request);
 		}
 
 		return createJsonResponse(
 			{
 				success: true,
-				message: 'OneDrive 配置已删除',
+				message: 'OneDrive 設定已刪除',
 			},
 			200,
 			request,
 		);
 	} catch (error) {
-		logger.error('删除 OneDrive 配置失败', { error: error.message }, error);
-		return createErrorResponse('删除配置失败', error.message, 500, request);
+		logger.error('刪除 OneDrive 設定失敗', { error: error.message }, error);
+		return createErrorResponse('刪除設定失敗', error.message, 500, request);
 	}
 }
 
@@ -167,29 +167,29 @@ export async function handleToggleOneDrive(request, env) {
 		const configs = await getOneDriveConfigs(env);
 		const existing = configs.find((config) => config.id === body.id);
 		if (!existing) {
-			return createErrorResponse('操作失败', '未找到指定的 OneDrive 目标', 404, request);
+			return createErrorResponse('操作失敗', '未找到指定的 OneDrive 目標', 404, request);
 		}
 
 		if (body.enabled && !existing.authorized) {
-			return createErrorResponse('操作失败', '请先完成 OneDrive 授权再启用同步', 400, request);
+			return createErrorResponse('操作失敗', '請先完成 OneDrive 授權再啟用同步', 400, request);
 		}
 
 		const result = await saveOneDriveSingleConfig(env, { id: body.id, enabled: body.enabled });
 		if (!result.success) {
-			return createErrorResponse('操作失败', result.error, 404, request);
+			return createErrorResponse('操作失敗', result.error, 404, request);
 		}
 
 		return createJsonResponse(
 			{
 				success: true,
-				message: body.enabled ? '已启用' : '已禁用',
+				message: body.enabled ? '已啟用' : '已停用',
 			},
 			200,
 			request,
 		);
 	} catch (error) {
-		logger.error('切换 OneDrive 状态失败', { error: error.message }, error);
-		return createErrorResponse('操作失败', error.message, 500, request);
+		logger.error('切換 OneDrive 狀態失敗', { error: error.message }, error);
+		return createErrorResponse('操作失敗', error.message, 500, request);
 	}
 }
 
@@ -208,13 +208,13 @@ export async function handleStartOneDriveOAuth(request, env) {
 		}
 
 		if (!isOneDriveOAuthConfigured(env)) {
-			return createErrorResponse('授权启动失败', '服务端未配置 OneDrive OAuth 凭据', 500, request);
+			return createErrorResponse('授權啟動失敗', '服務端未設定 OneDrive OAuth 憑據', 500, request);
 		}
 
 		const configs = await getOneDriveConfigs(env);
 		const existing = configs.find((config) => config.id === body.id);
 		if (!existing) {
-			return createErrorResponse('授权启动失败', '未找到指定的 OneDrive 目标', 404, request);
+			return createErrorResponse('授權啟動失敗', '未找到指定的 OneDrive 目標', 404, request);
 		}
 
 		const redirectUri = `${getOAuthRedirectBase(request, env)}/api/onedrive/oauth/callback`;
@@ -236,8 +236,8 @@ export async function handleStartOneDriveOAuth(request, env) {
 			request,
 		);
 	} catch (error) {
-		logger.error('启动 OneDrive OAuth 失败', { error: error.message }, error);
-		return createErrorResponse('授权启动失败', error.message, 500, request);
+		logger.error('啟動 OneDrive OAuth 失敗', { error: error.message }, error);
+		return createErrorResponse('授權啟動失敗', error.message, 500, request);
 	}
 }
 
@@ -267,13 +267,13 @@ export async function handleOneDriveOAuthCallback(request, env) {
 
 		const code = url.searchParams.get('code');
 		if (!code) {
-			throw new Error('缺少 OneDrive 授权 code');
+			throw new Error('缺少 OneDrive 授權 code');
 		}
 
 		const configs = await getOneDriveConfigs(env);
 		const existing = configs.find((config) => config.id === configId);
 		if (!existing) {
-			throw new Error('对应的 OneDrive 目标不存在');
+			throw new Error('對應的 OneDrive 目標不存在');
 		}
 
 		const redirectUri = `${getOAuthRedirectBase(request, env)}/api/onedrive/oauth/callback`;
@@ -302,13 +302,13 @@ export async function handleOneDriveOAuthCallback(request, env) {
 			message: result.warning ? `${testResult.message} ${result.warning}` : testResult.message,
 		});
 	} catch (error) {
-		logger.error('处理 OneDrive OAuth 回调失败', { error: error.message }, error);
+		logger.error('處理 OneDrive OAuth 回撥失敗', { error: error.message }, error);
 		return createOAuthPopupResponse(request, {
 			success: false,
 			provider: 'onedrive',
 			id: configId || undefined,
 			appOrigin: oauthState?.appOrigin || statePreview?.appOrigin,
-			message: error.message || 'OneDrive 授权失败',
+			message: error.message || 'OneDrive 授權失敗',
 		});
 	}
 }

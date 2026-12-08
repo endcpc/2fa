@@ -1,11 +1,11 @@
 /**
- * CRUD 操作处理器 - 密钥的创建、读取、更新、删除
+ * CRUD 操作處理器 - 金鑰的建立、讀取、更新、刪除
  *
  * 包含功能:
- * - handleGetSecrets: 获取所有密钥列表
- * - handleAddSecret: 添加新密钥
- * - handleUpdateSecret: 更新现有密钥
- * - handleDeleteSecret: 删除密钥 (带 Rate Limiting)
+ * - handleGetSecrets: 取得所有金鑰列表
+ * - handleAddSecret: 新增新金鑰
+ * - handleUpdateSecret: 更新現有金鑰
+ * - handleDeleteSecret: 刪除金鑰 (帶 Rate Limiting)
  */
 
 import { saveSecretsToKV, getAllSecrets } from './shared.js';
@@ -32,10 +32,10 @@ import { KV_KEYS } from '../../utils/constants.js';
 const monitoring = getMonitoring();
 
 /**
- * 获取所有密钥列表
+ * 取得所有金鑰列表
  *
- * @param {Object} env - Cloudflare Workers 环境对象
- * @returns {Response} 密钥列表响应
+ * @param {Object} env - Cloudflare Workers 環境物件
+ * @returns {Response} 金鑰列表回應
  */
 export async function handleGetSecrets(env) {
 	const logger = getLogger(env);
@@ -54,7 +54,7 @@ export async function handleGetSecrets(env) {
 	} catch (error) {
 		timer.cancel();
 
-		// 如果是已知的错误类型，记录并转换
+		// 如果是已知的錯誤類型，記錄並轉換
 		if (
 			error instanceof StorageError ||
 			error instanceof CryptoError ||
@@ -68,48 +68,48 @@ export async function handleGetSecrets(env) {
 			return errorToResponse(error);
 		}
 
-		// 未知错误
-		logger.error('获取密钥列表失败', { operation: 'handleGetSecrets' }, error);
+		// 未知錯誤
+		logger.error('取得金鑰列表失敗', { operation: 'handleGetSecrets' }, error);
 		if (monitoring && monitoring.getErrorMonitor) {
 			monitoring.getErrorMonitor().captureError(error, { operation: 'handleGetSecrets' }, ErrorSeverity.ERROR);
 		}
-		return createErrorResponse('获取密钥列表失败', `从存储中获取密钥时发生错误: ${error.message}`, 500);
+		return createErrorResponse('取得金鑰列表失敗', `從儲存中取得金鑰時發生錯誤: ${error.message}`, 500);
 	}
 }
 
 /**
- * 添加新密钥
+ * 新增新金鑰
  *
- * @param {Request} request - HTTP 请求对象
- * @param {Object} env - Cloudflare Workers 环境对象
- * @param {Object} [ctx] - Cloudflare Workers 执行上下文
- * @returns {Response} 添加结果响应
+ * @param {Request} request - HTTP 請求物件
+ * @param {Object} env - Cloudflare Workers 環境物件
+ * @param {Object} [ctx] - Cloudflare Workers 執行上下文
+ * @returns {Response} 新增結果回應
  */
 export async function handleAddSecret(request, env, ctx) {
 	const logger = getLogger(env);
 
 	try {
-		// 🔍 使用验证中间件解析和验证请求
+		// 🔍 使用驗證中介軟體解析和驗證請求
 		const secretData = await validateRequest(addSecretSchema)(request);
 		if (secretData instanceof Response) {
 			return secretData;
-		} // 验证失败
+		} // 驗證失敗
 
-		// 获取现有密钥
+		// 取得現有金鑰
 		const existingSecrets = await getAllSecrets(env);
 
-		// 检查重复（服务名+账户+密钥都相同才视为重复）
+		// 檢查重複（服務名+帳戶+金鑰都相同才視為重複）
 		const isDuplicate = checkDuplicateSecret(existingSecrets, secretData.name, secretData.account, secretData.secret);
 
 		if (isDuplicate) {
-			throw new ConflictError(`服务"${secretData.name}"${secretData.account ? ` (账户: ${secretData.account})` : ''} 已存在`, {
+			throw new ConflictError(`服務"${secretData.name}"${secretData.account ? ` (帳戶: ${secretData.account})` : ''} 已存在`, {
 				operation: 'addSecret',
 				name: secretData.name,
 				account: secretData.account,
 			});
 		}
 
-		// 创建密钥对象（数据已经通过验证和转换）
+		// 建立金鑰物件（資料已經通過驗證和轉換）
 		const newSecret = {
 			id: crypto.randomUUID(),
 			name: secretData.name,
@@ -124,20 +124,20 @@ export async function handleAddSecret(request, env, ctx) {
 
 		existingSecrets.push(newSecret);
 
-		// 保存到 KV (自动加密、排序、触发备份)
+		// 儲存到 KV (自動加密、排序、觸發備份)
 		await saveSecretsToKV(env, existingSecrets, 'secret-added', {}, ctx);
 
-		logger.info('密钥添加成功', {
+		logger.info('金鑰新增成功', {
 			operation: 'handleAddSecret',
 			secretId: newSecret.id,
 			name: newSecret.name,
 		});
 
-		// 检查是否有密钥强度警告
+		// 檢查是否有金鑰強度警告
 		const validation = validateBase32(secretData.secret);
 		const responseData = {
 			success: true,
-			message: validation.warning ? `⚠️ 密钥添加成功，但${validation.warning}` : '密钥添加成功',
+			message: validation.warning ? `⚠️ 金鑰新增成功，但${validation.warning}` : '金鑰新增成功',
 			data: { secret: newSecret },
 		};
 
@@ -147,7 +147,7 @@ export async function handleAddSecret(request, env, ctx) {
 
 		return createJsonResponse(responseData, 201, request);
 	} catch (error) {
-		// 如果是已知的错误类型，记录并转换
+		// 如果是已知的錯誤類型，記錄並轉換
 		if (
 			error instanceof ConflictError ||
 			error instanceof ValidationError ||
@@ -162,22 +162,22 @@ export async function handleAddSecret(request, env, ctx) {
 			return errorToResponse(error, request);
 		}
 
-		// 未知错误
-		logger.error('添加密钥失败', { operation: 'handleAddSecret', errorMessage: error.message }, error);
+		// 未知錯誤
+		logger.error('新增金鑰失敗', { operation: 'handleAddSecret', errorMessage: error.message }, error);
 		if (monitoring && monitoring.getErrorMonitor) {
 			monitoring.getErrorMonitor().captureError(error, { operation: 'handleAddSecret' }, ErrorSeverity.ERROR);
 		}
-		return createErrorResponse('添加密钥失败', `添加密钥时发生内部错误`, 500, request);
+		return createErrorResponse('新增金鑰失敗', `新增金鑰時發生內部錯誤`, 500, request);
 	}
 }
 
 /**
- * 更新现有密钥
+ * 更新現有金鑰
  *
- * @param {Request} request - HTTP 请求对象
- * @param {Object} env - Cloudflare Workers 环境对象
- * @param {Object} [ctx] - Cloudflare Workers 执行上下文
- * @returns {Response} 更新结果响应
+ * @param {Request} request - HTTP 請求物件
+ * @param {Object} env - Cloudflare Workers 環境物件
+ * @param {Object} [ctx] - Cloudflare Workers 執行上下文
+ * @returns {Response} 更新結果回應
  */
 export async function handleUpdateSecret(request, env, ctx) {
 	const logger = getLogger(env);
@@ -186,16 +186,16 @@ export async function handleUpdateSecret(request, env, ctx) {
 		const url = new URL(request.url);
 		const secretId = url.pathname.split('/').pop();
 
-		// 🔍 使用验证中间件解析和验证请求
+		// 🔍 使用驗證中介軟體解析和驗證請求
 		const secretData = await validateRequest(addSecretSchema)(request);
 		if (secretData instanceof Response) {
 			return secretData;
-		} // 验证失败
+		} // 驗證失敗
 
-		// 获取现有密钥
+		// 取得現有金鑰
 		const existingSecrets = await getAllSecrets(env);
 
-		// 查找要更新的密钥
+		// 查詢要更新的金鑰
 		const secretIndex = existingSecrets.findIndex((s) => s.id === secretId);
 		if (secretIndex === -1) {
 			throw ErrorFactory.secretNotFound(secretId, {
@@ -203,11 +203,11 @@ export async function handleUpdateSecret(request, env, ctx) {
 			});
 		}
 
-		// 检查是否与其他密钥重复（排除自己，服务名+账户+密钥都相同才视为重复）
+		// 檢查是否與其他金鑰重複（排除自己，服務名+帳戶+金鑰都相同才視為重複）
 		const isDuplicate = checkDuplicateSecret(existingSecrets, secretData.name, secretData.account, secretData.secret, secretIndex);
 
 		if (isDuplicate) {
-			throw new ConflictError(`服务"${secretData.name}"${secretData.account ? ` (账户: ${secretData.account})` : ''} 已被其他密钥使用`, {
+			throw new ConflictError(`服務"${secretData.name}"${secretData.account ? ` (帳戶: ${secretData.account})` : ''} 已被其他金鑰使用`, {
 				operation: 'updateSecret',
 				name: secretData.name,
 				account: secretData.account,
@@ -216,7 +216,7 @@ export async function handleUpdateSecret(request, env, ctx) {
 
 		const existingSecret = existingSecrets[secretIndex];
 
-		// 检测内容是否实际发生变化（数据已经通过验证和规范化）
+		// 檢測內容是否實際發生變化（資料已經通過驗證和規範化）
 		const contentChanged =
 			existingSecret.name !== secretData.name ||
 			existingSecret.account !== secretData.account ||
@@ -227,7 +227,7 @@ export async function handleUpdateSecret(request, env, ctx) {
 			existingSecret.algorithm !== secretData.algorithm ||
 			(secretData.type === 'HOTP' && existingSecret.counter !== secretData.counter);
 
-		// 更新密钥对象
+		// 更新金鑰物件
 		const updatedSecret = {
 			id: secretId, // 保留原 ID
 			name: secretData.name,
@@ -242,19 +242,19 @@ export async function handleUpdateSecret(request, env, ctx) {
 
 		existingSecrets[secretIndex] = updatedSecret;
 
-		// 保存到 KV (自动加密、排序、触发备份)
+		// 儲存到 KV (自動加密、排序、觸發備份)
 		await saveSecretsToKV(env, existingSecrets, 'secret-updated', {}, ctx);
 
-		logger.info('密钥更新成功', {
+		logger.info('金鑰更新成功', {
 			operation: 'handleUpdateSecret',
 			secretId: updatedSecret.id,
 			name: updatedSecret.name,
 			contentChanged,
 		});
 
-		return createSuccessResponse({ secret: updatedSecret }, '密钥更新成功', request);
+		return createSuccessResponse({ secret: updatedSecret }, '金鑰更新成功', request);
 	} catch (error) {
-		// 如果是已知的错误类型，记录并转换
+		// 如果是已知的錯誤類型，記錄並轉換
 		if (
 			error instanceof NotFoundError ||
 			error instanceof ConflictError ||
@@ -270,22 +270,22 @@ export async function handleUpdateSecret(request, env, ctx) {
 			return errorToResponse(error, request);
 		}
 
-		// 未知错误
-		logger.error('更新密钥失败', { operation: 'handleUpdateSecret', errorMessage: error.message }, error);
+		// 未知錯誤
+		logger.error('更新金鑰失敗', { operation: 'handleUpdateSecret', errorMessage: error.message }, error);
 		if (monitoring && monitoring.getErrorMonitor) {
 			monitoring.getErrorMonitor().captureError(error, { operation: 'handleUpdateSecret' }, ErrorSeverity.ERROR);
 		}
-		return createErrorResponse('更新密钥失败', `更新密钥时发生内部错误`, 500, request);
+		return createErrorResponse('更新金鑰失敗', `更新金鑰時發生內部錯誤`, 500, request);
 	}
 }
 
 /**
- * 删除密钥 (带 Rate Limiting)
+ * 刪除金鑰 (帶 Rate Limiting)
  *
- * @param {Request} request - HTTP 请求对象
- * @param {Object} env - Cloudflare Workers 环境对象
- * @param {Object} [ctx] - Cloudflare Workers 执行上下文
- * @returns {Response} 删除结果响应
+ * @param {Request} request - HTTP 請求物件
+ * @param {Object} env - Cloudflare Workers 環境物件
+ * @param {Object} [ctx] - Cloudflare Workers 執行上下文
+ * @returns {Response} 刪除結果回應
  */
 export async function handleDeleteSecret(request, env, ctx) {
 	const logger = getLogger(env);
@@ -296,17 +296,17 @@ export async function handleDeleteSecret(request, env, ctx) {
 		const rateLimitInfo = await checkRateLimit(clientIP, env, RATE_LIMIT_PRESETS.sensitive);
 
 		if (!rateLimitInfo.allowed) {
-			logger.warn('删除密钥被限流', { clientIP, operation: 'handleDeleteSecret' });
+			logger.warn('刪除金鑰被限流', { clientIP, operation: 'handleDeleteSecret' });
 			return createRateLimitResponse(rateLimitInfo);
 		}
 
 		const url = new URL(request.url);
 		const secretId = url.pathname.split('/').pop();
 
-		// 获取现有密钥
+		// 取得現有金鑰
 		const existingSecrets = await getAllSecrets(env);
 
-		// 查找要删除的密钥
+		// 查詢要刪除的金鑰
 		const secretIndex = existingSecrets.findIndex((s) => s.id === secretId);
 		if (secretIndex === -1) {
 			throw ErrorFactory.secretNotFound(secretId, {
@@ -317,18 +317,18 @@ export async function handleDeleteSecret(request, env, ctx) {
 		const deletedSecret = existingSecrets[secretIndex];
 		existingSecrets.splice(secretIndex, 1);
 
-		// 保存到 KV (自动加密、排序、触发备份)
+		// 儲存到 KV (自動加密、排序、觸發備份)
 		await saveSecretsToKV(env, existingSecrets, 'secret-deleted', {}, ctx);
 
-		logger.info('密钥删除成功', {
+		logger.info('金鑰刪除成功', {
 			operation: 'handleDeleteSecret',
 			secretId: deletedSecret.id,
 			name: deletedSecret.name,
 		});
 
-		return createSuccessResponse({ id: secretId }, '密钥删除成功');
+		return createSuccessResponse({ id: secretId }, '金鑰刪除成功');
 	} catch (error) {
-		// 如果是已知的错误类型，记录并转换
+		// 如果是已知的錯誤類型，記錄並轉換
 		if (
 			error instanceof NotFoundError ||
 			error instanceof ValidationError ||
@@ -343,11 +343,11 @@ export async function handleDeleteSecret(request, env, ctx) {
 			return errorToResponse(error);
 		}
 
-		// 未知错误
-		logger.error('删除密钥失败', { operation: 'handleDeleteSecret', errorMessage: error.message }, error);
+		// 未知錯誤
+		logger.error('刪除金鑰失敗', { operation: 'handleDeleteSecret', errorMessage: error.message }, error);
 		if (monitoring && monitoring.getErrorMonitor) {
 			monitoring.getErrorMonitor().captureError(error, { operation: 'handleDeleteSecret' }, ErrorSeverity.ERROR);
 		}
-		return createErrorResponse('删除密钥失败', `删除密钥操作时发生内部错误`, 500);
+		return createErrorResponse('刪除金鑰失敗', `刪除金鑰操作時發生內部錯誤`, 500);
 	}
 }

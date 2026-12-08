@@ -23,7 +23,7 @@ const MAX_RESTORE_CONTENT_SIZE_LABEL = '10 MB';
 
 function buildIncompleteBackupMessage(decoded, actionLabel) {
 	const skippedInvalidCount = Number.parseInt(decoded?.skippedInvalidCount, 10) || 0;
-	return `该备份在创建或解析时已跳过 ${skippedInvalidCount} 条无效密钥，无法保证数据完整，已阻止${actionLabel}`;
+	return `該備份在建立或解析時已跳過 ${skippedInvalidCount} 條無效金鑰，無法保證資料完整，已阻止${actionLabel}`;
 }
 
 function parseContentLength(request) {
@@ -54,8 +54,8 @@ function getTextByteLength(text) {
 
 function createRestoreRequestTooLargeResponse(request, byteLength) {
 	return createErrorResponse(
-		'恢复请求过大',
-		`单次恢复请求体不能超过 ${formatByteSize(MAX_RESTORE_REQUEST_BYTES)}（当前约 ${formatByteSize(byteLength)}）`,
+		'恢復請求過大',
+		`單次恢復請求體不能超過 ${formatByteSize(MAX_RESTORE_REQUEST_BYTES)}（當前約 ${formatByteSize(byteLength)}）`,
 		413,
 		request,
 	);
@@ -63,8 +63,8 @@ function createRestoreRequestTooLargeResponse(request, byteLength) {
 
 function createRestoreContentTooLargeResponse(request, byteLength) {
 	return createErrorResponse(
-		'备份文件过大',
-		`上传的备份文件内容不能超过 ${MAX_RESTORE_CONTENT_SIZE_LABEL}（当前约 ${formatByteSize(byteLength)}）`,
+		'備份檔案過大',
+		`上傳的備份檔案內容不能超過 ${MAX_RESTORE_CONTENT_SIZE_LABEL}（當前約 ${formatByteSize(byteLength)}）`,
 		413,
 		request,
 	);
@@ -110,7 +110,7 @@ async function readRestoreRequestJsonWithLimit(request) {
 			text += decoder.decode();
 		} catch (error) {
 			return {
-				response: createErrorResponse('请求读取失败', `读取恢复请求时发生错误：${error.message}`, 400, request),
+				response: createErrorResponse('請求讀取失敗', `讀取恢復請求時發生錯誤：${error.message}`, 400, request),
 			};
 		}
 
@@ -118,7 +118,7 @@ async function readRestoreRequestJsonWithLimit(request) {
 			return { body: JSON.parse(text || '{}') };
 		} catch {
 			return {
-				response: createErrorResponse('请求格式错误', '无效的 JSON 格式', 400, request),
+				response: createErrorResponse('請求格式錯誤', '無效的 JSON 格式', 400, request),
 			};
 		}
 	}
@@ -129,7 +129,7 @@ async function readRestoreRequestJsonWithLimit(request) {
 			text = await request.text();
 		} catch (error) {
 			return {
-				response: createErrorResponse('请求读取失败', `读取恢复请求时发生错误：${error.message}`, 400, request),
+				response: createErrorResponse('請求讀取失敗', `讀取恢復請求時發生錯誤：${error.message}`, 400, request),
 			};
 		}
 
@@ -144,7 +144,7 @@ async function readRestoreRequestJsonWithLimit(request) {
 			return { body: JSON.parse(text || '{}') };
 		} catch {
 			return {
-				response: createErrorResponse('请求格式错误', '无效的 JSON 格式', 400, request),
+				response: createErrorResponse('請求格式錯誤', '無效的 JSON 格式', 400, request),
 			};
 		}
 	}
@@ -161,7 +161,7 @@ async function readRestoreRequestJsonWithLimit(request) {
 	} catch (error) {
 		if (error.name === 'SyntaxError') {
 			return {
-				response: createErrorResponse('请求格式错误', '无效的 JSON 格式', 400, request),
+				response: createErrorResponse('請求格式錯誤', '無效的 JSON 格式', 400, request),
 			};
 		}
 		throw error;
@@ -171,7 +171,7 @@ async function readRestoreRequestJsonWithLimit(request) {
 function normalizeRestoreRequestBody(body, request) {
 	const preview = body?.preview === undefined ? false : body.preview;
 	if (typeof preview !== 'boolean') {
-		return createErrorResponse('请求验证失败', '字段 "preview" 类型错误，期望 boolean', 400, request);
+		return createErrorResponse('請求驗證失敗', '欄位 "preview" 類型錯誤，期望 boolean', 400, request);
 	}
 
 	const backupKey = typeof body?.backupKey === 'string' ? body.backupKey.trim() : '';
@@ -182,12 +182,12 @@ function normalizeRestoreRequestBody(body, request) {
 	const hasUploadSource = hasBackupContent || Boolean(backupFileName);
 
 	if (hasKvSource && hasUploadSource) {
-		return createErrorResponse('请求验证失败', '请只提供一种恢复来源：backupKey 或 backupContent + backupFileName', 400, request);
+		return createErrorResponse('請求驗證失敗', '請只提供一種恢復來源：backupKey 或 backupContent + backupFileName', 400, request);
 	}
 
 	if (hasKvSource) {
 		if (!isValidBackupKey(backupKey)) {
-			return createErrorResponse('备份键格式错误', '备份键格式不正确', 400, request);
+			return createErrorResponse('備份鍵格式錯誤', '備份鍵格式不正確', 400, request);
 		}
 		return {
 			source: 'kv',
@@ -197,23 +197,23 @@ function normalizeRestoreRequestBody(body, request) {
 	}
 
 	if (!hasUploadSource) {
-		return createErrorResponse('备份来源缺失', '请提供要恢复的备份键或上传的备份文件内容', 400, request);
+		return createErrorResponse('備份來源缺失', '請提供要恢復的備份鍵或上傳的備份檔案內容', 400, request);
 	}
 
 	if (!backupFileName) {
-		return createErrorResponse('备份文件名缺失', '请提供上传备份文件的文件名', 400, request);
+		return createErrorResponse('備份檔名缺失', '請提供上傳備份檔案的檔名', 400, request);
 	}
 
 	if (!isValidBackupKey(backupFileName)) {
-		return createErrorResponse('无效的备份文件名', '备份文件名格式不正确', 400, request);
+		return createErrorResponse('無效的備份檔名', '備份檔名格式不正確', 400, request);
 	}
 
 	if (typeof body.backupContent !== 'string') {
-		return createErrorResponse('备份内容格式错误', '上传的备份内容必须是字符串', 400, request);
+		return createErrorResponse('備份內容格式錯誤', '上傳的備份內容必須是字串', 400, request);
 	}
 
 	if (!backupContent) {
-		return createErrorResponse('备份内容为空', '上传的备份文件内容为空', 400, request);
+		return createErrorResponse('備份內容為空', '上傳的備份檔案內容為空', 400, request);
 	}
 
 	const backupContentByteLength = getTextByteLength(backupContent);
@@ -238,11 +238,11 @@ async function resolveRestoreSource(request, env) {
 		const backupKey = url.searchParams.get('key');
 
 		if (!backupKey) {
-			return createErrorResponse('备份键缺失', '请提供要恢复的备份键名', 400, request);
+			return createErrorResponse('備份鍵缺失', '請提供要恢復的備份鍵名', 400, request);
 		}
 
 		if (!isValidBackupKey(backupKey)) {
-			return createErrorResponse('备份键格式错误', '备份键格式不正确', 400, request);
+			return createErrorResponse('備份鍵格式錯誤', '備份鍵格式不正確', 400, request);
 		}
 
 		data = {
@@ -261,7 +261,7 @@ async function resolveRestoreSource(request, env) {
 			return data;
 		}
 	} else {
-		return createErrorResponse('方法不支持', '仅支持 GET 和 POST 请求', 405, request);
+		return createErrorResponse('方法不支援', '僅支援 GET 和 POST 請求', 405, request);
 	}
 
 	if (data.source === 'upload') {
@@ -278,7 +278,7 @@ async function resolveRestoreSource(request, env) {
 
 	const backupContent = await env.SECRETS_KV.get(data.backupKey, 'text');
 	if (!backupContent) {
-		return createErrorResponse('备份不存在', `找不到备份文件：${data.backupKey}`, 404, request);
+		return createErrorResponse('備份不存在', `找不到備份檔案：${data.backupKey}`, 404, request);
 	}
 
 	const listResult = await env.SECRETS_KV.list({ prefix: data.backupKey, limit: 1 });
@@ -298,7 +298,7 @@ export async function handleExportBackup(request, env, backupKey) {
 	const logger = getLogger(env);
 
 	try {
-		logger.info('📤 开始导出备份', { backupKey });
+		logger.info('📤 開始匯出備份', { backupKey });
 
 		const url = new URL(request.url);
 		const format = String(url.searchParams.get('format') || 'txt')
@@ -306,16 +306,16 @@ export async function handleExportBackup(request, env, backupKey) {
 			.toLowerCase();
 
 		if (!EXPORT_FORMATS.includes(format)) {
-			return createErrorResponse('无效的导出格式', `支持的格式：${EXPORT_FORMATS.join(', ')}`, 400, request);
+			return createErrorResponse('無效的匯出格式', `支援的格式：${EXPORT_FORMATS.join(', ')}`, 400, request);
 		}
 
 		if (!backupKey || !isValidBackupKey(backupKey)) {
-			return createErrorResponse('无效的备份文件名', '备份文件名格式不正确', 400, request);
+			return createErrorResponse('無效的備份檔名', '備份檔名格式不正確', 400, request);
 		}
 
 		const backupContent = await env.SECRETS_KV.get(backupKey, 'text');
 		if (!backupContent) {
-			return createErrorResponse('备份不存在', `备份文件 "${backupKey}" 不存在`, 404, request);
+			return createErrorResponse('備份不存在', `備份檔案 "${backupKey}" 不存在`, 404, request);
 		}
 
 		const listResult = await env.SECRETS_KV.list({ prefix: backupKey, limit: 1 });
@@ -326,10 +326,10 @@ export async function handleExportBackup(request, env, backupKey) {
 			strict: true,
 		});
 		if (decoded.partial) {
-			return createErrorResponse('备份不完整', buildIncompleteBackupMessage(decoded, '导出'), 400, request);
+			return createErrorResponse('備份不完整', buildIncompleteBackupMessage(decoded, '匯出'), 400, request);
 		}
 		const sortedSecrets = [...normalizeBackupSecrets(decoded.secrets, decoded.timestamp)].sort((a, b) =>
-			a.name.localeCompare(b.name, 'zh-CN', { sensitivity: 'base' }),
+			a.name.localeCompare(b.name, 'zh-TW', { sensitivity: 'base' }),
 		);
 		const download = await buildDownloadContent(sortedSecrets, format, {
 			format,
@@ -341,7 +341,7 @@ export async function handleExportBackup(request, env, backupKey) {
 		const dateStr = dateMatch ? dateMatch[1] : new Date().toISOString().split('T')[0];
 		const filename = `2FA-backup-${dateStr}.${download.extension}`;
 
-		logger.info('导出备份成功', {
+		logger.info('匯出備份成功', {
 			backupKey,
 			format,
 			secretCount: sortedSecrets.length,
@@ -370,7 +370,7 @@ export async function handleExportBackup(request, env, backupKey) {
 		}
 
 		logger.error(
-			'导出备份失败',
+			'匯出備份失敗',
 			{
 				backupKey: backupKey || 'unknown',
 				errorMessage: error.message,
@@ -378,18 +378,18 @@ export async function handleExportBackup(request, env, backupKey) {
 			error,
 		);
 		if (error.message.includes('ENCRYPTION_KEY')) {
-			return createErrorResponse('无法导出', error.message, 400, request);
+			return createErrorResponse('無法匯出', error.message, 400, request);
 		}
-		if (error.message.startsWith('HTML 导出最多支持 ')) {
-			return createErrorResponse('导出内容过大', error.message, 400, request);
+		if (error.message.startsWith('HTML 匯出最多支援 ')) {
+			return createErrorResponse('匯出內容過大', error.message, 400, request);
 		}
-		if (error.message.startsWith('解密失败：')) {
-			return createErrorResponse('解密失败', error.message.replace('解密失败：', ''), 500, request);
+		if (error.message.startsWith('解密失敗：')) {
+			return createErrorResponse('解密失敗', error.message.replace('解密失敗：', ''), 500, request);
 		}
-		if (error.message.startsWith('解析失败：')) {
-			return createErrorResponse('解析失败', error.message.replace('解析失败：', ''), 400, request);
+		if (error.message.startsWith('解析失敗：')) {
+			return createErrorResponse('解析失敗', error.message.replace('解析失敗：', ''), 400, request);
 		}
-		return createErrorResponse('导出备份失败', `导出备份时发生错误：${error.message}`, 500, request);
+		return createErrorResponse('匯出備份失敗', `匯出備份時發生錯誤：${error.message}`, 500, request);
 	}
 }
 
@@ -413,9 +413,9 @@ export async function handleRestoreBackup(request, env, ctx) {
 		});
 
 		if (isPreview) {
-			const warningMessage = decoded.partial ? buildIncompleteBackupMessage(decoded, '恢复或导出') : null;
+			const warningMessage = decoded.partial ? buildIncompleteBackupMessage(decoded, '恢復或匯出') : null;
 			return createSuccessResponse({
-				message: '备份预览获取成功',
+				message: '備份預覽取得成功',
 				backupKey,
 				secrets: decoded.secrets,
 				count: decoded.count,
@@ -430,20 +430,20 @@ export async function handleRestoreBackup(request, env, ctx) {
 		}
 
 		if (!decoded.secrets || !Array.isArray(decoded.secrets)) {
-			return createErrorResponse('备份数据无效', '备份文件格式不正确或已损坏', 400, request);
+			return createErrorResponse('備份資料無效', '備份檔案格式不正確或已損壞', 400, request);
 		}
 
 		if (decoded.partial) {
-			return createErrorResponse('备份不完整', buildIncompleteBackupMessage(decoded, '恢复'), 400, request);
+			return createErrorResponse('備份不完整', buildIncompleteBackupMessage(decoded, '恢復'), 400, request);
 		}
 
 		if (decoded.secrets.length === 0) {
-			return createErrorResponse('备份内容为空', '备份中没有可恢复的密钥，已阻止覆盖当前数据', 400, request);
+			return createErrorResponse('備份內容為空', '備份中沒有可恢復的金鑰，已阻止覆蓋當前資料', 400, request);
 		}
 
 		await saveSecretsToKV(env, decoded.secrets, 'backup-restored', { immediate: true }, ctx);
 
-		logger.info('✅ 备份恢复完成', {
+		logger.info('✅ 備份恢復完成', {
 			backupKey,
 			secretCount: decoded.secrets.length,
 			wasEncrypted: decoded.encrypted,
@@ -452,7 +452,7 @@ export async function handleRestoreBackup(request, env, ctx) {
 
 		return createJsonResponse({
 			success: true,
-			message: `恢复备份成功，共恢复 ${decoded.secrets.length} 个密钥`,
+			message: `恢復備份成功，共恢復 ${decoded.secrets.length} 個金鑰`,
 			backupKey,
 			count: decoded.secrets.length,
 			timestamp: decoded.timestamp || parseBackupTimeFromKey(backupKey),
@@ -472,21 +472,21 @@ export async function handleRestoreBackup(request, env, ctx) {
 		}
 
 		logger.error(
-			'恢复备份失败',
+			'恢復備份失敗',
 			{
 				errorMessage: error.message,
 			},
 			error,
 		);
 		if (error.message.includes('ENCRYPTION_KEY')) {
-			return createErrorResponse('无法恢复', error.message, 400, request);
+			return createErrorResponse('無法恢復', error.message, 400, request);
 		}
-		if (error.message.startsWith('解密失败：')) {
-			return createErrorResponse('解密失败', error.message.replace('解密失败：', ''), 500, request);
+		if (error.message.startsWith('解密失敗：')) {
+			return createErrorResponse('解密失敗', error.message.replace('解密失敗：', ''), 500, request);
 		}
-		if (error.message.startsWith('解析失败：')) {
-			return createErrorResponse('解析失败', error.message.replace('解析失败：', ''), 400, request);
+		if (error.message.startsWith('解析失敗：')) {
+			return createErrorResponse('解析失敗', error.message.replace('解析失敗：', ''), 400, request);
 		}
-		return createErrorResponse('恢复备份失败', `恢复备份时发生错误：${error.message}`, 500, request);
+		return createErrorResponse('恢復備份失敗', `恢復備份時發生錯誤：${error.message}`, 500, request);
 	}
 }

@@ -1,34 +1,34 @@
 /**
- * OTP 计算模块
- * 包含 TOTP/HOTP 算法实现和相关辅助函数
+ * OTP 計算模組
+ * 包含 TOTP/HOTP 演算法實現和相關輔助函式
  */
 
 /**
- * 获取 OTP 计算相关代码
- * @returns {string} OTP JavaScript 代码
+ * 取得 OTP 計算相關程式碼
+ * @returns {string} OTP JavaScript 程式碼
  */
 export function getOTPCode() {
-	return `    // ========== OTP 计算模块 ==========
+	return `    // ========== OTP 計算模組 ==========
 
-    // OTP计算核心类
+    // OTP計算核心類
     class OTPCalculator {
       constructor() {
-        this.cache = new Map(); // 缓存计算结果
-        this.cacheTimeout = 1000; // 缓存1秒
+        this.cache = new Map(); // 快取計算結果
+        this.cacheTimeout = 1000; // 快取1秒
       }
 
-      // 获取当前时间窗口
+      // 取得當前時間視窗
       getCurrentTimeWindow(period = 30) {
         const currentTime = Math.floor(Date.now() / 1000);
         return Math.floor(currentTime / period);
       }
 
-      // 获取下一个时间窗口
+      // 取得下一個時間視窗
       getNextTimeWindow(period = 30) {
         return this.getCurrentTimeWindow(period) + 1;
       }
 
-      // 获取剩余时间
+      // 取得剩餘時間
       getRemainingTime(period = 30) {
         const currentTime = Math.floor(Date.now() / 1000);
         const currentWindow = this.getCurrentTimeWindow(period);
@@ -36,12 +36,12 @@ export function getOTPCode() {
         return Math.max(0, nextRefresh - currentTime);
       }
 
-      // 生成缓存键
+      // 生成快取鍵
       getCacheKey(secret, counter, options) {
         return secret + '_' + counter + '_' + options.digits + '_' + options.algorithm;
       }
 
-      // 检查缓存
+      // 檢查快取
       getCachedResult(cacheKey) {
         const cached = this.cache.get(cacheKey);
         if (cached && Date.now() - cached.timestamp < this.cacheTimeout) {
@@ -50,7 +50,7 @@ export function getOTPCode() {
         return null;
       }
 
-      // 设置缓存
+      // 設定快取
       setCachedResult(cacheKey, value) {
         this.cache.set(cacheKey, {
           value,
@@ -58,7 +58,7 @@ export function getOTPCode() {
         });
       }
 
-      // 计算当前OTP
+      // 計算當前OTP
       async calculateCurrentOTP(secret) {
         const timeWindow = this.getCurrentTimeWindow(secret.period || 30);
         const options = {
@@ -77,12 +77,12 @@ export function getOTPCode() {
           this.setCachedResult(cacheKey, token);
           return token;
         } catch (error) {
-          console.error('计算当前OTP失败:', error);
+          console.error('計算當前OTP失敗:', error);
           return '------';
         }
       }
 
-      // 计算下一个OTP
+      // 計算下一個OTP
       async calculateNextOTP(secret) {
         const timeWindow = this.getNextTimeWindow(secret.period || 30);
         const options = {
@@ -101,21 +101,21 @@ export function getOTPCode() {
           this.setCachedResult(cacheKey, token);
           return token;
         } catch (error) {
-          console.error('计算下一个OTP失败:', error);
+          console.error('計算下一個OTP失敗:', error);
           return '------';
         }
       }
 
-      // 生成TOTP（统一入口）
+      // 生成TOTP（統一入口）
       async generateTOTP(secret, counter, options = {}) {
         try {
-          // 检查crypto.subtle支持
+          // 檢查crypto.subtle支援
           if (!window.crypto || !window.crypto.subtle) {
             console.warn('crypto.subtle not supported, using fallback');
             return this.generateTOTPFallback(secret, counter, options);
           }
 
-          // 映射算法名称
+          // 對映演算法名稱
           const hashAlgMap = {
             'SHA1': 'SHA-1',
             'SHA-1': 'SHA-1',
@@ -153,19 +153,19 @@ export function getOTPCode() {
         }
       }
 
-      // 备用TOTP生成函数（纯JavaScript实现）
+      // 備用TOTP生成函式（純JavaScript實現）
       generateTOTPFallback(secret, counter, options = {}) {
         try {
           const digits = options.digits || 6;
           const algorithm = options.algorithm || 'SHA1';
 
-          // 使用纯JavaScript的HMAC实现
+          // 使用純JavaScript的HMAC實現
           const key = this.base32Decode(secret);
           const counterBytes = new ArrayBuffer(8);
           const counterView = new DataView(counterBytes);
           counterView.setUint32(4, counter, false);
 
-          // 简化的HMAC-SHA1实现
+          // 簡化的HMAC-SHA1實現
           const hmac = this.simpleHMAC(key, new Uint8Array(counterBytes), algorithm);
           const offset = hmac[hmac.length - 1] & 0x0f;
           const binary = ((hmac[offset] & 0x7f) << 24) |
@@ -181,21 +181,21 @@ export function getOTPCode() {
         }
       }
 
-      // 简化的HMAC实现
+      // 簡化的HMAC實現
       simpleHMAC(key, message, algorithm) {
-        // 这是一个简化的实现，仅用于SHA1
+        // 這是一個簡化的實現，僅用於SHA1
         const blockSize = 64;
         const keyBytes = new Uint8Array(key);
         let keyArray = new Uint8Array(blockSize);
 
         if (keyBytes.length > blockSize) {
-          // 简化处理：直接截断
+          // 簡化處理：直接截斷
           keyArray.set(keyBytes.slice(0, blockSize));
         } else {
           keyArray.set(keyBytes);
         }
 
-        // 创建ipad和opad
+        // 建立ipad和opad
         const ipad = new Uint8Array(blockSize);
         const opad = new Uint8Array(blockSize);
 
@@ -204,12 +204,12 @@ export function getOTPCode() {
           opad[i] = keyArray[i] ^ 0x5c;
         }
 
-        // 创建消息
+        // 建立訊息
         const innerMessage = new Uint8Array(blockSize + message.length);
         innerMessage.set(ipad);
         innerMessage.set(message, blockSize);
 
-        // 使用简化的SHA1实现
+        // 使用簡化的SHA1實現
         const hash1 = this.simpleSHA1(innerMessage);
         const outerMessage = new Uint8Array(blockSize + 20);
         outerMessage.set(opad);
@@ -217,38 +217,38 @@ export function getOTPCode() {
         return this.simpleSHA1(outerMessage);
       }
 
-      // 简化的SHA1实现
+      // 簡化的SHA1實現
       simpleSHA1(message) {
         const msg = new Uint8Array(message);
         const msgLength = msg.length;
         const bitLength = msgLength * 8;
 
-        // 添加填充
+        // 新增填充
         const paddedLength = Math.ceil((msgLength + 9) / 64) * 64;
         const padded = new Uint8Array(paddedLength);
         padded.set(msg);
         padded[msgLength] = 0x80;
 
-        // 添加长度（64位）
+        // 新增長度（64位）
         const lengthBytes = new ArrayBuffer(8);
         const lengthView = new DataView(lengthBytes);
         lengthView.setUint32(0, Math.floor(bitLength / 0x100000000), false);
         lengthView.setUint32(4, bitLength & 0xffffffff, false);
         padded.set(new Uint8Array(lengthBytes), paddedLength - 8);
 
-        // 初始化哈希值
+        // 初始化雜湊值
         let h0 = 0x67452301;
         let h1 = 0xEFCDAB89;
         let h2 = 0x98BADCFE;
         let h3 = 0x10325476;
         let h4 = 0xC3D2E1F0;
 
-        // 处理每个512位块
+        // 處理每個512位塊
         for (let i = 0; i < paddedLength; i += 64) {
           const chunk = padded.slice(i, i + 64);
           const words = new Array(80);
 
-          // 将块转换为16个32位字
+          // 將塊轉換為16個32位字
           for (let j = 0; j < 16; j++) {
             words[j] = (chunk[j * 4] << 24) |
                       (chunk[j * 4 + 1] << 16) |
@@ -256,15 +256,15 @@ export function getOTPCode() {
                       chunk[j * 4 + 3];
           }
 
-          // 扩展16个字到80个字
+          // 擴充套件16個字到80個字
           for (let j = 16; j < 80; j++) {
             words[j] = this.rotateLeft(words[j - 3] ^ words[j - 8] ^ words[j - 14] ^ words[j - 16], 1);
           }
 
-          // 初始化哈希值
+          // 初始化雜湊值
           let a = h0, b = h1, c = h2, d = h3, e = h4;
 
-          // 主循环
+          // 主迴圈
           for (let j = 0; j < 80; j++) {
             let f, k;
             if (j < 20) {
@@ -289,7 +289,7 @@ export function getOTPCode() {
             a = temp;
           }
 
-          // 添加到哈希值
+          // 新增到雜湊值
           h0 = (h0 + a) >>> 0;
           h1 = (h1 + b) >>> 0;
           h2 = (h2 + c) >>> 0;
@@ -297,7 +297,7 @@ export function getOTPCode() {
           h4 = (h4 + e) >>> 0;
         }
 
-        // 返回哈希值
+        // 返回雜湊值
         const result = new Uint8Array(20);
         const view = new DataView(result.buffer);
         view.setUint32(0, h0, false);
@@ -308,12 +308,12 @@ export function getOTPCode() {
         return result;
       }
 
-      // 左旋转函数
+      // 左旋轉函式
       rotateLeft(value, amount) {
         return ((value << amount) | (value >>> (32 - amount))) >>> 0;
       }
 
-      // Base32解码函数
+      // Base32解碼函式
       base32Decode(encoded) {
         const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
         const cleanInput = encoded.toUpperCase().replace(/=+$/, '');
@@ -344,10 +344,10 @@ export function getOTPCode() {
       }
     }
 
-    // 创建全局OTP计算器实例
+    // 建立全域性OTP計算器例項
     const otpCalculator = new OTPCalculator();
 
-    // 更新OTP显示
+    // 更新OTP顯示
     async function updateOTP(secretId) {
       const secret = secrets.find(s => s.id === secretId);
       if (!secret) return;
@@ -358,43 +358,43 @@ export function getOTPCode() {
         const currentWindow = otpCalculator.getCurrentTimeWindow(timeStep);
         const nextWindow = otpCalculator.getNextTimeWindow(timeStep);
 
-        console.log('更新OTP:', secret.name, '当前时间窗口:', currentWindow, '下一个时间窗口:', nextWindow, '时间:', new Date(currentTime * 1000).toLocaleTimeString());
+        console.log('更新OTP:', secret.name, '當前時間視窗:', currentWindow, '下一個時間視窗:', nextWindow, '時間:', new Date(currentTime * 1000).toLocaleTimeString());
 
-        // 并行计算当前和下一个OTP
+        // 平行計算當前和下一個OTP
         const [currentToken, nextToken] = await Promise.all([
           otpCalculator.calculateCurrentOTP(secret),
           otpCalculator.calculateNextOTP(secret)
         ]);
 
-        // 更新当前OTP显示
+        // 更新當前OTP顯示
         const otpElement = document.getElementById('otp-' + secretId);
         if (otpElement) {
           otpElement.textContent = currentToken;
-          console.log('当前OTP更新:', currentToken, '时间窗口:', currentWindow);
+          console.log('當前OTP更新:', currentToken, '時間視窗:', currentWindow);
         }
 
-        // 更新下一个OTP显示
+        // 更新下一個OTP顯示
         const nextOtpElement = document.getElementById('next-otp-' + secretId);
         if (nextOtpElement) {
           nextOtpElement.textContent = nextToken;
-          console.log('下一个OTP更新:', nextToken, '时间窗口:', nextWindow);
+          console.log('下一個OTP更新:', nextToken, '時間視窗:', nextWindow);
         }
       } catch (error) {
-        console.error('更新OTP失败:', error);
+        console.error('更新OTP失敗:', error);
       }
     }
 
-    // 计算下一个OTP（保持向后兼容）
+    // 計算下一個OTP（保持向後相容）
     async function calculateNextOTP(secretObj) {
       return await otpCalculator.calculateNextOTP(secretObj);
     }
 
-    // 启动OTP倒计时（仅对TOTP有效，HOTP不需要倒计时）
+    // 啟動OTP倒計時（僅對TOTP有效，HOTP不需要倒計時）
     function startOTPInterval(secretId) {
       const secret = secrets.find(s => s.id === secretId);
       if (!secret) return;
 
-      // HOTP 不需要倒计时，直接返回
+      // HOTP 不需要倒計時，直接返回
       if (secret.type && secret.type.toUpperCase() === 'HOTP') {
         return;
       }
@@ -410,12 +410,12 @@ export function getOTPCode() {
       updateCountdown(secretId);
     }
 
-    // 更新倒计时（仅对TOTP有效）
+    // 更新倒計時（僅對TOTP有效）
     function updateCountdown(secretId) {
       const secret = secrets.find(s => s.id === secretId);
       if (!secret) return;
 
-      // HOTP 不需要倒计时，直接返回
+      // HOTP 不需要倒計時，直接返回
       if (secret.type && secret.type.toUpperCase() === 'HOTP') {
         return;
       }
@@ -440,22 +440,22 @@ export function getOTPCode() {
         progressElement.style.backgroundColor = color;
       }
 
-      // 🔄 防御性检查：如果验证码显示为默认值，立即刷新
+      // 🔄 防禦性檢查：如果驗證碼顯示為預設值，立即重新整理
       const otpElement = document.getElementById('otp-' + secretId);
       if (otpElement && otpElement.textContent === '------') {
-        console.warn('⚠️  检测到验证码未初始化，立即刷新:', secret.name);
+        console.warn('⚠️  檢測到驗證碼未初始化，立即重新整理:', secret.name);
         updateOTP(secretId);
       }
 
       if (remaining === 0) {
-        // 倒计时结束时，立即更新OTP
+        // 倒計時結束時，立即更新OTP
         updateOTP(secretId);
-        // 重新启动倒计时
+        // 重新啟動倒計時
         if (otpIntervals[secretId]) {
           updateCountdown(secretId);
         }
       } else if (remaining === 1) {
-        // 倒计时即将结束时，提前准备刷新
+        // 倒計時即將結束時，提前準備重新整理
         setTimeout(() => {
           if (otpIntervals[secretId]) {
             updateOTP(secretId);

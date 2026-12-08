@@ -17,6 +17,6 @@ describe('settings module code generation', () => {
 		expect(code).toContain('body: JSON.stringify({ defaultExportFormat: selectedFormat }),');
 		expect(code).toContain('if (requestId !== defaultExportFormatSaveRequestId) {');
 		expect(code).toContain('const savedFormat = (data.settings && data.settings.defaultExportFormat) || selectedFormat;');
-		expect(code).toContain('偏好格式已保存，批量导出和备份导出会优先使用该格式');
+		expect(code).toContain('偏好格式已儲存，批次匯出和備份匯出會優先使用該格式');
 	});
 });

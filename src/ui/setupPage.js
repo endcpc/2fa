@@ -1,21 +1,21 @@
 /**
- * 首次设置页面模块
- * 用于用户首次访问时设置管理员密码
+ * 首次設定頁面模組
+ * 用於使用者首次訪問時設定管理員密碼
  */
 
 import { getVariables } from './styles/variables.js';
 
 /**
- * 创建首次设置页面
- * @returns {Response} HTML响应
+ * 建立首次設定頁面
+ * @returns {Response} HTML回應
  */
 export async function createSetupPage() {
 	const html = `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>首次设置 - 2FA 密钥管理器</title>
+  <title>首次設定 - 2FA 金鑰管理器</title>
 
   <script>
     (function() {
@@ -265,7 +265,7 @@ export async function createSetupPage() {
       to { transform: rotate(360deg); }
     }
 
-    /* 响应式设计 */
+    /* 回應式設計 */
     @media (max-width: 600px) {
       .setup-container {
         padding: 30px 25px;
@@ -289,16 +289,16 @@ export async function createSetupPage() {
   <div class="setup-container">
     <div class="setup-header">
       <div class="setup-icon">🔐</div>
-      <h1 class="setup-title">欢迎使用 2FA</h1>
+      <h1 class="setup-title">歡迎使用 2FA</h1>
       <p class="setup-description">
-        首次使用需要设置管理密码<br>
-        密码将被加密存储，用于身份验证
+        首次使用需要設定管理密碼<br>
+        密碼將被加密儲存，用於身份驗證
       </p>
     </div>
 
     <div class="security-notice">
       <strong>🛡️ 安全提示</strong>
-      请设置一个强密码，并妥善保管。这是您登录管理密钥的唯一凭证。
+      請設定一個強密碼，並妥善保管。這是您登入管理金鑰的唯一憑證。
     </div>
 
     <div id="errorMessage" class="error-message"></div>
@@ -306,18 +306,18 @@ export async function createSetupPage() {
 
     <form id="setupForm" onsubmit="handleSetup(event)">
       <div class="form-group">
-        <label class="form-label" for="password">设置密码</label>
+        <label class="form-label" for="password">設定密碼</label>
         <div class="password-input-wrapper">
           <input
             type="password"
             id="password"
             class="form-input"
-            placeholder="请输入密码"
+            placeholder="請輸入密碼"
             autocomplete="new-password"
             required
             oninput="checkPasswordStrength()"
           >
-          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('password')" title="显示/隐藏密码">
+          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('password')" title="顯示/隱藏密碼">
             👁️
           </button>
         </div>
@@ -325,42 +325,42 @@ export async function createSetupPage() {
           <div class="password-strength-bar" id="passwordStrengthBar"></div>
         </div>
         <div class="password-requirements">
-          <strong>密码要求：</strong>
+          <strong>密碼要求：</strong>
           <ul>
-            <li>至少 8 个字符</li>
-            <li>包含大写字母（A-Z）</li>
-            <li>包含小写字母（a-z）</li>
-            <li>包含数字（0-9）</li>
-            <li>包含特殊字符（如 !@#$%^&*）</li>
+            <li>至少 8 個字元</li>
+            <li>包含大寫字母（A-Z）</li>
+            <li>包含小寫字母（a-z）</li>
+            <li>包含數字（0-9）</li>
+            <li>包含特殊字元（如 !@#$%^&*）</li>
           </ul>
         </div>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="confirmPassword">确认密码</label>
+        <label class="form-label" for="confirmPassword">確認密碼</label>
         <div class="password-input-wrapper">
           <input
             type="password"
             id="confirmPassword"
             class="form-input"
-            placeholder="请再次输入密码"
+            placeholder="請再次輸入密碼"
             autocomplete="new-password"
             required
           >
-          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('confirmPassword')" title="显示/隐藏密码">
+          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('confirmPassword')" title="顯示/隱藏密碼">
             👁️
           </button>
         </div>
       </div>
 
       <button type="submit" class="submit-button" id="submitButton">
-        完成设置
+        完成設定
       </button>
     </form>
   </div>
 
   <script>
-    // 切换密码可见性
+    // 切換密碼可見性
     function togglePasswordVisibility(inputId) {
       const input = document.getElementById(inputId);
       const button = input.nextElementSibling;
@@ -374,24 +374,24 @@ export async function createSetupPage() {
       }
     }
 
-    // 检查密码强度
+    // 檢查密碼強度
     function checkPasswordStrength() {
       const password = document.getElementById('password').value;
       const strengthBar = document.getElementById('passwordStrengthBar');
 
       let strength = 0;
 
-      // 检查长度
+      // 檢查長度
       if (password.length >= 8) strength++;
       if (password.length >= 12) strength++;
 
-      // 检查复杂性
+      // 檢查複雜性
       if (/[a-z]/.test(password)) strength++;
       if (/[A-Z]/.test(password)) strength++;
       if (/[0-9]/.test(password)) strength++;
       if (/[^A-Za-z0-9]/.test(password)) strength++;
 
-      // 更新进度条
+      // 更新進度條
       strengthBar.className = 'password-strength-bar';
       if (strength <= 2) {
         strengthBar.classList.add('strength-weak');
@@ -402,26 +402,26 @@ export async function createSetupPage() {
       }
     }
 
-    // 显示错误消息
+    // 顯示錯誤訊息
     function showError(message) {
       const errorDiv = document.getElementById('errorMessage');
       errorDiv.textContent = message;
       errorDiv.style.display = 'block';
 
-      // 3秒后自动隐藏
+      // 3秒後自動隱藏
       setTimeout(() => {
         errorDiv.style.display = 'none';
       }, 5000);
     }
 
-    // 显示成功消息
+    // 顯示成功訊息
     function showSuccess(message) {
       const successDiv = document.getElementById('successMessage');
       successDiv.textContent = message;
       successDiv.style.display = 'block';
     }
 
-    // 处理表单提交
+    // 處理表單提交
     async function handleSetup(event) {
       event.preventDefault();
 
@@ -429,41 +429,41 @@ export async function createSetupPage() {
       const confirmPassword = document.getElementById('confirmPassword').value;
       const submitButton = document.getElementById('submitButton');
 
-      // 验证密码
+      // 驗證密碼
       if (password !== confirmPassword) {
-        showError('两次输入的密码不一致');
+        showError('兩次輸入的密碼不一致');
         return;
       }
 
-      // 验证密码强度
+      // 驗證密碼強度
       if (password.length < 8) {
-        showError('密码长度至少为 8 位');
+        showError('密碼長度至少為 8 位');
         return;
       }
 
       if (!/[A-Z]/.test(password)) {
-        showError('密码必须包含至少一个大写字母');
+        showError('密碼必須包含至少一個大寫字母');
         return;
       }
 
       if (!/[a-z]/.test(password)) {
-        showError('密码必须包含至少一个小写字母');
+        showError('密碼必須包含至少一個小寫字母');
         return;
       }
 
       if (!/[0-9]/.test(password)) {
-        showError('密码必须包含至少一个数字');
+        showError('密碼必須包含至少一個數字');
         return;
       }
 
       if (!/[^A-Za-z0-9]/.test(password)) {
-        showError('密码必须包含至少一个特殊字符');
+        showError('密碼必須包含至少一個特殊字元');
         return;
       }
 
-      // 禁用按钮，显示加载状态
+      // 停用按鈕，顯示載入狀態
       submitButton.disabled = true;
-      submitButton.innerHTML = '<span class="loading-spinner"></span>正在设置...';
+      submitButton.innerHTML = '<span class="loading-spinner"></span>正在設定...';
 
       try {
         const response = await fetch('/api/setup', {
@@ -480,22 +480,22 @@ export async function createSetupPage() {
         const data = await response.json();
 
         if (response.ok) {
-          showSuccess(data.message || '密码设置成功！正在跳转...');
+          showSuccess(data.message || '密碼設定成功！正在跳轉...');
 
-          // 2秒后跳转到主页
+          // 2秒後跳轉到主頁
           setTimeout(() => {
             window.location.href = '/';
           }, 2000);
         } else {
-          showError(data.message || '设置失败，请重试');
+          showError(data.message || '設定失敗，請重試');
           submitButton.disabled = false;
-          submitButton.textContent = '完成设置';
+          submitButton.textContent = '完成設定';
         }
       } catch (error) {
-        console.error('设置失败:', error);
-        showError('网络错误，请检查连接后重试');
+        console.error('設定失敗:', error);
+        showError('網路錯誤，請檢查連線後重試');
         submitButton.disabled = false;
-        submitButton.textContent = '完成设置';
+        submitButton.textContent = '完成設定';
       }
     }
   </script>

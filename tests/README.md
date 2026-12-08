@@ -1,278 +1,278 @@
-# 测试套件
+# 測試套件
 
-## 🎯 快速开始
+## 🎯 快速開始
 
 ```bash
-# 运行所有测试
+# 執行所有測試
 npm test
 
-# 观察模式（自动重跑）
+# 觀察模式（自動重跑）
 npm run test:watch
 
-# 交互式 UI
+# 互動式 UI
 npm run test:ui
 
-# 生成覆盖率报告
+# 生成覆蓋率報告
 npm run test:coverage
 ```
 
-## 📊 当前状态
+## 📊 當前狀態
 
-✅ **598 个测试全部通过**
+✅ **598 個測試全部通過**
 
-| 模块                        | 测试数  | 覆盖率      | 状态   |
+| 模組                        | 測試數  | 覆蓋率      | 狀態   |
 | --------------------------- | ------- | ----------- | ------ |
 | OTP Generator               | 45      | 59%         | ✅     |
 | Encryption                  | 25      | 74%         | ✅     |
-| JWT Authentication          | 52      | 核心算法    | ✅     |
+| JWT Authentication          | 52      | 核心演算法  | ✅     |
 | Data Validation             | 68      | **100%** 🏆 | ✅     |
 | Rate Limiting               | 54      | **96%** 🔥  | ✅     |
 | API Secrets                 | 31      | 44%         | ✅     |
 | Response Utils              | 35      | **100%** 🏆 | ✅     |
 | Crypto (E2EE)               | 66      | **97%** 🔥  | ✅     |
-| Security (安全配置)         | 47      | **98%** 🔥  | ✅     |
-| Router Handler (路由处理器) | 51      | **100%** 🏆 | ✅     |
-| Backup (备份系统)           | 55      | **98%** 🔥  | ✅     |
-| **Logger (日志系统)**       | **69**  | **96%** 🔥  | **✅** |
-| **总计**                    | **598** | **~55%**    | **✅** |
+| Security (安全設定)         | 47      | **98%** 🔥  | ✅     |
+| Router Handler (路由處理器) | 51      | **100%** 🏆 | ✅     |
+| Backup (備份系統)           | 55      | **98%** 🔥  | ✅     |
+| **Logger (日誌系統)**       | **69**  | **96%** 🔥  | **✅** |
+| **總計**                    | **598** | **~55%**    | **✅** |
 
-## 🔑 核心功能测试
+## 🔑 核心功能測試
 
-### OTP 生成算法
+### OTP 生成演算法
 
-- ✅ **RFC 6238 (TOTP)**: 18 个官方测试向量
-  - SHA1, SHA256, SHA512 算法
-  - 6 个时间点（1970-2603年）
-- ✅ **RFC 4226 (HOTP)**: 10 个官方测试向量
-- ✅ **Base32 解码**: RFC 4648 标准
-- ✅ **功能测试**: 默认参数、时间窗口、前导零
-- ✅ **性能测试**: < 100ms 单次，< 1s 并发 100 次
+- ✅ **RFC 6238 (TOTP)**: 18 個官方測試向量
+  - SHA1, SHA256, SHA512 演算法
+  - 6 個時間點（1970-2603年）
+- ✅ **RFC 4226 (HOTP)**: 10 個官方測試向量
+- ✅ **Base32 解碼**: RFC 4648 標準
+- ✅ **功能測試**: 預設引數、時間視窗、前導零
+- ✅ **效能測試**: < 100ms 單次，< 1s 併發 100 次
 
 ### 加密/解密 (AES-GCM 256位)
 
-- ✅ **基础功能**: 简单/复杂对象加密往返
-- ✅ **安全特性**: 错误密钥拒绝、篡改检测、IV 随机性
-- ✅ **数据支持**: 中文、Emoji、特殊字符、大型数据
-- ✅ **边界条件**: 空对象、深度嵌套、null 处理
-- ✅ **性能测试**: < 100ms 加密/解密
+- ✅ **基礎功能**: 簡單/複雜物件加密往返
+- ✅ **安全特性**: 錯誤金鑰拒絕、篡改檢測、IV 隨機性
+- ✅ **資料支援**: 中文、Emoji、特殊字元、大型資料
+- ✅ **邊界條件**: 空物件、深度巢狀、null 處理
+- ✅ **效能測試**: < 100ms 加密/解密
 
-### JWT 认证 (PBKDF2 + HMAC-SHA256)
+### JWT 認證 (PBKDF2 + HMAC-SHA256)
 
-- ✅ **密码强度验证**: 长度、大小写、数字、特殊字符
-- ✅ **PBKDF2 哈希**: 100,000 迭代、随机盐、SHA-256
-- ✅ **密码验证**: 正确密码接受、错误密码拒绝、格式验证
-- ✅ **JWT 生成**: HS256 签名、Base64URL 编码、过期时间
-- ✅ **JWT 验证**: 签名验证、过期检查、格式验证、篡改检测
-- ✅ **Cookie 处理**: HttpOnly、Secure、SameSite=Strict
-- ✅ **路径认证**: requiresAuth 逻辑测试
-- ✅ **性能测试**: PBKDF2 < 500ms、JWT 操作 < 50ms
-- ✅ **安全特性**: 盐值随机性、时间戳唯一性、多语言支持
+- ✅ **密碼強度驗證**: 長度、大小寫、數字、特殊字元
+- ✅ **PBKDF2 雜湊**: 100,000 迭代、隨機鹽、SHA-256
+- ✅ **密碼驗證**: 正確密碼接受、錯誤密碼拒絕、格式驗證
+- ✅ **JWT 生成**: HS256 簽名、Base64URL 編碼、過期時間
+- ✅ **JWT 驗證**: 簽名驗證、過期檢查、格式驗證、篡改檢測
+- ✅ **Cookie 處理**: HttpOnly、Secure、SameSite=Strict
+- ✅ **路徑認證**: requiresAuth 邏輯測試
+- ✅ **效能測試**: PBKDF2 < 500ms、JWT 操作 < 50ms
+- ✅ **安全特性**: 鹽值隨機性、時間戳唯一性、多語言支援
 
-### 数据验证 (Base32/OTP/密钥) - 🏆 100% 覆盖率
+### 資料驗證 (Base32/OTP/金鑰) - 🏆 100% 覆蓋率
 
-- ✅ **Base32 验证**: 格式验证、字符集检查、长度验证
-- ✅ **密钥强度评估**: 弱密钥警告、中等密钥建议、强密钥通过
-- ✅ **位长度计算**: 正确计算 Base32 编码的位数 (每8字符=40位)
-- ✅ **密钥数据验证**: 服务名称、账户、密钥完整性检查
-- ✅ **OTP 参数验证**: 类型、位数、周期、算法、计数器
-- ✅ **密钥对象创建**: UUID 生成、标准化、类型转换
-- ✅ **辅助功能**: 排序、去重检测
-- ✅ **边界条件**: 空值、超长字符串、特殊字符、中文支持
-- ✅ **性能测试**: 1000 次验证 < 100ms
+- ✅ **Base32 驗證**: 格式驗證、字元集檢查、長度驗證
+- ✅ **金鑰強度評估**: 弱金鑰警告、中等金鑰建議、強金鑰通過
+- ✅ **位長度計算**: 正確計算 Base32 編碼的位數 (每8字元=40位)
+- ✅ **金鑰資料驗證**: 服務名稱、帳戶、金鑰完整性檢查
+- ✅ **OTP 引數驗證**: 類型、位數、週期、演算法、計數器
+- ✅ **金鑰物件建立**: UUID 生成、標準化、類型轉換
+- ✅ **輔助功能**: 排序、去重檢測
+- ✅ **邊界條件**: 空值、超長字串、特殊字元、中文支援
+- ✅ **效能測試**: 1000 次驗證 < 100ms
 
-### Rate Limiting (DDoS 防护) - 🔥 96% 覆盖率
+### Rate Limiting (DDoS 防護) - 🔥 96% 覆蓋率
 
-- ✅ **Fixed Window Counter 算法**: 固定窗口计数器实现
-- ✅ **请求计数**: 首次请求、多次请求、超限拒绝
-- ✅ **窗口管理**: 窗口过期重置、独立客户端计数
-- ✅ **安全特性**: Fail Open 策略（KV 错误时允许请求）
-- ✅ **限流响应**: 429 状态码、Retry-After 头、X-RateLimit-\* 头
-- ✅ **客户端识别**: IP 提取（CF-Connecting-IP/X-Real-IP/X-Forwarded-For）
-- ✅ **Token 识别**: Authorization 头提取、组合模式
-- ✅ **预设配置**: login、loginStrict、api、sensitive、bulk、global
-- ✅ **中间件模式**: withRateLimit 包装器
-- ✅ **性能测试**: 100 次检查 < 1s、并发请求处理
-- ✅ **边界条件**: 极长 key、特殊字符、极短窗口
+- ✅ **Fixed Window Counter 演算法**: 固定視窗計數器實現
+- ✅ **請求計數**: 首次請求、多次請求、超限拒絕
+- ✅ **視窗管理**: 視窗過期重置、獨立客戶端計數
+- ✅ **安全特性**: Fail Open 策略（KV 錯誤時允許請求）
+- ✅ **限流回應**: 429 狀態碼、Retry-After 頭、X-RateLimit-\* 頭
+- ✅ **客戶端識別**: IP 提取（CF-Connecting-IP/X-Real-IP/X-Forwarded-For）
+- ✅ **Token 識別**: Authorization 頭提取、組合模式
+- ✅ **預設設定**: login、loginStrict、api、sensitive、bulk、global
+- ✅ **中介軟體模式**: withRateLimit 包裝器
+- ✅ **效能測試**: 100 次檢查 < 1s、併發請求處理
+- ✅ **邊界條件**: 極長 key、特殊字元、極短視窗
 
-### API Secrets (密钥管理) - 44% 覆盖率
+### API Secrets (金鑰管理) - 44% 覆蓋率
 
-- ✅ **handleGetSecrets**: 获取密钥列表、解密、排序、错误处理
-- ✅ **handleAddSecret**: 添加密钥、数据验证、重复检测、弱密钥警告
-- ✅ **handleUpdateSecret**: 更新密钥、重复检测、保留ID和时间戳
-- ✅ **handleDeleteSecret**: 删除密钥、验证存在性、不影响其他密钥
-- ✅ **handleBatchAddSecrets**: 批量导入、跳过无效/重复密钥、结果统计
-- ✅ **handleGenerateOTP**: 生成6/8位OTP、支持参数、JSON/HTML响应
-- ✅ **集成测试**: 完整CRUD流程、数据加密透明性、多密钥管理
-- ✅ **验证测试**: 空名称拒绝、无效Base32拒绝、无效OTP参数拒绝
-- ✅ **重复检测**: 相同名称+账户拒绝、不同账户允许
-- ✅ **加密存储**: AES-GCM 256位、自动加密/解密、格式验证(v1:IV:data)
+- ✅ **handleGetSecrets**: 取得金鑰列表、解密、排序、錯誤處理
+- ✅ **handleAddSecret**: 新增金鑰、資料驗證、重複檢測、弱金鑰警告
+- ✅ **handleUpdateSecret**: 更新金鑰、重複檢測、保留ID和時間戳
+- ✅ **handleDeleteSecret**: 刪除金鑰、驗證存在性、不影響其他金鑰
+- ✅ **handleBatchAddSecrets**: 批次匯入、跳過無效/重複金鑰、結果統計
+- ✅ **handleGenerateOTP**: 生成6/8位OTP、支援引數、JSON/HTML回應
+- ✅ **整合測試**: 完整CRUD流程、資料加密透明性、多金鑰管理
+- ✅ **驗證測試**: 空名稱拒絕、無效Base32拒絕、無效OTP引數拒絕
+- ✅ **重複檢測**: 相同名稱+帳戶拒絕、不同帳戶允許
+- ✅ **加密儲存**: AES-GCM 256位、自動加密/解密、格式驗證(v1:IV:data)
 
-### Response Utils (响应工具) - 🏆 100% 覆盖率
+### Response Utils (回應工具) - 🏆 100% 覆蓋率
 
-- ✅ **createJsonResponse**: 创建JSON响应、状态码、安全头、CORS头
-- ✅ **createErrorResponse**: 标准错误响应、ISO 8601时间戳、错误详情
-- ✅ **createSuccessResponse**: 成功响应封装、统一格式、数据包装
-- ✅ **createHtmlResponse**: HTML响应、字符集、安全头集成
-- ✅ **安全头集成**: X-Frame-Options、X-Content-Type-Options、Referrer-Policy
-- ✅ **CORS处理**: 动态origin验证、向后兼容模式、自定义头优先
-- ✅ **边界条件**: 大数据对象、极长消息、特殊字符、Unicode支持
-- ✅ **性能测试**: 1000次响应创建 < 100ms
+- ✅ **createJsonResponse**: 建立JSON回應、狀態碼、安全頭、CORS頭
+- ✅ **createErrorResponse**: 標準錯誤回應、ISO 8601時間戳、錯誤詳情
+- ✅ **createSuccessResponse**: 成功回應封裝、統一格式、資料包裝
+- ✅ **createHtmlResponse**: HTML回應、字元集、安全頭整合
+- ✅ **安全頭整合**: X-Frame-Options、X-Content-Type-Options、Referrer-Policy
+- ✅ **CORS處理**: 動態origin驗證、向後相容模式、自定義頭優先
+- ✅ **邊界條件**: 大數據物件、極長訊息、特殊字元、Unicode支援
+- ✅ **效能測試**: 1000次回應建立 < 100ms
 
-### Crypto (端到端加密 E2EE) - 🔥 97% 覆盖率
+### Crypto (端到端加密 E2EE) - 🔥 97% 覆蓋率
 
-- ✅ **deriveKey**: PBKDF2-SHA256 密钥派生，100,000 迭代，盐值验证
-- ✅ **encryptData**: AES-256-GCM 加密，随机 IV/Salt，时间戳生成
-- ✅ **decryptData**: AES-GCM 解密，错误密码拒绝，篡改检测
-- ✅ **verifyMasterPassword**: 主密码验证，错误处理
-- ✅ **isEncrypted**: 加密数据识别，格式验证
-- ✅ **evaluatePasswordStrength**: 密码强度评分（弱/中等/强），多规则检查
-- ✅ **安全特性**: 密钥不可导出、随机盐值/IV、篡改保护
-- ✅ **集成测试**: 完整加密/解密流程、密码更改、多用户并发
-- ✅ **性能测试**: PBKDF2 < 1s，加密/解密 < 1.5s
-- ✅ **边界条件**: 极长密码、特殊字符、Unicode、空对象
+- ✅ **deriveKey**: PBKDF2-SHA256 金鑰派生，100,000 迭代，鹽值驗證
+- ✅ **encryptData**: AES-256-GCM 加密，隨機 IV/Salt，時間戳生成
+- ✅ **decryptData**: AES-GCM 解密，錯誤密碼拒絕，篡改檢測
+- ✅ **verifyMasterPassword**: 主密碼驗證，錯誤處理
+- ✅ **isEncrypted**: 加密資料識別，格式驗證
+- ✅ **evaluatePasswordStrength**: 密碼強度評分（弱/中等/強），多規則檢查
+- ✅ **安全特性**: 金鑰不可匯出、隨機鹽值/IV、篡改保護
+- ✅ **整合測試**: 完整加密/解密流程、密碼更改、多使用者併發
+- ✅ **效能測試**: PBKDF2 < 1s，加密/解密 < 1.5s
+- ✅ **邊界條件**: 極長密碼、特殊字元、Unicode、空物件
 
-### Security (安全配置) - 🔥 98% 覆盖率
+### Security (安全設定) - 🔥 98% 覆蓋率
 
-- ✅ **getAllowedOrigin**: 同源检测、协议匹配、localhost特殊处理
-- ✅ **isOriginAllowed**: Host比对、跨域策略、端口处理
-- ✅ **getSecurityHeaders**: 完整安全头、可选CORS、可选CSP、可选凭据
-- ✅ **getCorsPreflightHeaders**: 预检响应头、方法/头允许、凭据支持
-- ✅ **isPreflightRequest**: OPTIONS识别、Access-Control-Request-Method检查
-- ✅ **createPreflightResponse**: 204/403响应、完整预检头、CORS错误处理
-- ✅ **mergeSecurityHeaders**: 头合并策略、优先级处理、选项传递
-- ✅ **getCSPPolicy**: CSP策略字符串、CDN白名单、指令完整性
-- ✅ **集成测试**: 完整同源流程、预检流程、跨域拒绝场景
-- ✅ **边界条件**: 空Host、畸形URL、IPv6、端口处理
-- ✅ **性能测试**: 1000次调用 < 100ms
+- ✅ **getAllowedOrigin**: 同源檢測、協議匹配、localhost特殊處理
+- ✅ **isOriginAllowed**: Host比對、跨域策略、埠處理
+- ✅ **getSecurityHeaders**: 完整安全頭、可選CORS、可選CSP、可選憑據
+- ✅ **getCorsPreflightHeaders**: 預檢回應頭、方法/頭允許、憑據支援
+- ✅ **isPreflightRequest**: OPTIONS識別、Access-Control-Request-Method檢查
+- ✅ **createPreflightResponse**: 204/403回應、完整預檢頭、CORS錯誤處理
+- ✅ **mergeSecurityHeaders**: 頭合併策略、優先順序處理、選項傳遞
+- ✅ **getCSPPolicy**: CSP策略字串、CDN白名單、指令完整性
+- ✅ **整合測試**: 完整同源流程、預檢流程、跨域拒絕場景
+- ✅ **邊界條件**: 空Host、畸形URL、IPv6、埠處理
+- ✅ **效能測試**: 1000次呼叫 < 100ms
 
-### Router Handler (路由处理器) - 🏆 100% 覆盖率
+### Router Handler (路由處理器) - 🏆 100% 覆蓋率
 
-- ✅ **首次设置流程**: 设置页面渲染、完成后重定向、API请求处理
-- ✅ **认证检查**: verifyAuth集成、401响应、503错误（未配置KV、未设置密码）
-- ✅ **静态资源路由**: 主页面、PWA manifest、Service Worker、图标文件
-- ✅ **登录和Token刷新**: handleLogin集成、handleRefreshToken集成
-- ✅ **API路由分发**: CRUD操作（GET/POST/PUT/DELETE）、方法验证、404处理
-  - `/api/secrets` - 密钥列表和添加
-  - `/api/secrets/batch` - 批量导入
-  - `/api/secrets/{id}` - 更新和删除
-  - `/api/backup` - 备份创建和获取
-  - `/api/backup/restore` - 恢复备份
-  - `/api/backup/export/{key}` - 导出备份
-- ✅ **OTP生成路由**: `/otp`使用说明、`/otp/{secret}`生成、查询参数传递
-- ✅ **404和错误处理**: 未知路径404、异常捕获500、错误日志记录
-- ✅ **CORS处理**: 预检请求识别、204响应、非预检返回null
-- ✅ **集成测试**: 完整CRUD流程、备份流程、公开OTP路由
-- ✅ **边界条件**: 无KV环境、极长路径、特殊字符、查询参数
-- ✅ **性能测试**: 100次路由匹配 < 500ms
+- ✅ **首次設定流程**: 設定頁面渲染、完成後重定向、API請求處理
+- ✅ **認證檢查**: verifyAuth整合、401回應、503錯誤（未設定KV、未設定密碼）
+- ✅ **靜態資源路由**: 主頁面、PWA manifest、Service Worker、圖示檔案
+- ✅ **登入和Token重新整理**: handleLogin整合、handleRefreshToken整合
+- ✅ **API路由分發**: CRUD操作（GET/POST/PUT/DELETE）、方法驗證、404處理
+  - `/api/secrets` - 金鑰列表和新增
+  - `/api/secrets/batch` - 批次匯入
+  - `/api/secrets/{id}` - 更新和刪除
+  - `/api/backup` - 備份建立和取得
+  - `/api/backup/restore` - 恢復備份
+  - `/api/backup/export/{key}` - 匯出備份
+- ✅ **OTP生成路由**: `/otp`使用說明、`/otp/{secret}`生成、查詢引數傳遞
+- ✅ **404和錯誤處理**: 未知路徑404、異常捕獲500、錯誤日誌記錄
+- ✅ **CORS處理**: 預檢請求識別、204回應、非預檢返回null
+- ✅ **整合測試**: 完整CRUD流程、備份流程、公開OTP路由
+- ✅ **邊界條件**: 無KV環境、極長路徑、特殊字元、查詢引數
+- ✅ **效能測試**: 100次路由匹配 < 500ms
 
-### Backup (备份系统) - 🔥 98% 覆盖率
+### Backup (備份系統) - 🔥 98% 覆蓋率
 
-- ✅ **BackupManager**: 构造函数初始化、状态管理、单例模式
-- ✅ **防抖机制**: shouldBackup检查、5分钟防抖间隔、首次立即执行
-- ✅ **执行备份**: executeBackup核心逻辑、加密/明文备份、备份数据结构
-- ✅ **事件驱动**: triggerBackup触发、immediate立即模式、防抖调度
-- ✅ **延迟备份**: setTimeout调度、取消待处理备份、延迟执行验证
-- ✅ **备份文件名**: 生成格式（backup_YYYY-MM-DD_HH-MM-SS.json）、时间戳唯一性
-- ✅ **自动清理**: \_cleanupOldBackupsAsync、保留最新100个、按文件名排序
-- ✅ **状态跟踪**: lastBackupTime、getTimeSinceLastBackup、backupInProgress标志
-- ✅ **取消机制**: cancelPendingBackup、清理timeout、状态重置
-- ✅ **工厂函数**: getBackupManager单例、env隔离、实例复用
-- ✅ **快捷方法**: triggerBackup包装、executeImmediateBackup立即执行
-- ✅ **集成测试**: 完整备份流程、加密对比、防抖混合场景
-- ✅ **性能监控**: recordMetric集成、错误不影响备份
-- ✅ **错误监控**: captureError集成、监控系统异常处理
-- ✅ **边界条件**: 极大数量密钥、空列表、特殊字符、KV错误处理
-- ✅ **性能测试**: 备份 < 1s、防抖检查1000次 < 10ms
+- ✅ **BackupManager**: 建構函式初始化、狀態管理、單例模式
+- ✅ **防抖機制**: shouldBackup檢查、5分鐘防抖間隔、首次立即執行
+- ✅ **執行備份**: executeBackup核心邏輯、加密/明文備份、備份資料結構
+- ✅ **事件驅動**: triggerBackup觸發、immediate立即模式、防抖排程
+- ✅ **延遲備份**: setTimeout排程、取消待處理備份、延遲執行驗證
+- ✅ **備份檔名**: 生成格式（backup_YYYY-MM-DD_HH-MM-SS.json）、時間戳唯一性
+- ✅ **自動清理**: \_cleanupOldBackupsAsync、保留最新100個、按檔名排序
+- ✅ **狀態跟蹤**: lastBackupTime、getTimeSinceLastBackup、backupInProgress標誌
+- ✅ **取消機制**: cancelPendingBackup、清理timeout、狀態重置
+- ✅ **工廠函式**: getBackupManager單例、env隔離、例項複用
+- ✅ **快捷方法**: triggerBackup包裝、executeImmediateBackup立即執行
+- ✅ **整合測試**: 完整備份流程、加密對比、防抖混合場景
+- ✅ **效能監控**: recordMetric整合、錯誤不影響備份
+- ✅ **錯誤監控**: captureError整合、監控系統異常處理
+- ✅ **邊界條件**: 極大數量金鑰、空列表、特殊字元、KV錯誤處理
+- ✅ **效能測試**: 備份 < 1s、防抖檢查1000次 < 10ms
 
-### Logger (日志系统) - 🔥 96% 覆盖率
+### Logger (日誌系統) - 🔥 96% 覆蓋率
 
-- ✅ **LogLevel 枚举**: 5 个日志级别（DEBUG < INFO < WARN < ERROR < FATAL）、递增验证
-- ✅ **Logger 类构造**: 默认配置、自定义配置、enableConsole 默认 true
-- ✅ **消息格式化**: 基本日志、附加数据、错误信息、上下文、图标验证
-- ✅ **头部清理**: 敏感头部脱敏（authorization/cookie/x-api-key）、保留非敏感头
-- ✅ **控制台输出**: DEBUG→console.debug、INFO→console.log、WARN→console.warn、ERROR/FATAL→console.error
-- ✅ **远程日志**: enableRemote 开关、POST 发送、fetch 失败容错
-- ✅ **日志方法**: debug/info/warn/error/fatal、日志级别过滤、错误对象支持
-- ✅ **子 Logger**: child() 创建、上下文继承、上下文覆盖
-- ✅ **配置管理**: setMinLevel 动态调整、setRemoteLogging 启用/禁用
-- ✅ **单例模式**: getLogger 工厂函数、环境变量配置（LOG_LEVEL/ENVIRONMENT）
-- ✅ **快捷方法**: log.debug/info/warn/error/fatal 全局快捷方式
-- ✅ **性能计时**: PerformanceTimer 类、checkpoint 检查点、end 完成计时、cancel 取消
-- ✅ **请求日志**: createRequestLogger 中间件、logRequest 记录请求、logResponse 记录响应
-- ✅ **状态码分类**: 2xx→info、4xx→warn、5xx→error、请求失败→error
-- ✅ **集成测试**: 完整请求流程、上下文层级、性能与日志集成
-- ✅ **边界条件**: 空消息、null数据、undefined、特殊字符、极长消息、循环引用
-- ✅ **性能测试**: 1000 条日志 < 1s、100 个子 Logger < 100ms
+- ✅ **LogLevel 列舉**: 5 個日誌級別（DEBUG < INFO < WARN < ERROR < FATAL）、遞增驗證
+- ✅ **Logger 類構造**: 預設設定、自定義設定、enableConsole 預設 true
+- ✅ **訊息格式化**: 基本日誌、附加資料、錯誤資訊、上下文、圖示驗證
+- ✅ **頭部清理**: 敏感頭部脫敏（authorization/cookie/x-api-key）、保留非敏感頭
+- ✅ **控制台輸出**: DEBUG→console.debug、INFO→console.log、WARN→console.warn、ERROR/FATAL→console.error
+- ✅ **遠端日誌**: enableRemote 開關、POST 傳送、fetch 失敗容錯
+- ✅ **日誌方法**: debug/info/warn/error/fatal、日誌級別過濾、錯誤物件支援
+- ✅ **子 Logger**: child() 建立、上下文繼承、上下文覆蓋
+- ✅ **設定管理**: setMinLevel 動態調整、setRemoteLogging 啟用/停用
+- ✅ **單例模式**: getLogger 工廠函式、環境變數設定（LOG_LEVEL/ENVIRONMENT）
+- ✅ **快捷方法**: log.debug/info/warn/error/fatal 全域性快捷方式
+- ✅ **效能計時**: PerformanceTimer 類、checkpoint 檢查點、end 完成計時、cancel 取消
+- ✅ **請求日誌**: createRequestLogger 中介軟體、logRequest 記錄請求、logResponse 記錄回應
+- ✅ **狀態碼分類**: 2xx→info、4xx→warn、5xx→error、請求失敗→error
+- ✅ **整合測試**: 完整請求流程、上下文層級、效能與日誌整合
+- ✅ **邊界條件**: 空訊息、null資料、undefined、特殊字元、極長訊息、迴圈引用
+- ✅ **效能測試**: 1000 條日誌 < 1s、100 個子 Logger < 100ms
 
-## 🐛 已修复的 Bug
+## 🐛 已修復的 Bug
 
-### Bug #1: 大时间戳精度错误
+### Bug #1: 大時間戳精度錯誤
 
-- **症状**: 时间戳 > 2^32 时 OTP 计算错误
-- **原因**: 64 位 counter 未正确拆分为高/低 32 位
-- **修复**: 正确实现大端序 64 位整数编码
-- **测试**: 通过 2603 年的 RFC 测试向量
+- **症狀**: 時間戳 > 2^32 時 OTP 計算錯誤
+- **原因**: 64 位 counter 未正確拆分為高/低 32 位
+- **修復**: 正確實現大端序 64 位整數編碼
+- **測試**: 通過 2603 年的 RFC 測試向量
 
-## 📁 测试文件结构
+## 📁 測試檔案結構
 
 ```
 tests/
 ├── api/
-│   └── secrets.test.js          # API 密钥管理测试 (31 个)
+│   └── secrets.test.js          # API 金鑰管理測試 (31 個)
 ├── otp/
-│   └── generator.test.js        # OTP 算法测试 (45 个)
+│   └── generator.test.js        # OTP 演算法測試 (45 個)
 ├── router/
-│   └── handler.test.js          # 路由处理器测试 (51 个) 🏆 100% 覆盖率
+│   └── handler.test.js          # 路由處理器測試 (51 個) 🏆 100% 覆蓋率
 └── utils/
-    ├── encryption.test.js       # 加密功能测试 (25 个)
-    ├── auth.test.js             # JWT 认证测试 (52 个)
-    ├── validation.test.js       # 数据验证测试 (68 个) 🏆 100% 覆盖率
-    ├── rateLimit.test.js        # Rate Limiting 测试 (54 个) 🔥 96% 覆盖率
-    ├── response.test.js         # Response 工具测试 (35 个) 🏆 100% 覆盖率
-    ├── crypto.test.js           # Crypto E2EE 测试 (66 个) 🔥 97% 覆盖率
-    ├── security.test.js         # Security 安全测试 (47 个) 🔥 98% 覆盖率
-    ├── backup.test.js           # Backup 备份测试 (55 个) 🔥 98% 覆盖率
-    └── logger.test.js           # Logger 日志测试 (69 个) 🔥 96% 覆盖率
+    ├── encryption.test.js       # 加密功能測試 (25 個)
+    ├── auth.test.js             # JWT 認證測試 (52 個)
+    ├── validation.test.js       # 資料驗證測試 (68 個) 🏆 100% 覆蓋率
+    ├── rateLimit.test.js        # Rate Limiting 測試 (54 個) 🔥 96% 覆蓋率
+    ├── response.test.js         # Response 工具測試 (35 個) 🏆 100% 覆蓋率
+    ├── crypto.test.js           # Crypto E2EE 測試 (66 個) 🔥 97% 覆蓋率
+    ├── security.test.js         # Security 安全測試 (47 個) 🔥 98% 覆蓋率
+    ├── backup.test.js           # Backup 備份測試 (55 個) 🔥 98% 覆蓋率
+    └── logger.test.js           # Logger 日誌測試 (69 個) 🔥 96% 覆蓋率
 ```
 
-## 📈 覆盖率详情
+## 📈 覆蓋率詳情
 
 ```bash
 npm run test:coverage
 ```
 
-覆盖率报告会生成在 `coverage/` 目录，使用浏览器打开 `coverage/index.html` 查看详细报告。
+覆蓋率報告會生成在 `coverage/` 目錄，使用瀏覽器開啟 `coverage/index.html` 檢視詳細報告。
 
 ## 🚀 下一步
 
-### 高优先级
+### 高優先順序
 
-- [x] 数据验证测试 (validation.js) - ✅ **已完成 68 个测试，100% 覆盖率** 🏆
-- [x] JWT 认证测试 (auth.js) - ✅ **已完成 52 个测试**
-- [x] Rate Limiting 测试 (rateLimit.js) - ✅ **已完成 54 个测试，96% 覆盖率** 🔥
-- [x] API Secrets 测试 (secrets.js) - ✅ **已完成 31 个测试，44% 覆盖率**
-- [x] 响应工具测试 (response.js) - ✅ **已完成 35 个测试，100% 覆盖率** 🏆
-- [x] Crypto E2EE 测试 (crypto.js) - ✅ **已完成 66 个测试，97% 覆盖率** 🔥
-- [x] Security 安全测试 (security.js) - ✅ **已完成 47 个测试，98% 覆盖率** 🔥
-- [x] Router Handler 路由测试 (handler.js) - ✅ **已完成 51 个测试，100% 覆盖率** 🏆
-- [x] Backup 备份系统测试 (backup.js) - ✅ **已完成 55 个测试，98% 覆盖率** 🔥
-- [x] Logger 日志系统测试 (logger.js) - ✅ **已完成 69 个测试，96% 覆盖率** 🔥
+- [x] 資料驗證測試 (validation.js) - ✅ **已完成 68 個測試，100% 覆蓋率** 🏆
+- [x] JWT 認證測試 (auth.js) - ✅ **已完成 52 個測試**
+- [x] Rate Limiting 測試 (rateLimit.js) - ✅ **已完成 54 個測試，96% 覆蓋率** 🔥
+- [x] API Secrets 測試 (secrets.js) - ✅ **已完成 31 個測試，44% 覆蓋率**
+- [x] 回應工具測試 (response.js) - ✅ **已完成 35 個測試，100% 覆蓋率** 🏆
+- [x] Crypto E2EE 測試 (crypto.js) - ✅ **已完成 66 個測試，97% 覆蓋率** 🔥
+- [x] Security 安全測試 (security.js) - ✅ **已完成 47 個測試，98% 覆蓋率** 🔥
+- [x] Router Handler 路由測試 (handler.js) - ✅ **已完成 51 個測試，100% 覆蓋率** 🏆
+- [x] Backup 備份系統測試 (backup.js) - ✅ **已完成 55 個測試，98% 覆蓋率** 🔥
+- [x] Logger 日誌系統測試 (logger.js) - ✅ **已完成 69 個測試，96% 覆蓋率** 🔥
 
-### 中优先级
+### 中優先順序
 
-- [ ] 监控工具测试 (monitoring.js)
-- [ ] API 备份功能测试 (handleBackupSecrets/GetBackups/ExportBackup/RestoreBackup)
+- [ ] 監控工具測試 (monitoring.js)
+- [ ] API 備份功能測試 (handleBackupSecrets/GetBackups/ExportBackup/RestoreBackup)
 
-### 长期
+### 長期
 
-- [ ] E2E 测试 (Playwright)
-- [ ] 性能基准测试
+- [ ] E2E 測試 (Playwright)
+- [ ] 效能基準測試
 
-## 💡 编写新测试
+## 💡 編寫新測試
 
-1. 在 `tests/` 目录创建对应的测试文件
+1. 在 `tests/` 目錄建立對應的測試檔案
 2. 使用 Vitest 的 `describe` 和 `it`
-3. 参考现有测试的结构
+3. 參考現有測試的結構
 
 示例:
 
@@ -280,20 +280,20 @@ npm run test:coverage
 import { describe, it, expect } from 'vitest';
 
 describe('My Module', () => {
-	it('应该正确处理输入', () => {
+	it('應該正確處理輸入', () => {
 		expect(myFunction('test')).toBe('expected');
 	});
 });
 ```
 
-## 🔬 测试工具
+## 🔬 測試工具
 
-- **Vitest**: 快速、现代的测试框架
-- **@vitest/ui**: 交互式测试界面
-- **@vitest/coverage-v8**: V8 引擎覆盖率
+- **Vitest**: 快速、現代的測試框架
+- **@vitest/ui**: 互動式測試介面
+- **@vitest/coverage-v8**: V8 引擎覆蓋率
 
-## 📚 参考
+## 📚 參考
 
-- [Vitest 文档](https://vitest.dev/)
+- [Vitest 文件](https://vitest.dev/)
 - [RFC 6238 - TOTP](https://tools.ietf.org/html/rfc6238)
 - [RFC 4226 - HOTP](https://tools.ietf.org/html/rfc4226)

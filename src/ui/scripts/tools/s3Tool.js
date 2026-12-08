@@ -1,15 +1,15 @@
 /**
- * S3 同步工具模块
- * 提供多目标 S3 兼容存储配置管理 UI
+ * S3 同步工具模組
+ * 提供多目標 S3 相容儲存設定管理 UI
  */
 
 /**
- * 获取 S3 工具代码
- * @returns {string} S3 工具 JavaScript 代码
+ * 取得 S3 工具程式碼
+ * @returns {string} S3 工具 JavaScript 程式碼
  */
 export function getS3ToolCode() {
 	return `
-    // ==================== S3 同步工具（多目标） ====================
+    // ==================== S3 同步工具（多目標） ====================
 
     function _escapeS3Html(str) {
       const div = document.createElement('div');
@@ -40,21 +40,21 @@ export function getS3ToolCode() {
         const response = await authenticatedFetch('/api/s3/config');
         const data = await response.json();
 
-        // 渲染目标列表
+        // 渲染目標列表
         if (data.destinations && data.destinations.length > 0) {
           listEl.innerHTML = data.destinations.map(dest => _renderS3Card(dest)).join('');
         } else {
-          listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--text-tertiary); font-size: 13px;">暂无 S3 目标，点击下方按钮添加</div>';
+          listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--text-tertiary); font-size: 13px;">暫無 S3 目標，點選下方按鈕新增</div>';
         }
 
-        // 达到上限时隐藏添加按钮
+        // 達到上限時隱藏新增按鈕
         addBtn.style.display = data.count >= data.maxAllowed ? 'none' : 'block';
 
-        // 隐藏表单
+        // 隱藏表單
         hideS3Form();
       } catch (error) {
-        console.error('加载 S3 配置失败:', error);
-        listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--danger-color); font-size: 13px;">加载失败，请稍后重试</div>';
+        console.error('載入 S3 設定失敗:', error);
+        listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--danger-color); font-size: 13px;">載入失敗，請稍後重試</div>';
       }
     }
 
@@ -64,7 +64,7 @@ export function getS3ToolCode() {
 
       if (dest.status.lastError) {
         statusDot = 'dest-status-dot-red';
-        statusText = '失败: ' + dest.status.lastError.error;
+        statusText = '失敗: ' + dest.status.lastError.error;
       } else if (dest.status.lastSuccess) {
         statusDot = 'dest-status-dot-green';
         statusText = new Date(dest.status.lastSuccess.timestamp).toLocaleString();
@@ -88,8 +88,8 @@ export function getS3ToolCode() {
         + '<span class="dest-status-text">' + _escapeS3Html(statusText) + '</span>'
         + '</div>'
         + '<div class="dest-card-actions">'
-        + '<button class="btn btn-sm" onclick="event.stopPropagation(); editS3Dest(\\'' + dest.id + '\\')" style="font-size: 12px; padding: 4px 12px;">编辑</button>'
-        + '<button class="btn btn-sm btn-danger-outline" onclick="event.stopPropagation(); deleteS3Dest(\\'' + dest.id + '\\', \\'' + _escapeS3Html(dest.name).replace(/'/g, "\\\\'") + '\\')" style="font-size: 12px; padding: 4px 12px;">删除</button>'
+        + '<button class="btn btn-sm" onclick="event.stopPropagation(); editS3Dest(\\'' + dest.id + '\\')" style="font-size: 12px; padding: 4px 12px;">編輯</button>'
+        + '<button class="btn btn-sm btn-danger-outline" onclick="event.stopPropagation(); deleteS3Dest(\\'' + dest.id + '\\', \\'' + _escapeS3Html(dest.name).replace(/'/g, "\\\\'") + '\\')" style="font-size: 12px; padding: 4px 12px;">刪除</button>'
         + '</div>'
         + '</div>';
     }
@@ -101,7 +101,7 @@ export function getS3ToolCode() {
       addBtn.style.display = 'none';
 
       if (!id) {
-        // 新增模式：清空表单
+        // 新增模式：清空表單
         document.getElementById('s3EditId').value = '';
         document.getElementById('s3Name').value = '';
         document.getElementById('s3Endpoint').value = '';
@@ -109,7 +109,7 @@ export function getS3ToolCode() {
         document.getElementById('s3Region').value = 'auto';
         document.getElementById('s3AccessKeyId').value = '';
         document.getElementById('s3SecretAccessKey').value = '';
-        document.getElementById('s3SecretAccessKey').placeholder = '请输入 Secret Access Key';
+        document.getElementById('s3SecretAccessKey').placeholder = '請輸入 Secret Access Key';
         document.getElementById('s3Prefix').value = '';
       }
     }
@@ -132,12 +132,12 @@ export function getS3ToolCode() {
         document.getElementById('s3Region').value = dest.config.region || 'auto';
         document.getElementById('s3AccessKeyId').value = dest.config.accessKeyId;
         document.getElementById('s3SecretAccessKey').value = '';
-        document.getElementById('s3SecretAccessKey').placeholder = dest.config.hasSecretKey ? '已保存（留空保持不变）' : '请输入 Secret Access Key';
+        document.getElementById('s3SecretAccessKey').placeholder = dest.config.hasSecretKey ? '已儲存（留空保持不變）' : '請輸入 Secret Access Key';
         document.getElementById('s3Prefix').value = dest.config.prefix || '';
 
         showS3Form(id);
       } catch (error) {
-        showCenterToast('❌', '加载配置失败: ' + error.message);
+        showCenterToast('❌', '載入設定失敗: ' + error.message);
       }
     }
 
@@ -152,13 +152,13 @@ export function getS3ToolCode() {
       const prefix = document.getElementById('s3Prefix').value.trim();
 
       if (!name || !endpoint || !bucket || !accessKeyId) {
-        showCenterToast('⚠️', '请填写目标名称、Endpoint、Bucket 和 Access Key ID');
+        showCenterToast('⚠️', '請填寫目標名稱、Endpoint、Bucket 和 Access Key ID');
         return;
       }
 
       const saveBtn = document.getElementById('s3SaveBtn');
       const originalText = saveBtn.textContent;
-      saveBtn.textContent = '保存中...';
+      saveBtn.textContent = '儲存中...';
       saveBtn.disabled = true;
 
       try {
@@ -176,14 +176,14 @@ export function getS3ToolCode() {
           if (data.warning) {
             showCenterToast('⚠️', data.warning);
           } else {
-            showCenterToast('✅', 'S3 配置已保存');
+            showCenterToast('✅', 'S3 設定已儲存');
           }
           loadS3Destinations();
         } else {
-          showCenterToast('❌', data.message || '保存失败');
+          showCenterToast('❌', data.message || '儲存失敗');
         }
       } catch (error) {
-        showCenterToast('❌', '保存失败: ' + error.message);
+        showCenterToast('❌', '儲存失敗: ' + error.message);
       } finally {
         saveBtn.textContent = originalText;
         saveBtn.disabled = false;
@@ -201,13 +201,13 @@ export function getS3ToolCode() {
       const prefix = document.getElementById('s3Prefix').value.trim();
 
       if (!name || !endpoint || !bucket || !accessKeyId) {
-        showCenterToast('⚠️', '请填写目标名称、Endpoint、Bucket 和 Access Key ID');
+        showCenterToast('⚠️', '請填寫目標名稱、Endpoint、Bucket 和 Access Key ID');
         return;
       }
 
       const testBtn = document.getElementById('s3TestBtn');
       const originalText = testBtn.textContent;
-      testBtn.textContent = '测试中...';
+      testBtn.textContent = '測試中...';
       testBtn.disabled = true;
 
       try {
@@ -222,12 +222,12 @@ export function getS3ToolCode() {
         const data = await response.json();
 
         if (data.success) {
-          showCenterToast('✅', data.message || '连接成功');
+          showCenterToast('✅', data.message || '連線成功');
         } else {
-          showCenterToast('❌', data.message || '连接失败');
+          showCenterToast('❌', data.message || '連線失敗');
         }
       } catch (error) {
-        showCenterToast('❌', '测试失败: ' + error.message);
+        showCenterToast('❌', '測試失敗: ' + error.message);
       } finally {
         testBtn.textContent = originalText;
         testBtn.disabled = false;
@@ -236,9 +236,9 @@ export function getS3ToolCode() {
 
     async function deleteS3Dest(id, name) {
       const confirmed = await showConfirmDialog({
-        title: '删除 S3 目标',
-        message: '确定要删除 S3 目标「' + name + '」吗？\\n删除后该目标将不再接收备份推送。',
-        confirmText: '删除',
+        title: '刪除 S3 目標',
+        message: '確定要刪除 S3 目標「' + name + '」嗎？\\n刪除後該目標將不再接收備份推送。',
+        confirmText: '刪除',
         cancelText: '取消',
         danger: true
       });
@@ -253,13 +253,13 @@ export function getS3ToolCode() {
         const data = await response.json();
 
         if (data.success) {
-          showCenterToast('✅', 'S3 目标已删除');
+          showCenterToast('✅', 'S3 目標已刪除');
           loadS3Destinations();
         } else {
-          showCenterToast('❌', data.message || '删除失败');
+          showCenterToast('❌', data.message || '刪除失敗');
         }
       } catch (error) {
-        showCenterToast('❌', '删除失败: ' + error.message);
+        showCenterToast('❌', '刪除失敗: ' + error.message);
       }
     }
 
@@ -276,11 +276,11 @@ export function getS3ToolCode() {
           showCenterToast('✅', data.message);
           loadS3Destinations();
         } else {
-          showCenterToast('❌', data.message || '操作失败');
+          showCenterToast('❌', data.message || '操作失敗');
           loadS3Destinations();
         }
       } catch (error) {
-        showCenterToast('❌', '操作失败: ' + error.message);
+        showCenterToast('❌', '操作失敗: ' + error.message);
         loadS3Destinations();
       }
     }

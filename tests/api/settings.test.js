@@ -123,7 +123,7 @@ describe('Settings API', () => {
 			const data = await resp.json();
 
 			expect(resp.status).toBe(500);
-			expect(data.error).toBe('获取设置失败');
+			expect(data.error).toBe('取得設定失敗');
 		});
 	});
 
@@ -270,7 +270,7 @@ describe('Settings API', () => {
 			const data = await resp.json();
 
 			expect(resp.status).toBe(500);
-			expect(data.error).toBe('保存设置失败');
+			expect(data.error).toBe('儲存設定失敗');
 			expect(env.SECRETS_KV.store.has('settings')).toBe(false);
 		});
 	});

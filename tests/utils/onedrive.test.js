@@ -226,7 +226,7 @@ describe('OneDrive Utils', () => {
 		expect(result.failCount).toBe(1);
 
 		const status = await getOneDriveStatus(env, created.id);
-		expect(status.lastError.error).toContain('未授权');
+		expect(status.lastError.error).toContain('未授權');
 	});
 
 	it('should preserve existing OneDrive refresh token during reauthorization when provider omits it', async () => {

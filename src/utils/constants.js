@@ -1,6 +1,6 @@
 /**
  * Centralized constants for KV keys and configuration
- * 集中管理 KV 键名和配置常量
+ * 集中管理 KV 鍵名和設定常量
  */
 
 // =============================================================================
@@ -42,8 +42,8 @@ export const LIMITS = {
 	MAX_ACCOUNT_LENGTH: 100, // Maximum length for account name
 	MAX_ISSUER_LENGTH: 100, // Maximum length for issuer
 
-	// 批量导入分片：前端切片、后端单请求上限、"中间片才跳过备份"三处共用同一个值。
-	// 修改时需同步前端 import/core.js 与 googleMigration.js 的注入，以及 validation/batch 的校验。
+	// 批次匯入分片：前端切片、後端單請求上限、"中間片才跳過備份"三處共用同一個值。
+	// 修改時需同步前端 import/core.js 與 googleMigration.js 的注入，以及 validation/batch 的校驗。
 	BULK_IMPORT_CHUNK_SIZE: 100,
 
 	// OTP configuration
@@ -65,42 +65,42 @@ export const RATE_LIMITS = {
 	LOGIN: {
 		max: 5,
 		window: 60, // 5 attempts per minute
-		message: '登录尝试过于频繁，请稍后再试',
+		message: '登入嘗試過於頻繁，請稍後再試',
 	},
 
 	// General API operations
 	API: {
 		max: 30,
 		window: 60, // 30 requests per minute
-		message: '请求过于频繁，请稍后再试',
+		message: '請求過於頻繁，請稍後再試',
 	},
 
 	// Sensitive operations (delete, export)
 	SENSITIVE: {
 		max: 10,
 		window: 60, // 10 requests per minute
-		message: '敏感操作过于频繁，请稍后再试',
+		message: '敏感操作過於頻繁，請稍後再試',
 	},
 
 	// Bulk operations (batch import)
 	BULK: {
 		max: 5,
 		window: 300, // 5 requests per 5 minutes
-		message: '批量操作过于频繁，请稍后再试',
+		message: '批次操作過於頻繁，請稍後再試',
 	},
 
 	// Global protection
 	GLOBAL: {
 		max: 100,
 		window: 60, // 100 requests per minute globally
-		message: '服务器繁忙，请稍后再试',
+		message: '伺服器繁忙，請稍後再試',
 	},
 
 	// OTP generation
 	OTP: {
 		max: 100,
 		window: 60, // 100 OTP generations per minute
-		message: 'OTP 生成过于频繁',
+		message: 'OTP 生成過於頻繁',
 	},
 };
 
@@ -239,16 +239,16 @@ export const THEME = {
 	// Labels for accessibility (Chinese)
 	LABELS: {
 		light: {
-			title: '当前：浅色模式（点击切换）',
-			ariaLabel: '切换主题：当前浅色模式',
+			title: '當前：淺色模式（點選切換）',
+			ariaLabel: '切換主題：當前淺色模式',
 		},
 		dark: {
-			title: '当前：深色模式（点击切换）',
-			ariaLabel: '切换主题：当前深色模式',
+			title: '當前：深色模式（點選切換）',
+			ariaLabel: '切換主題：當前深色模式',
 		},
 		auto: {
-			title: '当前：跟随系统（点击切换）',
-			ariaLabel: '切换主题：当前跟随系统',
+			title: '當前：跟隨系統（點選切換）',
+			ariaLabel: '切換主題：當前跟隨系統',
 		},
 	},
 };

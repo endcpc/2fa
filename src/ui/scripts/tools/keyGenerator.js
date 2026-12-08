@@ -1,23 +1,23 @@
 /**
- * 密钥生成器工具模块
+ * 金鑰生成器工具模組
  */
 
 /**
- * 获取密钥生成器工具代码
- * @returns {string} 密钥生成器工具 JavaScript 代码
+ * 取得金鑰生成器工具程式碼
+ * @returns {string} 金鑰生成器工具 JavaScript 程式碼
  */
 export function getKeyGeneratorToolCode() {
 	return `
-    // ==================== 密钥生成器 ====================
+    // ==================== 金鑰生成器 ====================
 
     let currentKeyLength = 16;
 
     function showKeyGeneratorModal() {
       showModal('keyGeneratorModal', () => {
-        // 设置默认长度
+        // 設定預設長度
         setKeyLength(16);
 
-        // 隐藏结果区域
+        // 隱藏結果區域
         document.getElementById('keyResultSection').style.display = 'none';
       });
     }
@@ -29,7 +29,7 @@ export function getKeyGeneratorToolCode() {
     function setKeyLength(length) {
       currentKeyLength = length;
 
-      // 更新按钮状态 - 使用CSS类而不是内联样式
+      // 更新按鈕狀態 - 使用CSS類而不是內聯樣式
       const buttons = ['length16Btn', 'length26Btn', 'length32Btn'];
       const lengths = [16, 26, 32];
 
@@ -47,7 +47,7 @@ export function getKeyGeneratorToolCode() {
       const key = generateRandomBase32Key(currentKeyLength);
       document.getElementById('generatedKeyText').textContent = key;
       document.getElementById('keyResultSection').style.display = 'block';
-      showCenterToast('✅', '密钥生成成功');
+      showCenterToast('✅', '金鑰生成成功');
     }
 
     function generateRandomBase32Key(length) {
@@ -62,15 +62,15 @@ export function getKeyGeneratorToolCode() {
     async function copyGeneratedKey() {
       const key = document.getElementById('generatedKeyText').textContent;
       if (!key) {
-        showCenterToast('❌', '没有可复制的密钥');
+        showCenterToast('❌', '沒有可複製的金鑰');
         return;
       }
 
       try {
         await navigator.clipboard.writeText(key);
-        showCenterToast('✅', '密钥已复制到剪贴板');
+        showCenterToast('✅', '金鑰已複製到剪貼簿');
       } catch (error) {
-        showCenterToast('❌', '复制失败');
+        showCenterToast('❌', '複製失敗');
       }
     }
 

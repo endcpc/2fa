@@ -1,19 +1,19 @@
 /**
- * 搜索和排序模块
- * 包含搜索和排序密钥的功能
+ * 搜尋和排序模組
+ * 包含搜尋和排序金鑰的功能
  */
 
 /**
- * 获取搜索和排序相关代码
- * @returns {string} 搜索 JavaScript 代码
+ * 取得搜尋和排序相關程式碼
+ * @returns {string} 搜尋 JavaScript 程式碼
  */
 export function getSearchCode() {
-	return `    // ========== 搜索和排序模块 ==========
+	return `    // ========== 搜尋和排序模組 ==========
 
-    // 排序相关变量
+    // 排序相關變數
     let currentSortType = 'oldest-first';
 
-    // 从 localStorage 恢复排序选择
+    // 從 localStorage 恢復排序選擇
     function restoreSortPreference() {
       try {
         const savedSort = localStorage.getItem('2fa-sort-preference');
@@ -24,10 +24,10 @@ export function getSearchCode() {
             sortSelect.value = savedSort;
           }
           markActiveSortOption(savedSort);
-          console.log('✅ 已恢复排序设置:', savedSort);
+          console.log('✅ 已恢復排序設定:', savedSort);
         }
       } catch (e) {
-        console.warn('⚠️  恢复排序设置失败:', e);
+        console.warn('⚠️  恢復排序設定失敗:', e);
       }
     }
 
@@ -40,7 +40,7 @@ export function getSearchCode() {
       });
     }
 
-    // popover 选择事件：写入隐藏 select、关闭 popover、触发排序
+    // popover 選擇事件：寫入隱藏 select、關閉 popover、觸發排序
     function selectSort(value) {
       const sortSelect = document.getElementById('sortSelect');
       if (sortSelect) sortSelect.value = value;
@@ -50,7 +50,7 @@ export function getSearchCode() {
       applySorting();
     }
 
-    // 点击 popover 外或按 Escape 关闭
+    // 點選 popover 外或按 Escape 關閉
     function initSortDropdownOutsideClose() {
       document.addEventListener('click', (e) => {
         const dropdown = document.getElementById('sortDropdown');
@@ -68,17 +68,17 @@ export function getSearchCode() {
       });
     }
 
-    // 保存排序选择到 localStorage
+    // 儲存排序選擇到 localStorage
     function saveSortPreference(sortType) {
       try {
         localStorage.setItem('2fa-sort-preference', sortType);
-        console.log('💾 已保存排序设置:', sortType);
+        console.log('💾 已儲存排序設定:', sortType);
       } catch (e) {
-        console.warn('⚠️  保存排序设置失败:', e);
+        console.warn('⚠️  儲存排序設定失敗:', e);
       }
     }
 
-    // 搜索过滤功能
+    // 搜尋過濾功能
     async function filterSecrets(query) {
       const trimmedQuery = query.trim().toLowerCase();
       currentSearchQuery = trimmedQuery;
@@ -109,13 +109,13 @@ export function getSearchCode() {
       const foundCount = filteredSecrets.length;
 
       if (foundCount === 0) {
-        searchStats.textContent = '未找到匹配的密钥';
+        searchStats.textContent = '未找到匹配的金鑰';
         searchStats.style.color = '#e74c3c';
       } else if (foundCount === totalCount) {
-        searchStats.textContent = '显示所有 ' + totalCount + ' 个密钥';
+        searchStats.textContent = '顯示所有 ' + totalCount + ' 個金鑰';
         searchStats.style.color = '#27ae60';
       } else {
-        searchStats.textContent = '找到 ' + foundCount + ' 个匹配密钥（共 ' + totalCount + ' 个）';
+        searchStats.textContent = '找到 ' + foundCount + ' 個匹配金鑰（共 ' + totalCount + ' 個）';
         searchStats.style.color = '#3498db';
       }
       searchStats.style.display = 'block';
@@ -123,25 +123,25 @@ export function getSearchCode() {
       await renderFilteredSecrets();
     }
 
-    // 清除搜索
+    // 清除搜尋
     function clearSearch() {
       document.getElementById('searchInput').value = '';
       filterSecrets('');
       document.getElementById('searchInput').focus();
     }
 
-    // 应用排序
+    // 應用排序
     async function applySorting() {
       const sortSelect = document.getElementById('sortSelect');
       currentSortType = sortSelect.value;
       
-      // 保存用户的排序选择
+      // 儲存使用者的排序選擇
       saveSortPreference(currentSortType);
       
       await renderFilteredSecrets();
     }
 
-    // 排序密钥
+    // 排序金鑰
     function sortSecrets(secretsToSort, sortType) {
       if (!secretsToSort || secretsToSort.length === 0) {
         return secretsToSort;
@@ -154,41 +154,41 @@ export function getSearchCode() {
           return sortedSecrets.sort((a, b) => {
             const nameA = (a.name || '').toLowerCase();
             const nameB = (b.name || '').toLowerCase();
-            return nameA.localeCompare(nameB, 'zh-CN');
+            return nameA.localeCompare(nameB, 'zh-TW');
           });
 
         case 'name-desc':
           return sortedSecrets.sort((a, b) => {
             const nameA = (a.name || '').toLowerCase();
             const nameB = (b.name || '').toLowerCase();
-            return nameB.localeCompare(nameA, 'zh-CN');
+            return nameB.localeCompare(nameA, 'zh-TW');
           });
 
         case 'account-asc':
           return sortedSecrets.sort((a, b) => {
             const accountA = (a.account || '').toLowerCase();
             const accountB = (b.account || '').toLowerCase();
-            return accountA.localeCompare(accountB, 'zh-CN');
+            return accountA.localeCompare(accountB, 'zh-TW');
           });
 
         case 'account-desc':
           return sortedSecrets.sort((a, b) => {
             const accountA = (a.account || '').toLowerCase();
             const accountB = (b.account || '').toLowerCase();
-            return accountB.localeCompare(accountA, 'zh-CN');
+            return accountB.localeCompare(accountA, 'zh-TW');
           });
 
         case 'oldest-first':
-          // 最早添加：按添加顺序（保持原有顺序）
+          // 最早新增：按新增順序（保持原有順序）
           return sortedSecrets;
 
         case 'newest-first':
-          // 最晚添加：按添加顺序倒序
+          // 最晚新增：按新增順序倒序
           return sortedSecrets.reverse();
 
         case 'default':
         default:
-          // 兼容旧版本，默认使用最早添加
+          // 相容舊版本，預設使用最早新增
           return sortedSecrets;
       }
     }

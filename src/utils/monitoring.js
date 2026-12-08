@@ -1,6 +1,6 @@
 /**
- * 错误监控和追踪系统
- * 支持 Sentry 集成、自定义错误追踪、性能监控
+ * 錯誤監控和追蹤系統
+ * 支援 Sentry 整合、自定義錯誤追蹤、效能監控
  */
 
 /* global Sentry */
@@ -8,7 +8,7 @@
 import { getLogger } from './logger.js';
 
 /**
- * 错误严重程度级别
+ * 錯誤嚴重程度級別
  */
 export const ErrorSeverity = {
 	DEBUG: 'debug',
@@ -19,32 +19,32 @@ export const ErrorSeverity = {
 };
 
 /**
- * 监控配置类
+ * 監控設定類
  */
 class MonitoringConfig {
 	constructor(options = {}) {
-		// Sentry 配置
+		// Sentry 設定
 		this.sentryDsn = options.sentryDsn || null;
 		this.sentryEnabled = options.sentryEnabled && this.sentryDsn;
 		this.sentryEnvironment = options.sentryEnvironment || 'production';
 		this.sentryRelease = options.sentryRelease || null;
 
-		// 采样率配置
-		this.errorSampleRate = options.errorSampleRate || 1.0; // 100% 错误采样
-		this.traceSampleRate = options.traceSampleRate || 0.1; // 10% 性能追踪
+		// 取樣率設定
+		this.errorSampleRate = options.errorSampleRate || 1.0; // 100% 錯誤取樣
+		this.traceSampleRate = options.traceSampleRate || 0.1; // 10% 效能追蹤
 
-		// 性能监控配置
+		// 效能監控設定
 		this.enablePerformanceMonitoring = options.enablePerformanceMonitoring !== false;
 		this.slowRequestThreshold = options.slowRequestThreshold || 3000; // 3秒
 
-		// 自定义配置
+		// 自定義設定
 		this.environment = options.environment || 'production';
 		this.serviceName = options.serviceName || '2fa';
 		this.version = options.version || '1.5.0';
 	}
 
 	/**
-	 * 是否应该采样（基于采样率）
+	 * 是否應該取樣（基於取樣率）
 	 */
 	shouldSample(rate = 1.0) {
 		return Math.random() < rate;
@@ -52,7 +52,7 @@ class MonitoringConfig {
 }
 
 /**
- * 错误监控类
+ * 錯誤監控類
  */
 class ErrorMonitor {
 	constructor(config) {
@@ -62,7 +62,7 @@ class ErrorMonitor {
 	}
 
 	/**
-	 * 初始化 Sentry（如果配置）
+	 * 初始化 Sentry（如果設定）
 	 */
 	async initSentry() {
 		if (!this.config.sentryEnabled || this.sentryInitialized) {
@@ -71,7 +71,7 @@ class ErrorMonitor {
 
 		try {
 			// Sentry for Cloudflare Workers 初始化
-			// 注意：需要安装 @sentry/cloudflare-workers
+			// 注意：需要安裝 @sentry/cloudflare-workers
 			if (typeof Sentry !== 'undefined') {
 				Sentry.init({
 					dsn: this.config.sentryDsn,
@@ -95,11 +95,11 @@ class ErrorMonitor {
 	}
 
 	/**
-	 * Sentry beforeSend 钩子（过滤敏感信息）
+	 * Sentry beforeSend 鉤子（過濾敏感資訊）
 	 * @private
 	 */
 	_beforeSendSentry(event) {
-		// 移除敏感数据
+		// 移除敏感資料
 		if (event.request) {
 			if (event.request.headers) {
 				delete event.request.headers['authorization'];
@@ -111,19 +111,19 @@ class ErrorMonitor {
 			}
 		}
 
-		// 采样检查
+		// 取樣檢查
 		if (!this.config.shouldSample(this.config.errorSampleRate)) {
-			return null; // 丢弃此事件
+			return null; // 丟棄此事件
 		}
 
 		return event;
 	}
 
 	/**
-	 * 捕获错误
+	 * 捕獲錯誤
 	 */
 	captureError(error, context = {}, severity = ErrorSeverity.ERROR) {
-		// 记录到日志
+		// 記錄到日誌
 		this.logger.error(
 			'Error captured',
 			{
@@ -135,7 +135,7 @@ class ErrorMonitor {
 			error,
 		);
 
-		// 发送到 Sentry
+		// 傳送到 Sentry
 		if (this.config.sentryEnabled && this.sentryInitialized) {
 			try {
 				if (typeof Sentry !== 'undefined') {
@@ -168,7 +168,7 @@ class ErrorMonitor {
 	}
 
 	/**
-	 * 捕获异常消息（非 Error 对象）
+	 * 捕獲異常訊息（非 Error 物件）
 	 */
 	captureMessage(message, level = ErrorSeverity.INFO, context = {}) {
 		this.logger.info('Message captured', {
@@ -196,7 +196,7 @@ class ErrorMonitor {
 	}
 
 	/**
-	 * 生成唯一的错误 ID
+	 * 生成唯一的錯誤 ID
 	 * @private
 	 */
 	_generateErrorId() {
@@ -204,7 +204,7 @@ class ErrorMonitor {
 	}
 
 	/**
-	 * 添加面包屑（用户操作轨迹）
+	 * 新增麵包屑（使用者操作軌跡）
 	 */
 	addBreadcrumb(message, category = 'default', data = {}) {
 		this.logger.debug('Breadcrumb', {
@@ -224,13 +224,13 @@ class ErrorMonitor {
 					});
 				}
 			} catch {
-				// 静默失败
+				// 靜默失敗
 			}
 		}
 	}
 
 	/**
-	 * 设置用户上下文
+	 * 設定使用者上下文
 	 */
 	setUser(userId, email = null, username = null) {
 		if (this.config.sentryEnabled && this.sentryInitialized) {
@@ -243,13 +243,13 @@ class ErrorMonitor {
 					});
 				}
 			} catch {
-				// 静默失败
+				// 靜默失敗
 			}
 		}
 	}
 
 	/**
-	 * 清除用户上下文
+	 * 清除使用者上下文
 	 */
 	clearUser() {
 		if (this.config.sentryEnabled && this.sentryInitialized) {
@@ -258,14 +258,14 @@ class ErrorMonitor {
 					Sentry.setUser(null);
 				}
 			} catch {
-				// 静默失败
+				// 靜默失敗
 			}
 		}
 	}
 }
 
 /**
- * 性能监控类
+ * 效能監控類
  */
 class PerformanceMonitor {
 	constructor(config) {
@@ -275,7 +275,7 @@ class PerformanceMonitor {
 	}
 
 	/**
-	 * 开始性能追踪
+	 * 開始效能追蹤
 	 */
 	startTrace(name, context = {}) {
 		if (!this.config.enablePerformanceMonitoring) {
@@ -304,7 +304,7 @@ class PerformanceMonitor {
 	}
 
 	/**
-	 * 添加 Span（子追踪）
+	 * 新增 Span（子追蹤）
 	 */
 	addSpan(traceId, spanName, duration = null) {
 		const trace = this.metrics.get(traceId);
@@ -328,7 +328,7 @@ class PerformanceMonitor {
 	}
 
 	/**
-	 * 结束性能追踪
+	 * 結束效能追蹤
 	 */
 	endTrace(traceId, metadata = {}) {
 		const trace = this.metrics.get(traceId);
@@ -344,7 +344,7 @@ class PerformanceMonitor {
 			metadata,
 		};
 
-		// 检查是否为慢请求
+		// 檢查是否為慢請求
 		const isSlow = duration > this.config.slowRequestThreshold;
 
 		if (isSlow) {
@@ -373,7 +373,7 @@ class PerformanceMonitor {
 	}
 
 	/**
-	 * 记录自定义指标
+	 * 記錄自定義指標
 	 */
 	recordMetric(name, value, unit = 'ms', tags = {}) {
 		this.logger.info('📊 Metric recorded', {
@@ -383,12 +383,12 @@ class PerformanceMonitor {
 			...tags,
 		});
 
-		// 可以发送到监控系统（如 Prometheus、DataDog）
-		// 这里只记录到日志
+		// 可以傳送到監控系統（如 Prometheus、DataDog）
+		// 這裡只記錄到日誌
 	}
 
 	/**
-	 * 获取当前活跃的追踪数量
+	 * 取得當前活躍的追蹤數量
 	 */
 	getActiveTracesCount() {
 		return this.metrics.size;
@@ -396,7 +396,7 @@ class PerformanceMonitor {
 }
 
 /**
- * 统一的监控管理器
+ * 統一的監控管理器
  */
 class MonitoringManager {
 	constructor(config) {
@@ -407,7 +407,7 @@ class MonitoringManager {
 	}
 
 	/**
-	 * 初始化监控系统
+	 * 初始化監控系統
 	 */
 	async initialize() {
 		this.logger.info('🚀 Initializing monitoring system', {
@@ -422,21 +422,21 @@ class MonitoringManager {
 	}
 
 	/**
-	 * 获取错误监控器
+	 * 取得錯誤監控器
 	 */
 	getErrorMonitor() {
 		return this.errorMonitor;
 	}
 
 	/**
-	 * 获取性能监控器
+	 * 取得效能監控器
 	 */
 	getPerformanceMonitor() {
 		return this.performanceMonitor;
 	}
 
 	/**
-	 * 创建监控中间件（用于 Worker）
+	 * 建立監控中介軟體（用於 Worker）
 	 */
 	createMiddleware() {
 		return async (request, env, ctx, next) => {
@@ -446,10 +446,10 @@ class MonitoringManager {
 			});
 
 			try {
-				// 执行请求处理
+				// 執行請求處理
 				const response = await next(request, env, ctx);
 
-				// 记录性能
+				// 記錄效能
 				this.performanceMonitor.endTrace(traceId, {
 					status: response?.status,
 					success: true,
@@ -457,7 +457,7 @@ class MonitoringManager {
 
 				return response;
 			} catch (error) {
-				// 捕获错误
+				// 捕獲錯誤
 				const errorInfo = this.errorMonitor.captureError(
 					error,
 					{
@@ -468,13 +468,13 @@ class MonitoringManager {
 					ErrorSeverity.ERROR,
 				);
 
-				// 记录失败的追踪
+				// 記錄失敗的追蹤
 				this.performanceMonitor.endTrace(traceId, {
 					success: false,
 					errorId: errorInfo.errorId,
 				});
 
-				// 重新抛出错误
+				// 重新丟擲錯誤
 				throw error;
 			}
 		};
@@ -482,12 +482,12 @@ class MonitoringManager {
 }
 
 /**
- * 默认监控实例
+ * 預設監控例項
  */
 let defaultMonitoring = null;
 
 /**
- * 获取默认监控实例
+ * 取得預設監控例項
  */
 export function getMonitoring(env = null) {
 	if (!defaultMonitoring) {
@@ -512,7 +512,7 @@ export function getMonitoring(env = null) {
 }
 
 /**
- * 重置默认监控实例（主要用于测试）
+ * 重置預設監控例項（主要用於測試）
  */
 export function resetMonitoring() {
 	defaultMonitoring = null;
@@ -523,42 +523,42 @@ export function resetMonitoring() {
  */
 export const monitoring = {
 	/**
-	 * 捕获错误
+	 * 捕獲錯誤
 	 */
 	captureError: (error, context, severity) => {
 		return getMonitoring().getErrorMonitor().captureError(error, context, severity);
 	},
 
 	/**
-	 * 捕获消息
+	 * 捕獲訊息
 	 */
 	captureMessage: (message, level, context) => {
 		return getMonitoring().getErrorMonitor().captureMessage(message, level, context);
 	},
 
 	/**
-	 * 添加面包屑
+	 * 新增麵包屑
 	 */
 	addBreadcrumb: (message, category, data) => {
 		return getMonitoring().getErrorMonitor().addBreadcrumb(message, category, data);
 	},
 
 	/**
-	 * 开始性能追踪
+	 * 開始效能追蹤
 	 */
 	startTrace: (name, context) => {
 		return getMonitoring().getPerformanceMonitor().startTrace(name, context);
 	},
 
 	/**
-	 * 结束性能追踪
+	 * 結束效能追蹤
 	 */
 	endTrace: (traceId, metadata) => {
 		return getMonitoring().getPerformanceMonitor().endTrace(traceId, metadata);
 	},
 
 	/**
-	 * 记录指标
+	 * 記錄指標
 	 */
 	recordMetric: (name, value, unit, tags) => {
 		return getMonitoring().getPerformanceMonitor().recordMetric(name, value, unit, tags);
@@ -566,18 +566,18 @@ export const monitoring = {
 };
 
 /**
- * 导出类和配置
+ * 匯出類和設定
  */
 export { MonitoringConfig, MonitoringManager, ErrorMonitor, PerformanceMonitor };
 
 /**
  * 使用示例：
  *
- * // 初始化监控
+ * // 初始化監控
  * const monitoring = getMonitoring(env);
  * await monitoring.initialize();
  *
- * // 捕获错误
+ * // 捕獲錯誤
  * try {
  *   // ... 操作 ...
  * } catch (error) {
@@ -587,12 +587,12 @@ export { MonitoringConfig, MonitoringManager, ErrorMonitor, PerformanceMonitor }
  *   });
  * }
  *
- * // 性能追踪
+ * // 效能追蹤
  * const traceId = monitoring.getPerformanceMonitor().startTrace('DatabaseQuery');
- * // ... 执行查询 ...
+ * // ... 執行查詢 ...
  * monitoring.getPerformanceMonitor().endTrace(traceId, { rows: 10 });
  *
- * // 面包屑
+ * // 麵包屑
  * monitoring.getErrorMonitor().addBreadcrumb('User clicked button', 'user-action', {
  *   buttonId: 'add-secret'
  * });

@@ -28,8 +28,8 @@ describe('export module code generation', () => {
 		expect(code).toContain("skippedInvalidCount: 0,");
 		expect(code).toContain('const invalidSecrets = [];');
 		expect(code).toContain('if (!normalizedSecret || !validateBase32(normalizedSecret)) {');
-		expect(code).toContain('当前存在无效密钥，已阻止导出 HTML 备份：');
-		expect(code).toContain('密钥数量较多，HTML 将保留表格与可恢复数据，不嵌入二维码');
+		expect(code).toContain('當前存在無效金鑰，已阻止匯出 HTML 備份：');
+		expect(code).toContain('金鑰數量較多，HTML 將保留表格與可恢復資料，不嵌入QR 碼');
 		expect(code).toContain('data-skipped-invalid-count="0"');
 		expect(code).toContain('<script id="__2fa_backup_data__" type="application/json">');
 	});

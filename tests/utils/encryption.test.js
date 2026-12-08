@@ -1,6 +1,6 @@
 /**
- * 加密/解密功能测试
- * 测试 AES-GCM 256位加密
+ * 加密/解密功能測試
+ * 測試 AES-GCM 256位加密
  */
 
 import { describe, it, expect, beforeAll } from 'vitest';
@@ -13,23 +13,23 @@ import {
 } from '../../src/utils/encryption.js';
 
 describe('Encryption Utils', () => {
-  // 模拟环境对象
+  // 模擬環境物件
   const createMockEnv = (encryptionKey) => ({
     ENCRYPTION_KEY: encryptionKey,
-    LOG_LEVEL: 'ERROR'  // 减少测试输出
+    LOG_LEVEL: 'ERROR'  // 減少測試輸出
   });
 
-  // 测试用的加密密钥（32 字节 base64）
+  // 測試用的加密金鑰（32 位元組 base64）
   const testEncryptionKey = Buffer.from('12345678901234567890123456789012').toString('base64');
   const wrongEncryptionKey = Buffer.from('wrongkeywrongkeywrongkeywrongke').toString('base64');
 
   describe('isEncrypted', () => {
-    it('应该识别加密的数据', () => {
+    it('應該識別加密的資料', () => {
       expect(isEncrypted('v1:eyJpdiI6...')).toBe(true);
       expect(isEncrypted('v1:randomdata')).toBe(true);
     });
 
-    it('应该识别未加密的数据', () => {
+    it('應該識別未加密的資料', () => {
       expect(isEncrypted('[]')).toBe(false);
       expect(isEncrypted('{"key": "value"}')).toBe(false);
       expect(isEncrypted('plain text')).toBe(false);
@@ -40,7 +40,7 @@ describe('Encryption Utils', () => {
   });
 
   describe('encryptData / decryptData', () => {
-    it('应该成功加密和解密简单对象', async () => {
+    it('應該成功加密和解密簡單物件', async () => {
       const env = createMockEnv(testEncryptionKey);
       const originalData = { name: 'Test', value: 123 };
 
@@ -52,7 +52,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(originalData);
     });
 
-    it('应该成功加密和解密复杂对象', async () => {
+    it('應該成功加密和解密複雜物件', async () => {
       const env = createMockEnv(testEncryptionKey);
       const originalData = {
         name: 'Complex Test',
@@ -70,11 +70,11 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(originalData);
     });
 
-    it('应该成功加密和解密中文字符', async () => {
+    it('應該成功加密和解密中文字元', async () => {
       const env = createMockEnv(testEncryptionKey);
       const originalData = {
-        name: '测试密钥',
-        description: '这是一个包含中文的测试数据',
+        name: '測試金鑰',
+        description: '這是一個包含中文的測試資料',
         emoji: '🔐🔑✅'
       };
 
@@ -84,7 +84,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(originalData);
     });
 
-    it('应该成功加密和解密大型数据', async () => {
+    it('應該成功加密和解密大型資料', async () => {
       const env = createMockEnv(testEncryptionKey);
       const largeArray = Array.from({ length: 1000 }, (_, i) => ({
         id: i,
@@ -99,7 +99,7 @@ describe('Encryption Utils', () => {
       expect(decrypted.length).toBe(1000);
     });
 
-    it('使用错误的密钥应该解密失败', async () => {
+    it('使用錯誤的金鑰應該解密失敗', async () => {
       const env1 = createMockEnv(testEncryptionKey);
       const env2 = createMockEnv(wrongEncryptionKey);
       const originalData = { secret: 'sensitive' };
@@ -109,7 +109,7 @@ describe('Encryption Utils', () => {
       await expect(decryptData(encrypted, env2)).rejects.toThrow();
     });
 
-    it('应该拒绝无效的加密数据格式', async () => {
+    it('應該拒絕無效的加密資料格式', async () => {
       const env = createMockEnv(testEncryptionKey);
 
       await expect(decryptData('v1:invalid-base64', env)).rejects.toThrow();
@@ -117,41 +117,41 @@ describe('Encryption Utils', () => {
       await expect(decryptData('invalid-format', env)).rejects.toThrow();
     });
 
-    it('应该拒绝篡改的数据（完整性检查）', async () => {
+    it('應該拒絕篡改的資料（完整性檢查）', async () => {
       const env = createMockEnv(testEncryptionKey);
       const originalData = { secret: 'sensitive' };
 
       const encrypted = await encryptData(originalData, env);
 
-      // 尝试篡改密文（改变几个字符）
+      // 嘗試篡改密文（改變幾個字元）
       // v1:ivBase64:encryptedBase64 格式
       const parts = encrypted.split(':');
-      // 篡改加密数据部分（改变 base64 中的字符）
+      // 篡改加密資料部分（改變 base64 中的字元）
       const tamperedEncryptedPart = parts[2].substring(0, parts[2].length - 5) + 'XXXXX';
       const tamperedData = `${parts[0]}:${parts[1]}:${tamperedEncryptedPart}`;
 
       await expect(decryptData(tamperedData, env)).rejects.toThrow();
     });
 
-    it('encryptData 要求必须配置加密密钥', async () => {
+    it('encryptData 要求必須設定加密金鑰', async () => {
       const envWithoutKey = createMockEnv(null);
       const originalData = { name: 'Test' };
 
-      // encryptData 必须有密钥，否则抛出错误
+      // encryptData 必須有金鑰，否則丟擲錯誤
       await expect(encryptData(originalData, envWithoutKey)).rejects.toThrow('ENCRYPTION_KEY');
     });
 
-    it('每次加密应该产生不同的密文（IV 随机性）', async () => {
+    it('每次加密應該產生不同的密文（IV 隨機性）', async () => {
       const env = createMockEnv(testEncryptionKey);
       const originalData = { name: 'Test' };
 
       const encrypted1 = await encryptData(originalData, env);
       const encrypted2 = await encryptData(originalData, env);
 
-      // 相同数据的两次加密应该产生不同的密文（因为 IV 随机）
+      // 相同資料的兩次加密應該產生不同的密文（因為 IV 隨機）
       expect(encrypted1).not.toBe(encrypted2);
 
-      // 但解密后应该得到相同的数据
+      // 但解密後應該得到相同的資料
       const decrypted1 = await decryptData(encrypted1, env);
       const decrypted2 = await decryptData(encrypted2, env);
       expect(decrypted1).toEqual(originalData);
@@ -183,7 +183,7 @@ describe('Encryption Utils', () => {
       }
     ];
 
-    it('应该成功加密和解密密钥数组', async () => {
+    it('應該成功加密和解密金鑰陣列', async () => {
       const env = createMockEnv(testEncryptionKey);
 
       const encrypted = await encryptSecrets(testSecrets, env);
@@ -194,7 +194,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(testSecrets);
     });
 
-    it('应该处理空数组', async () => {
+    it('應該處理空陣列', async () => {
       const env = createMockEnv(testEncryptionKey);
 
       const encrypted = await encryptSecrets([], env);
@@ -203,14 +203,14 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual([]);
     });
 
-    it('应该处理 null 输入', async () => {
+    it('應該處理 null 輸入', async () => {
       const env = createMockEnv(testEncryptionKey);
 
       const decrypted = await decryptSecrets(null, env);
       expect(decrypted).toEqual([]);
     });
 
-    it('应该处理明文 JSON 格式（向后兼容）', async () => {
+    it('應該處理明文 JSON 格式（向後相容）', async () => {
       const env = createMockEnv(testEncryptionKey);
       const plainJson = JSON.stringify(testSecrets);
 
@@ -218,7 +218,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(testSecrets);
     });
 
-    it('检测到加密数据但未配置密钥时应该拒绝读取', async () => {
+    it('檢測到加密資料但未設定金鑰時應該拒絕讀取', async () => {
       const env = createMockEnv(testEncryptionKey);
       const envWithoutKey = createMockEnv(null);
       const encrypted = await encryptSecrets(testSecrets, env);
@@ -226,29 +226,29 @@ describe('Encryption Utils', () => {
       await expect(decryptSecrets(encrypted, envWithoutKey)).rejects.toThrow('ENCRYPTION_KEY');
     });
 
-    it('明文数据损坏时应该拒绝读取', async () => {
+    it('明文資料損壞時應該拒絕讀取', async () => {
       const env = createMockEnv(testEncryptionKey);
 
-      await expect(decryptSecrets('{"broken"', env)).rejects.toThrow('密钥数据格式无效');
+      await expect(decryptSecrets('{"broken"', env)).rejects.toThrow('金鑰資料格式無效');
     });
 
-    it('没有加密密钥时应该以明文存储', async () => {
+    it('沒有加密金鑰時應該以明文儲存', async () => {
       const envWithoutKey = createMockEnv(null);
 
       const result = await encryptSecrets(testSecrets, envWithoutKey);
 
-      // 没有密钥时，应该返回 JSON 字符串
+      // 沒有金鑰時，應該返回 JSON 字串
       expect(isEncrypted(result)).toBe(false);
       expect(JSON.parse(result)).toEqual(testSecrets);
 
-      // 应该能够直接解析
+      // 應該能夠直接解析
       const decrypted = await decryptSecrets(result, envWithoutKey);
       expect(decrypted).toEqual(testSecrets);
     });
   });
 
-  describe('性能测试', () => {
-    it('加密应该在合理时间内完成', async () => {
+  describe('效能測試', () => {
+    it('加密應該在合理時間內完成', async () => {
       const env = createMockEnv(testEncryptionKey);
       const data = { test: 'data', value: 123 };
 
@@ -256,10 +256,10 @@ describe('Encryption Utils', () => {
       await encryptData(data, env);
       const end = performance.now();
 
-      expect(end - start).toBeLessThan(100); // 应该在 100ms 内完成
+      expect(end - start).toBeLessThan(100); // 應該在 100ms 內完成
     });
 
-    it('解密应该在合理时间内完成', async () => {
+    it('解密應該在合理時間內完成', async () => {
       const env = createMockEnv(testEncryptionKey);
       const data = { test: 'data', value: 123 };
 
@@ -269,10 +269,10 @@ describe('Encryption Utils', () => {
       await decryptData(encrypted, env);
       const end = performance.now();
 
-      expect(end - start).toBeLessThan(100); // 应该在 100ms 内完成
+      expect(end - start).toBeLessThan(100); // 應該在 100ms 內完成
     });
 
-    it('应该能够快速处理多个加密操作', async () => {
+    it('應該能夠快速處理多個加密操作', async () => {
       const env = createMockEnv(testEncryptionKey);
 
       const start = performance.now();
@@ -286,12 +286,12 @@ describe('Encryption Utils', () => {
 
       const end = performance.now();
 
-      expect(end - start).toBeLessThan(2000); // 100 次加密应该在 2 秒内完成
+      expect(end - start).toBeLessThan(2000); // 100 次加密應該在 2 秒內完成
     });
   });
 
-  describe('边界条件', () => {
-    it('应该处理空对象', async () => {
+  describe('邊界條件', () => {
+    it('應該處理空物件', async () => {
       const env = createMockEnv(testEncryptionKey);
 
       const encrypted = await encryptData({}, env);
@@ -300,7 +300,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual({});
     });
 
-    it('应该处理特殊字符', async () => {
+    it('應該處理特殊字元', async () => {
       const env = createMockEnv(testEncryptionKey);
       const specialData = {
         symbols: '!@#$%^&*()_+-=[]{}|;:",.<>?/',
@@ -315,10 +315,10 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(specialData);
     });
 
-    it('应该处理嵌套深度很大的对象', async () => {
+    it('應該處理巢狀深度很大的物件', async () => {
       const env = createMockEnv(testEncryptionKey);
 
-      // 创建深度嵌套的对象
+      // 建立深度巢狀的物件
       let deepObj = { value: 'deep' };
       for (let i = 0; i < 50; i++) {
         deepObj = { nested: deepObj };
@@ -330,7 +330,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(deepObj);
     });
 
-    it('应该处理包含 undefined 的数据（JSON 序列化特性）', async () => {
+    it('應該處理包含 undefined 的資料（JSON 序列化特性）', async () => {
       const env = createMockEnv(testEncryptionKey);
       const dataWithUndefined = {
         defined: 'value',
@@ -340,13 +340,13 @@ describe('Encryption Utils', () => {
       const encrypted = await encryptData(dataWithUndefined, env);
       const decrypted = await decryptData(encrypted, env);
 
-      // JSON.stringify 会移除 undefined 字段
+      // JSON.stringify 會移除 undefined 欄位
       expect(decrypted).toEqual({ defined: 'value' });
     });
   });
 
-  describe('密钥格式验证', () => {
-    it('应该拒绝过短的密钥', async () => {
+  describe('金鑰格式驗證', () => {
+    it('應該拒絕過短的金鑰', async () => {
       const shortKey = Buffer.from('shortkey').toString('base64');
       const env = createMockEnv(shortKey);
       const data = { test: 'data' };
@@ -354,7 +354,7 @@ describe('Encryption Utils', () => {
       await expect(encryptData(data, env)).rejects.toThrow();
     });
 
-    it('应该拒绝无效的 base64 密钥', async () => {
+    it('應該拒絕無效的 base64 金鑰', async () => {
       const invalidKey = 'not-valid-base64!!!';
       const env = createMockEnv(invalidKey);
       const data = { test: 'data' };

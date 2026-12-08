@@ -1,6 +1,6 @@
 /**
- * Rate Limiting 功能测试
- * 测试固定窗口计数器算法、客户端识别、响应生成
+ * Rate Limiting 功能測試
+ * 測試固定視窗計數器演算法、客戶端識別、回應生成
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -16,7 +16,7 @@ import {
 
 describe('Rate Limiting Utils', () => {
 
-  // 模拟 KV 存储
+  // 模擬 KV 儲存
   class MockKV {
     constructor() {
       this.store = new Map();
@@ -35,7 +35,7 @@ describe('Rate Limiting Utils', () => {
     async put(key, value, options = {}) {
       this.store.set(key, value);
 
-      // 模拟 TTL 过期
+      // 模擬 TTL 過期
       if (options.expirationTtl) {
         setTimeout(() => {
           this.store.delete(key);
@@ -52,7 +52,7 @@ describe('Rate Limiting Utils', () => {
     }
   }
 
-  // 模拟环境
+  // 模擬環境
   function createMockEnv() {
     return {
       SECRETS_KV: new MockKV(),
@@ -60,7 +60,7 @@ describe('Rate Limiting Utils', () => {
     };
   }
 
-  // 创建模拟请求
+  // 建立模擬請求
   function createMockRequest(headers = {}) {
     return {
       headers: new Headers(headers)
@@ -68,7 +68,7 @@ describe('Rate Limiting Utils', () => {
   }
 
   describe('checkRateLimit', () => {
-    it('首次请求应该允许', async () => {
+    it('首次請求應該允許', async () => {
       const env = createMockEnv();
       const result = await checkRateLimit('test-client', env, {
         maxAttempts: 5,
@@ -81,91 +81,91 @@ describe('Rate Limiting Utils', () => {
       expect(result.resetAt).toBeGreaterThan(Date.now());
     });
 
-    it('应该正确计数多次请求', async () => {
+    it('應該正確計數多次請求', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 5, windowSeconds: 60 };
 
-      // 第 1 次请求
+      // 第 1 次請求
       let result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(4);
 
-      // 第 2 次请求
+      // 第 2 次請求
       result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(3);
 
-      // 第 3 次请求
+      // 第 3 次請求
       result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(2);
     });
 
-    it('超过限制后应该拒绝请求', async () => {
+    it('超過限制後應該拒絕請求', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 3, windowSeconds: 60 };
 
-      // 发送 3 次请求（达到限制）
+      // 傳送 3 次請求（達到限制）
       await checkRateLimit(key, env, config);
       await checkRateLimit(key, env, config);
       await checkRateLimit(key, env, config);
 
-      // 第 4 次请求应该被拒绝
+      // 第 4 次請求應該被拒絕
       const result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(false);
       expect(result.remaining).toBe(0);
     });
 
-    it('窗口过期后应该重置计数', async () => {
+    it('視窗過期後應該重置計數', async () => {
       const env = createMockEnv();
       const key = 'test-client';
-      const config = { maxAttempts: 3, windowSeconds: 1 }; // 1 秒窗口
+      const config = { maxAttempts: 3, windowSeconds: 1 }; // 1 秒視窗
 
-      // 第 1 次请求
+      // 第 1 次請求
       const result1 = await checkRateLimit(key, env, config);
       expect(result1.remaining).toBe(2);
 
-      // 等待窗口过期
+      // 等待視窗過期
       await new Promise(resolve => setTimeout(resolve, 1100));
 
-      // 新窗口第 1 次请求
+      // 新視窗第 1 次請求
       const result2 = await checkRateLimit(key, env, config);
       expect(result2.allowed).toBe(true);
-      expect(result2.remaining).toBe(2); // 重置为 3 - 1 = 2
+      expect(result2.remaining).toBe(2); // 重置為 3 - 1 = 2
     });
 
-    it('不同客户端应该独立计数', async () => {
+    it('不同客戶端應該獨立計數', async () => {
       const env = createMockEnv();
       const config = { maxAttempts: 3, windowSeconds: 60 };
 
-      // 客户端 A
+      // 客戶端 A
       await checkRateLimit('client-a', env, config);
       await checkRateLimit('client-a', env, config);
       await checkRateLimit('client-a', env, config);
 
-      // 客户端 A 达到限制
+      // 客戶端 A 達到限制
       const resultA = await checkRateLimit('client-a', env, config);
       expect(resultA.allowed).toBe(false);
 
-      // 客户端 B 应该仍然可以请求
+      // 客戶端 B 應該仍然可以請求
       const resultB = await checkRateLimit('client-b', env, config);
       expect(resultB.allowed).toBe(true);
       expect(resultB.remaining).toBe(2);
     });
 
-    it('应该使用默认配置', async () => {
+    it('應該使用預設設定', async () => {
       const env = createMockEnv();
 
       const result = await checkRateLimit('test-client', env);
 
       expect(result.allowed).toBe(true);
-      expect(result.limit).toBe(5); // 默认 maxAttempts
+      expect(result.limit).toBe(5); // 預設 maxAttempts
       expect(result.remaining).toBe(4);
     });
 
-    it('KV 错误时应该 fail open（允许请求）', async () => {
+    it('KV 錯誤時應該 fail open（允許請求）', async () => {
       const env = {
         SECRETS_KV: {
           get: vi.fn().mockRejectedValue(new Error('KV error')),
@@ -180,9 +180,9 @@ describe('Rate Limiting Utils', () => {
       expect(result.remaining).toBe(5);
     });
 
-    it('resetAt 时间应该正确计算', async () => {
+    it('resetAt 時間應該正確計算', async () => {
       const env = createMockEnv();
-      const windowSeconds = 120; // 2 分钟
+      const windowSeconds = 120; // 2 分鐘
       const before = Date.now();
 
       const result = await checkRateLimit('test-client', env, {
@@ -192,12 +192,12 @@ describe('Rate Limiting Utils', () => {
 
       const after = Date.now();
 
-      // resetAt 应该在 now + windowSeconds 范围内
+      // resetAt 應該在 now + windowSeconds 範圍內
       expect(result.resetAt).toBeGreaterThanOrEqual(before + windowSeconds * 1000);
       expect(result.resetAt).toBeLessThanOrEqual(after + windowSeconds * 1000);
     });
 
-    it('达到限制时 remaining 应该为 0', async () => {
+    it('達到限制時 remaining 應該為 0', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 2, windowSeconds: 60 };
@@ -213,29 +213,29 @@ describe('Rate Limiting Utils', () => {
   });
 
   describe('resetRateLimit', () => {
-    it('应该清除限流数据', async () => {
+    it('應該清除限流資料', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 2, windowSeconds: 60 };
 
-      // 发送 2 次请求（达到限制）
+      // 傳送 2 次請求（達到限制）
       await checkRateLimit(key, env, config);
       await checkRateLimit(key, env, config);
 
-      // 验证已达到限制
+      // 驗證已達到限制
       let result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(false);
 
       // 重置限流
       await resetRateLimit(key, env);
 
-      // 重置后应该可以再次请求
+      // 重置後應該可以再次請求
       result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(1); // 2 - 1
     });
 
-    it('重置不存在的键不应报错', async () => {
+    it('重置不存在的鍵不應報錯', async () => {
       const env = createMockEnv();
 
       await expect(
@@ -243,7 +243,7 @@ describe('Rate Limiting Utils', () => {
       ).resolves.not.toThrow();
     });
 
-    it('KV 错误时不应抛出异常', async () => {
+    it('KV 錯誤時不應丟擲異常', async () => {
       const env = {
         SECRETS_KV: {
           delete: vi.fn().mockRejectedValue(new Error('KV error'))
@@ -258,7 +258,7 @@ describe('Rate Limiting Utils', () => {
   });
 
   describe('getRateLimitInfo', () => {
-    it('未使用时应该返回完整限额', async () => {
+    it('未使用時應該返回完整限額', async () => {
       const env = createMockEnv();
 
       const info = await getRateLimitInfo('test-client', env, 10);
@@ -268,45 +268,45 @@ describe('Rate Limiting Utils', () => {
       expect(info.limit).toBe(10);
     });
 
-    it('应该返回当前使用情况（不增加计数）', async () => {
+    it('應該返回當前使用情況（不增加計數）', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 5, windowSeconds: 60 };
 
-      // 发送 2 次请求
+      // 傳送 2 次請求
       await checkRateLimit(key, env, config);
       await checkRateLimit(key, env, config);
 
-      // 获取信息（不应增加计数）
+      // 取得資訊（不應增加計數）
       const info = await getRateLimitInfo(key, env, 5);
 
       expect(info.count).toBe(2);
       expect(info.remaining).toBe(3);
       expect(info.limit).toBe(5);
 
-      // 再次获取信息，计数应该不变
+      // 再次取得資訊，計數應該不變
       const info2 = await getRateLimitInfo(key, env, 5);
       expect(info2.count).toBe(2);
     });
 
-    it('窗口过期后应该返回重置状态', async () => {
+    it('視窗過期後應該返回重置狀態', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 5, windowSeconds: 1, algorithm: 'fixed-window' };
 
-      // 发送请求
+      // 傳送請求
       await checkRateLimit(key, env, config);
 
-      // 等待窗口过期
+      // 等待視窗過期
       await new Promise(resolve => setTimeout(resolve, 1100));
 
-      // 获取信息
+      // 取得資訊
       const info = await getRateLimitInfo(key, env, { maxAttempts: 5, algorithm: 'fixed-window' });
       expect(info.count).toBe(0);
       expect(info.remaining).toBe(5);
     });
 
-    it('KV 错误时应该返回默认值', async () => {
+    it('KV 錯誤時應該返回預設值', async () => {
       const env = {
         SECRETS_KV: {
           get: vi.fn().mockRejectedValue(new Error('KV error'))
@@ -321,15 +321,15 @@ describe('Rate Limiting Utils', () => {
       expect(info.limit).toBe(10);
     });
 
-    it('remaining 不应该小于 0', async () => {
+    it('remaining 不應該小於 0', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 2, windowSeconds: 60 };
 
-      // 达到限制
+      // 達到限制
       await checkRateLimit(key, env, config);
       await checkRateLimit(key, env, config);
-      await checkRateLimit(key, env, config); // 被拒绝
+      await checkRateLimit(key, env, config); // 被拒絕
 
       const info = await getRateLimitInfo(key, env, 2);
       expect(info.remaining).toBe(0);
@@ -338,7 +338,7 @@ describe('Rate Limiting Utils', () => {
   });
 
   describe('createRateLimitResponse', () => {
-    it('应该创建 429 状态码响应', () => {
+    it('應該建立 429 狀態碼回應', () => {
       const rateLimitInfo = {
         allowed: false,
         remaining: 0,
@@ -351,7 +351,7 @@ describe('Rate Limiting Utils', () => {
       expect(response.status).toBe(429);
     });
 
-    it('应该包含正确的响应头', () => {
+    it('應該包含正確的回應頭', () => {
       const resetAt = Date.now() + 60000;
       const rateLimitInfo = {
         allowed: false,
@@ -369,8 +369,8 @@ describe('Rate Limiting Utils', () => {
       expect(response.headers.get('Content-Type')).toBe('application/json');
     });
 
-    it('应该计算正确的 Retry-After 值', async () => {
-      const resetAt = Date.now() + 45000; // 45 秒后
+    it('應該計算正確的 Retry-After 值', async () => {
+      const resetAt = Date.now() + 45000; // 45 秒後
       const rateLimitInfo = {
         allowed: false,
         remaining: 0,
@@ -385,7 +385,7 @@ describe('Rate Limiting Utils', () => {
       expect(retryAfter).toBeLessThanOrEqual(46);
     });
 
-    it('响应体应该包含错误信息', async () => {
+    it('回應體應該包含錯誤資訊', async () => {
       const rateLimitInfo = {
         allowed: false,
         remaining: 0,
@@ -396,15 +396,15 @@ describe('Rate Limiting Utils', () => {
       const response = createRateLimitResponse(rateLimitInfo);
       const body = await response.json();
 
-      expect(body.error).toBe('请求过于频繁');
-      expect(body.message).toContain('秒后重试');
+      expect(body.error).toBe('請求過於頻繁');
+      expect(body.message).toContain('秒後重試');
       expect(body.retryAfter).toBeDefined();
       expect(body.limit).toBe(5);
       expect(body.remaining).toBe(0);
       expect(body.resetAt).toBeDefined();
     });
 
-    it('没有 request 参数时应该包含 CORS 头', () => {
+    it('沒有 request 引數時應該包含 CORS 頭', () => {
       const rateLimitInfo = {
         allowed: false,
         remaining: 0,
@@ -421,7 +421,7 @@ describe('Rate Limiting Utils', () => {
   });
 
   describe('getClientIdentifier', () => {
-    it('应该从 CF-Connecting-IP 提取 IP', () => {
+    it('應該從 CF-Connecting-IP 提取 IP', () => {
       const request = createMockRequest({
         'CF-Connecting-IP': '203.0.113.1'
       });
@@ -430,7 +430,7 @@ describe('Rate Limiting Utils', () => {
       expect(identifier).toBe('203.0.113.1');
     });
 
-    it('应该回退到 X-Real-IP', () => {
+    it('應該回退到 X-Real-IP', () => {
       const request = createMockRequest({
         'X-Real-IP': '198.51.100.1'
       });
@@ -439,7 +439,7 @@ describe('Rate Limiting Utils', () => {
       expect(identifier).toBe('198.51.100.1');
     });
 
-    it('应该回退到 X-Forwarded-For 的第一个 IP', () => {
+    it('應該回退到 X-Forwarded-For 的第一個 IP', () => {
       const request = createMockRequest({
         'X-Forwarded-For': '192.0.2.1, 198.51.100.1, 203.0.113.1'
       });
@@ -448,7 +448,7 @@ describe('Rate Limiting Utils', () => {
       expect(identifier).toBe('192.0.2.1');
     });
 
-    it('优先级: CF-Connecting-IP > X-Real-IP > X-Forwarded-For', () => {
+    it('優先順序: CF-Connecting-IP > X-Real-IP > X-Forwarded-For', () => {
       const request = createMockRequest({
         'CF-Connecting-IP': '203.0.113.1',
         'X-Real-IP': '198.51.100.1',
@@ -459,31 +459,31 @@ describe('Rate Limiting Utils', () => {
       expect(identifier).toBe('203.0.113.1');
     });
 
-    it('没有 IP 头时应该返回 unknown', () => {
+    it('沒有 IP 頭時應該返回 unknown', () => {
       const request = createMockRequest({});
 
       const identifier = getClientIdentifier(request, 'ip');
       expect(identifier).toBe('unknown');
     });
 
-    it('应该从 Authorization 头提取 token', () => {
+    it('應該從 Authorization 頭提取 token', () => {
       const request = createMockRequest({
         'Authorization': 'Bearer abcdef1234567890xyz'
       });
 
       const identifier = getClientIdentifier(request, 'token');
       expect(identifier).toBe('token:abcdef1234567890');
-      expect(identifier).toHaveLength(22); // 'token:' + 16 字符
+      expect(identifier).toHaveLength(22); // 'token:' + 16 字元
     });
 
-    it('没有 token 时应该返回 no-token', () => {
+    it('沒有 token 時應該返回 no-token', () => {
       const request = createMockRequest({});
 
       const identifier = getClientIdentifier(request, 'token');
       expect(identifier).toBe('no-token');
     });
 
-    it('应该组合 IP 和 token', () => {
+    it('應該組合 IP 和 token', () => {
       const request = createMockRequest({
         'CF-Connecting-IP': '203.0.113.1',
         'Authorization': 'Bearer abcdef1234567890xyz'
@@ -493,7 +493,7 @@ describe('Rate Limiting Utils', () => {
       expect(identifier).toBe('203.0.113.1:abcdef1234567890');
     });
 
-    it('combined 模式没有 token 时应该只返回 IP', () => {
+    it('combined 模式沒有 token 時應該只返回 IP', () => {
       const request = createMockRequest({
         'CF-Connecting-IP': '203.0.113.1'
       });
@@ -502,7 +502,7 @@ describe('Rate Limiting Utils', () => {
       expect(identifier).toBe('203.0.113.1');
     });
 
-    it('默认应该使用 ip 模式', () => {
+    it('預設應該使用 ip 模式', () => {
       const request = createMockRequest({
         'CF-Connecting-IP': '203.0.113.1'
       });
@@ -511,7 +511,7 @@ describe('Rate Limiting Utils', () => {
       expect(identifier).toBe('203.0.113.1');
     });
 
-    it('无效的 type 应该回退到 ip 模式', () => {
+    it('無效的 type 應該回退到 ip 模式', () => {
       const request = createMockRequest({
         'CF-Connecting-IP': '203.0.113.1'
       });
@@ -522,7 +522,7 @@ describe('Rate Limiting Utils', () => {
   });
 
   describe('RATE_LIMIT_PRESETS', () => {
-    it('应该包含所有预设配置', () => {
+    it('應該包含所有預設設定', () => {
       expect(RATE_LIMIT_PRESETS).toHaveProperty('login');
       expect(RATE_LIMIT_PRESETS).toHaveProperty('loginStrict');
       expect(RATE_LIMIT_PRESETS).toHaveProperty('api');
@@ -531,7 +531,7 @@ describe('Rate Limiting Utils', () => {
       expect(RATE_LIMIT_PRESETS).toHaveProperty('global');
     });
 
-    it('login 预设应该配置正确', () => {
+    it('login 預設應該設定正確', () => {
       expect(RATE_LIMIT_PRESETS.login).toEqual({
         maxAttempts: 5,
         windowSeconds: 60,
@@ -539,22 +539,22 @@ describe('Rate Limiting Utils', () => {
       });
     });
 
-    it('loginStrict 应该比 login 更严格', () => {
+    it('loginStrict 應該比 login 更嚴格', () => {
       expect(RATE_LIMIT_PRESETS.loginStrict.maxAttempts)
         .toBeLessThan(RATE_LIMIT_PRESETS.login.maxAttempts);
     });
 
-    it('api 预设应该比 login 更宽松', () => {
+    it('api 預設應該比 login 更寬鬆', () => {
       expect(RATE_LIMIT_PRESETS.api.maxAttempts)
         .toBeGreaterThan(RATE_LIMIT_PRESETS.login.maxAttempts);
     });
 
-    it('bulk 预设应该有更长的窗口', () => {
+    it('bulk 預設應該有更長的視窗', () => {
       expect(RATE_LIMIT_PRESETS.bulk.windowSeconds)
         .toBeGreaterThan(RATE_LIMIT_PRESETS.api.windowSeconds);
     });
 
-    it('所有预设都应该有必要的配置', () => {
+    it('所有預設都應該有必要的設定', () => {
       Object.values(RATE_LIMIT_PRESETS).forEach(preset => {
         expect(preset).toHaveProperty('maxAttempts');
         expect(preset).toHaveProperty('windowSeconds');
@@ -567,7 +567,7 @@ describe('Rate Limiting Utils', () => {
   });
 
   describe('withRateLimit', () => {
-    it('应该允许未超限的请求', async () => {
+    it('應該允許未超限的請求', async () => {
       const env = createMockEnv();
       const mockHandler = vi.fn(async () =>
         new Response('OK', { status: 200 })
@@ -587,7 +587,7 @@ describe('Rate Limiting Utils', () => {
       expect(mockHandler).toHaveBeenCalled();
     });
 
-    it('应该拒绝超限的请求', async () => {
+    it('應該拒絕超限的請求', async () => {
       const env = createMockEnv();
       const mockHandler = vi.fn(async () =>
         new Response('OK', { status: 200 })
@@ -601,19 +601,19 @@ describe('Rate Limiting Utils', () => {
         'CF-Connecting-IP': '203.0.113.1'
       });
 
-      // 发送 5 次请求（达到限制）
+      // 傳送 5 次請求（達到限制）
       for (let i = 0; i < 5; i++) {
         await wrappedHandler(request, env);
       }
 
-      // 第 6 次应该被拒绝
+      // 第 6 次應該被拒絕
       const response = await wrappedHandler(request, env);
 
       expect(response.status).toBe(429);
-      expect(mockHandler).toHaveBeenCalledTimes(5); // 只调用了 5 次
+      expect(mockHandler).toHaveBeenCalledTimes(5); // 只調用了 5 次
     });
 
-    it('应该在响应中添加 rate limit headers', async () => {
+    it('應該在回應中新增 rate limit headers', async () => {
       const env = createMockEnv();
       const mockHandler = vi.fn(async () =>
         new Response('OK', { status: 200 })
@@ -634,7 +634,7 @@ describe('Rate Limiting Utils', () => {
       expect(response.headers.get('X-RateLimit-Reset')).toBeDefined();
     });
 
-    it('应该支持自定义 key', async () => {
+    it('應該支援自定義 key', async () => {
       const env = createMockEnv();
       const mockHandler = vi.fn(async () =>
         new Response('OK', { status: 200 })
@@ -652,16 +652,16 @@ describe('Rate Limiting Utils', () => {
         'CF-Connecting-IP': '198.51.100.1'
       });
 
-      // 使用相同的自定义 key，即使 IP 不同也会共享限制
+      // 使用相同的自定義 key，即使 IP 不同也會共享限制
       for (let i = 0; i < 5; i++) {
         await wrappedHandler(request1, env);
       }
 
       const response = await wrappedHandler(request2, env);
-      expect(response.status).toBe(429); // 被拒绝，因为共享 key
+      expect(response.status).toBe(429); // 被拒絕，因為共享 key
     });
 
-    it('应该支持自定义 key 函数', async () => {
+    it('應該支援自定義 key 函式', async () => {
       const env = createMockEnv();
       const mockHandler = vi.fn(async () =>
         new Response('OK', { status: 200 })
@@ -680,7 +680,7 @@ describe('Rate Limiting Utils', () => {
       expect(response.status).toBe(200);
     });
 
-    it('应该使用默认预设 (api)', async () => {
+    it('應該使用預設預設 (api)', async () => {
       const env = createMockEnv();
       const mockHandler = vi.fn(async () =>
         new Response('OK', { status: 200 })
@@ -697,8 +697,8 @@ describe('Rate Limiting Utils', () => {
     });
   });
 
-  describe('性能测试', () => {
-    it('checkRateLimit 应该快速执行', async () => {
+  describe('效能測試', () => {
+    it('checkRateLimit 應該快速執行', async () => {
       const env = createMockEnv();
 
       const start = performance.now();
@@ -707,10 +707,10 @@ describe('Rate Limiting Utils', () => {
       }
       const end = performance.now();
 
-      expect(end - start).toBeLessThan(1000); // 100 次检查应该在 1 秒内
+      expect(end - start).toBeLessThan(1000); // 100 次檢查應該在 1 秒內
     });
 
-    it('应该处理并发请求', async () => {
+    it('應該處理併發請求', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 10, windowSeconds: 60 };
@@ -722,15 +722,15 @@ describe('Rate Limiting Utils', () => {
 
       const results = await Promise.all(promises);
 
-      // 所有请求都应该被允许
+      // 所有請求都應該被允許
       results.forEach(result => {
         expect(result.allowed).toBe(true);
       });
     });
   });
 
-  describe('边界条件', () => {
-    it('应该处理极长的 key', async () => {
+  describe('邊界條件', () => {
+    it('應該處理極長的 key', async () => {
       const env = createMockEnv();
       const longKey = 'a'.repeat(1000);
 
@@ -738,7 +738,7 @@ describe('Rate Limiting Utils', () => {
       expect(result.allowed).toBe(true);
     });
 
-    it('应该处理特殊字符的 key', async () => {
+    it('應該處理特殊字元的 key', async () => {
       const env = createMockEnv();
       const specialKeys = [
         'key:with:colons',
@@ -754,7 +754,7 @@ describe('Rate Limiting Utils', () => {
       }
     });
 
-    it('maxAttempts 为 1 应该立即限制', async () => {
+    it('maxAttempts 為 1 應該立即限制', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 1, windowSeconds: 60 };
@@ -766,7 +766,7 @@ describe('Rate Limiting Utils', () => {
       expect(result2.allowed).toBe(false);
     });
 
-    it('极短窗口应该正常工作', async () => {
+    it('極短視窗應該正常工作', async () => {
       const env = createMockEnv();
       const key = 'test-client';
       const config = { maxAttempts: 2, windowSeconds: 1 };
@@ -777,14 +777,14 @@ describe('Rate Limiting Utils', () => {
       const result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(false);
 
-      // 等待窗口过期
+      // 等待視窗過期
       await new Promise(resolve => setTimeout(resolve, 1100));
 
       const result2 = await checkRateLimit(key, env, config);
       expect(result2.allowed).toBe(true);
     });
 
-    it('极大的 maxAttempts 应该正常工作', async () => {
+    it('極大的 maxAttempts 應該正常工作', async () => {
       const env = createMockEnv();
       const config = { maxAttempts: 10000, windowSeconds: 60 };
 
@@ -794,50 +794,50 @@ describe('Rate Limiting Utils', () => {
     });
   });
 
-  describe('集成测试', () => {
-    it('完整的限流场景', async () => {
+  describe('整合測試', () => {
+    it('完整的限流場景', async () => {
       const env = createMockEnv();
       const key = 'integration-test';
       const config = { maxAttempts: 3, windowSeconds: 2 };
 
-      // 场景 1: 正常请求
+      // 場景 1: 正常請求
       let result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(2);
 
-      // 场景 2: 继续请求
+      // 場景 2: 繼續請求
       result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(1);
 
-      // 场景 3: 达到限制
+      // 場景 3: 達到限制
       result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(0);
 
-      // 场景 4: 被拒绝
+      // 場景 4: 被拒絕
       result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(false);
       expect(result.remaining).toBe(0);
 
-      // 场景 5: 获取信息不应增加计数
+      // 場景 5: 取得資訊不應增加計數
       const info = await getRateLimitInfo(key, env, 3);
       expect(info.count).toBe(3);
 
-      // 场景 6: 重置
+      // 場景 6: 重置
       await resetRateLimit(key, env);
 
-      // 场景 7: 重置后可以再次请求
+      // 場景 7: 重置後可以再次請求
       result = await checkRateLimit(key, env, config);
       expect(result.allowed).toBe(true);
       expect(result.remaining).toBe(2);
     });
 
-    it('多客户端并发场景', async () => {
+    it('多客戶端併發場景', async () => {
       const env = createMockEnv();
       const config = { maxAttempts: 5, windowSeconds: 60 };
 
-      // 10 个不同客户端同时请求
+      // 10 個不同客戶端同時請求
       const promises = [];
       for (let i = 0; i < 10; i++) {
         promises.push(checkRateLimit(`client-${i}`, env, config));
@@ -845,7 +845,7 @@ describe('Rate Limiting Utils', () => {
 
       const results = await Promise.all(promises);
 
-      // 每个客户端都应该独立计数
+      // 每個客戶端都應該獨立計數
       results.forEach(result => {
         expect(result.allowed).toBe(true);
         expect(result.remaining).toBe(4);

@@ -22,7 +22,7 @@ export function sanitizeDefaultExportFormat(value) {
 }
 
 function buildInvalidSettingsError(message) {
-	return new Error(`设置数据已损坏：${message}`);
+	return new Error(`設定資料已損壞：${message}`);
 }
 
 function buildSanitizedSettings(parsed = {}) {
@@ -42,7 +42,7 @@ export async function getSettings(env, options = {}) {
 	try {
 		raw = await env.SECRETS_KV.get(KV_SETTINGS_KEY);
 	} catch (error) {
-		throw new Error(`读取设置失败：${error.message}`);
+		throw new Error(`讀取設定失敗：${error.message}`);
 	}
 
 	if (!raw) {
@@ -58,7 +58,7 @@ export async function getSettings(env, options = {}) {
 	}
 
 	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-		options.onInvalid?.(buildInvalidSettingsError('根对象必须是 JSON 对象'));
+		options.onInvalid?.(buildInvalidSettingsError('根物件必須是 JSON 物件'));
 		return { ...DEFAULT_SETTINGS };
 	}
 

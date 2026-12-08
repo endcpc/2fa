@@ -1,8 +1,8 @@
 /**
  * Tools Module - Index
- * 工具模块集成索引
+ * 工具模組整合索引
  *
- * 将所有独立工具模块集成到一起
+ * 將所有獨立工具模組整合到一起
  */
 
 import { getQRDecodeToolCode } from './tools/qrDecode.js';
@@ -21,10 +21,10 @@ import { getGoogleDriveToolCode } from './tools/gdriveTool.js';
  * @returns {string} Complete Tools JavaScript code
  */
 export function getToolsCode() {
-	return `    // ========== 实用工具模块集合 ==========
-    // 包含6个独立工具：二维码解析、二维码生成、Base32编解码、时间戳、密钥检查器、密钥生成器
+	return `    // ========== 實用工具模組集合 ==========
+    // 包含6個獨立工具：QR 碼解析、QR 碼生成、Base32編解碼、時間戳、金鑰檢查器、金鑰生成器
 
-    // 入口函数
+    // 入口函式
     function showQRScanAndDecode() {
       hideToolsModal();
       showQRDecodeModal();

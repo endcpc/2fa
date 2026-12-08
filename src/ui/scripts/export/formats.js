@@ -1,17 +1,17 @@
 /**
- * 导出模块 - 标准格式
- * 包含 OTPAuth、JSON、CSV、HTML 等标准格式导出
+ * 匯出模組 - 標準格式
+ * 包含 OTPAuth、JSON、CSV、HTML 等標準格式匯出
  */
 
 /**
- * 获取标准格式导出代码
- * @returns {string} JavaScript 代码
+ * 取得標準格式匯出程式碼
+ * @returns {string} JavaScript 程式碼
  */
 export function getStandardFormatsCode() {
 	return `
-    // ========== 标准格式导出 ==========
+    // ========== 標準格式匯出 ==========
 
-    // 通用导出函数
+    // 通用匯出函式
     async function exportSecretsAsFormat(secretsData, format, options = {}) {
       const opts = {
         filenamePrefix: options.filenamePrefix || '2FA-secrets',
@@ -73,11 +73,11 @@ export function getStandardFormatsCode() {
           await exportAsOTPAuth(secretsData, { formatName: format });
           break;
         default:
-          showCenterToast('❌', '不支持的导出格式');
+          showCenterToast('❌', '不支援的匯出格式');
       }
     }
 
-    // 导出为 OTPAuth 文本格式
+    // 匯出為 OTPAuth 文本格式
     async function exportStandardFormatLocally(sortedSecrets, format, options = {}) {
       switch (format) {
         case 'txt':
@@ -152,8 +152,8 @@ export function getStandardFormatsCode() {
 
           if (shouldFallbackToLocalStandardExport(response.status, errorData)) {
             const fallbackMessage = response.status === 413
-              ? '导出内容较大，已切换为本地兼容导出'
-              : '当前离线，已切换为本地兼容导出';
+              ? '匯出內容較大，已切換為本地相容匯出'
+              : '當前離線，已切換為本地相容匯出';
             await fallbackToLocalExport(fallbackMessage);
             return;
           }
@@ -190,7 +190,7 @@ export function getStandardFormatsCode() {
         const isNetworkFailure = error && (error.name === 'TypeError' || /Failed to fetch|NetworkError/i.test(errorMessage));
 
         if (isNetworkFailure) {
-          await fallbackToLocalExport('当前无法连接在线导出服务，已切换为本地兼容导出');
+          await fallbackToLocalExport('當前無法連線線上匯出服務，已切換為本地相容匯出');
           return;
         }
 
@@ -237,7 +237,7 @@ export function getStandardFormatsCode() {
       }
     }
 
-    // 导出为 JSON 格式
+    // 匯出為 JSON 格式
     async function exportAsJSON(sortedSecrets, options = {}) {
       const filenamePrefix = options.filenamePrefix || '2FA-secrets';
       const exportData = {
@@ -269,14 +269,14 @@ export function getStandardFormatsCode() {
       const content = JSON.stringify(exportData, null, 2);
       const saved = await downloadFile(content, filenamePrefix + '-data-' + getDateString() + '.json', 'application/json;charset=utf-8');
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'JSON 数据');
+        showExportSuccess(sortedSecrets.length, 'JSON 資料');
       }
     }
 
-    // 导出为 CSV 格式
+    // 匯出為 CSV 格式
     async function exportAsCSV(sortedSecrets, options = {}) {
       const filenamePrefix = options.filenamePrefix || '2FA-secrets';
-      const headers = ['服务名称', '账户信息', '密钥', '类型', '位数', '周期(秒)', '算法', '计数器'];
+      const headers = ['服務名稱', '帳戶資訊', '金鑰', '類型', '位數', '週期(秒)', '演算法', '計數器'];
       const csvRows = [headers.join(',')];
 
       sortedSecrets.forEach(secret => {
@@ -341,7 +341,7 @@ export function getStandardFormatsCode() {
       ).join('');
 
       const htmlContent = '<!DOCTYPE html>\\n' +
-        '<html lang="zh-CN">\\n' +
+        '<html lang="zh-TW">\\n' +
         '<head>\\n' +
         '  <meta charset="UTF-8">\\n' +
         '  <meta name="viewport" content="width=device-width, initial-scale=1.0">\\n' +
@@ -356,20 +356,20 @@ export function getStandardFormatsCode() {
         '  </style>\\n' +
         '</head>\\n' +
         '<body data-skipped-invalid-count="0">\\n' +
-        '  <h1>2FA 备份</h1>\\n' +
-        '  <p>创建时间: ' + escapeHTML(exportTimestamp) + '</p>\\n' +
-        '  <p>备份数量: ' + normalizedSecrets.length + '</p>\\n' +
+        '  <h1>2FA 備份</h1>\\n' +
+        '  <p>建立時間: ' + escapeHTML(exportTimestamp) + '</p>\\n' +
+        '  <p>備份數量: ' + normalizedSecrets.length + '</p>\\n' +
         '  <table data-skipped-invalid-count="0">\\n' +
         '    <thead>\\n' +
         '      <tr>\\n' +
-        '        <th>服务名称</th>\\n' +
-        '        <th>账户信息</th>\\n' +
-        '        <th>密钥</th>\\n' +
-        '        <th>类型</th>\\n' +
-        '        <th>位数</th>\\n' +
-        '        <th>周期(秒)</th>\\n' +
-        '        <th>算法</th>\\n' +
-        '        <th>计数器</th>\\n' +
+        '        <th>服務名稱</th>\\n' +
+        '        <th>帳戶資訊</th>\\n' +
+        '        <th>金鑰</th>\\n' +
+        '        <th>類型</th>\\n' +
+        '        <th>位數</th>\\n' +
+        '        <th>週期(秒)</th>\\n' +
+        '        <th>演算法</th>\\n' +
+        '        <th>計數器</th>\\n' +
         '      </tr>\\n' +
         '    </thead>\\n' +
         '    <tbody>\\n' +

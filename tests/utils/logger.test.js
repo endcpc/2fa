@@ -1,6 +1,6 @@
 /**
- * Logger 日志系统测试
- * 测试结构化日志、性能计时、请求日志
+ * Logger 日誌系統測試
+ * 測試結構化日誌、效能計時、請求日誌
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -14,10 +14,10 @@ import {
   createRequestLogger
 } from '../../src/utils/logger.js';
 
-// ==================== 测试辅助工具 ====================
+// ==================== 測試輔助工具 ====================
 
 /**
- * 创建 Mock Request
+ * 建立 Mock Request
  */
 function createMockRequest(options = {}) {
   const {
@@ -41,7 +41,7 @@ function createMockRequest(options = {}) {
 }
 
 /**
- * 创建 Mock Response
+ * 建立 Mock Response
  */
 function createMockResponse(status = 200, statusText = 'OK') {
   return {
@@ -53,11 +53,11 @@ function createMockResponse(status = 200, statusText = 'OK') {
   };
 }
 
-// ==================== 测试套件 ====================
+// ==================== 測試套件 ====================
 
 describe('Logger System', () => {
 
-  // 每个测试前重置全局状态
+  // 每個測試前重置全域性狀態
   beforeEach(() => {
     resetLogger();
     vi.clearAllMocks();
@@ -71,8 +71,8 @@ describe('Logger System', () => {
     vi.restoreAllMocks();
   });
 
-  describe('LogLevel 枚举', () => {
-    it('应该定义所有日志级别', () => {
+  describe('LogLevel 列舉', () => {
+    it('應該定義所有日誌級別', () => {
       expect(LogLevel.DEBUG).toBe(0);
       expect(LogLevel.INFO).toBe(1);
       expect(LogLevel.WARN).toBe(2);
@@ -80,7 +80,7 @@ describe('Logger System', () => {
       expect(LogLevel.FATAL).toBe(4);
     });
 
-    it('日志级别应该递增', () => {
+    it('日誌級別應該遞增', () => {
       expect(LogLevel.DEBUG < LogLevel.INFO).toBe(true);
       expect(LogLevel.INFO < LogLevel.WARN).toBe(true);
       expect(LogLevel.WARN < LogLevel.ERROR).toBe(true);
@@ -88,8 +88,8 @@ describe('Logger System', () => {
     });
   });
 
-  describe('Logger - 构造函数', () => {
-    it('应该使用默认配置创建 Logger', () => {
+  describe('Logger - 建構函式', () => {
+    it('應該使用預設設定建立 Logger', () => {
       const logger = new Logger();
 
       expect(logger.minLevel).toBe(LogLevel.INFO);
@@ -102,9 +102,9 @@ describe('Logger System', () => {
       expect(logger.context).toEqual({});
     });
 
-    it('应该使用自定义配置创建 Logger', () => {
+    it('應該使用自定義設定建立 Logger', () => {
       const logger = new Logger({
-        minLevel: LogLevel.WARN, // 使用非0值避免 0 || default 的问题
+        minLevel: LogLevel.WARN, // 使用非0值避免 0 || default 的問題
         environment: 'production',
         serviceName: 'test-service',
         version: '1.5.0',
@@ -124,14 +124,14 @@ describe('Logger System', () => {
       expect(logger.context).toEqual({ userId: '123' });
     });
 
-    it('enableConsole 默认应该为 true', () => {
+    it('enableConsole 預設應該為 true', () => {
       const logger = new Logger({ enableConsole: undefined });
       expect(logger.enableConsole).toBe(true);
     });
   });
 
   describe('Logger - _formatMessage', () => {
-    it('应该格式化基本日志消息', () => {
+    it('應該格式化基本日誌訊息', () => {
       const logger = new Logger();
       const { logEntry, icon, levelName } = logger._formatMessage(
         LogLevel.INFO,
@@ -150,7 +150,7 @@ describe('Logger System', () => {
       expect(levelName).toBe('INFO');
     });
 
-    it('应该包含附加数据', () => {
+    it('應該包含附加資料', () => {
       const logger = new Logger();
       const { logEntry } = logger._formatMessage(
         LogLevel.ERROR,
@@ -162,7 +162,7 @@ describe('Logger System', () => {
       expect(logEntry.action).toBe('login');
     });
 
-    it('应该包含错误信息', () => {
+    it('應該包含錯誤資訊', () => {
       const logger = new Logger();
       const error = new Error('Test error');
       error.cause = 'Network timeout';
@@ -182,7 +182,7 @@ describe('Logger System', () => {
       expect(logEntry.error.stack).toBeDefined();
     });
 
-    it('应该包含上下文信息', () => {
+    it('應該包含上下文資訊', () => {
       const logger = new Logger({
         context: { module: 'api', version: '1.0' }
       });
@@ -193,7 +193,7 @@ describe('Logger System', () => {
       expect(logEntry.version).toBe('1.0');
     });
 
-    it('所有日志级别应该有图标', () => {
+    it('所有日誌級別應該有圖示', () => {
       const logger = new Logger();
 
       const levels = [
@@ -213,7 +213,7 @@ describe('Logger System', () => {
   });
 
   describe('Logger - _sanitizeHeaders', () => {
-    it('应该清理敏感头信息', () => {
+    it('應該清理敏感頭資訊', () => {
       const logger = new Logger();
       const headers = new Headers({
         'content-type': 'application/json',
@@ -230,7 +230,7 @@ describe('Logger System', () => {
       expect(sanitized['x-api-key']).toBe('***REDACTED***');
     });
 
-    it('应该保留非敏感头', () => {
+    it('應該保留非敏感頭', () => {
       const logger = new Logger();
       const headers = new Headers({
         'user-agent': 'Mozilla/5.0',
@@ -245,7 +245,7 @@ describe('Logger System', () => {
       expect(sanitized['host']).toBe('example.com');
     });
 
-    it('应该处理空 headers', () => {
+    it('應該處理空 headers', () => {
       const logger = new Logger();
       const sanitized = logger._sanitizeHeaders(null);
       expect(sanitized).toEqual({});
@@ -253,7 +253,7 @@ describe('Logger System', () => {
   });
 
   describe('Logger - _logToConsole', () => {
-    it('INFO 应该使用 console.log', () => {
+    it('INFO 應該使用 console.log', () => {
       const logger = new Logger();
       logger._logToConsole(LogLevel.INFO, 'ℹ️', 'INFO', 'Test', {});
 
@@ -263,7 +263,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('DEBUG 应该使用 console.debug', () => {
+    it('DEBUG 應該使用 console.debug', () => {
       const logger = new Logger();
       logger._logToConsole(LogLevel.DEBUG, '🔍', 'DEBUG', 'Test', {});
 
@@ -273,7 +273,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('WARN 应该使用 console.warn', () => {
+    it('WARN 應該使用 console.warn', () => {
       const logger = new Logger();
       logger._logToConsole(LogLevel.WARN, '⚠️', 'WARN', 'Test', {});
 
@@ -283,7 +283,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('ERROR 应该使用 console.error', () => {
+    it('ERROR 應該使用 console.error', () => {
       const logger = new Logger();
       logger._logToConsole(LogLevel.ERROR, '❌', 'ERROR', 'Test', {});
 
@@ -293,7 +293,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('FATAL 应该使用 console.error', () => {
+    it('FATAL 應該使用 console.error', () => {
       const logger = new Logger();
       logger._logToConsole(LogLevel.FATAL, '💀', 'FATAL', 'Test', {});
 
@@ -303,7 +303,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('enableConsole=false 应该不输出', () => {
+    it('enableConsole=false 應該不輸出', () => {
       const logger = new Logger({ enableConsole: false });
       logger._logToConsole(LogLevel.INFO, 'ℹ️', 'INFO', 'Test', {});
 
@@ -316,14 +316,14 @@ describe('Logger System', () => {
       global.fetch = vi.fn(() => Promise.resolve({ ok: true }));
     });
 
-    it('enableRemote=false 应该不发送', async () => {
+    it('enableRemote=false 應該不傳送', async () => {
       const logger = new Logger({ enableRemote: false });
       await logger._logToRemote({ message: 'test' });
 
       expect(global.fetch).not.toHaveBeenCalled();
     });
 
-    it('enableRemote=true 应该发送到远程', async () => {
+    it('enableRemote=true 應該傳送到遠端', async () => {
       const logger = new Logger({
         enableRemote: true,
         remoteEndpoint: 'https://logs.example.com/ingest'
@@ -341,7 +341,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('fetch 失败应该静默处理', async () => {
+    it('fetch 失敗應該靜默處理', async () => {
       global.fetch = vi.fn(() => Promise.reject(new Error('Network error')));
       vi.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -350,7 +350,7 @@ describe('Logger System', () => {
         remoteEndpoint: 'https://logs.example.com'
       });
 
-      // 不应该抛出错误
+      // 不應該丟擲錯誤
       await expect(
         logger._logToRemote({ message: 'test' })
       ).resolves.toBeUndefined();
@@ -358,9 +358,9 @@ describe('Logger System', () => {
   });
 
   describe('Logger - debug/info/warn/error/fatal', () => {
-    it('debug() 应该记录 DEBUG 日志', () => {
+    it('debug() 應該記錄 DEBUG 日誌', () => {
       const logger = new Logger();
-      logger.setMinLevel(LogLevel.DEBUG); // 使用setMinLevel避免构造函数的0值bug
+      logger.setMinLevel(LogLevel.DEBUG); // 使用setMinLevel避免建構函式的0值bug
       const result = logger.debug('Debug message', { foo: 'bar' });
 
       expect(result).toMatchObject({
@@ -371,7 +371,7 @@ describe('Logger System', () => {
       expect(console.debug).toHaveBeenCalled();
     });
 
-    it('info() 应该记录 INFO 日志', () => {
+    it('info() 應該記錄 INFO 日誌', () => {
       const logger = new Logger();
       const result = logger.info('Info message', { foo: 'bar' });
 
@@ -383,7 +383,7 @@ describe('Logger System', () => {
       expect(console.log).toHaveBeenCalled();
     });
 
-    it('warn() 应该记录 WARN 日志', () => {
+    it('warn() 應該記錄 WARN 日誌', () => {
       const logger = new Logger();
       const error = new Error('Test');
       const result = logger.warn('Warning', { foo: 'bar' }, error);
@@ -397,7 +397,7 @@ describe('Logger System', () => {
       expect(console.warn).toHaveBeenCalled();
     });
 
-    it('error() 应该记录 ERROR 日志', () => {
+    it('error() 應該記錄 ERROR 日誌', () => {
       const logger = new Logger();
       const error = new Error('Test');
       const result = logger.error('Error message', { foo: 'bar' }, error);
@@ -411,7 +411,7 @@ describe('Logger System', () => {
       expect(console.error).toHaveBeenCalled();
     });
 
-    it('fatal() 应该记录 FATAL 日志', () => {
+    it('fatal() 應該記錄 FATAL 日誌', () => {
       const logger = new Logger();
       const error = new Error('Fatal');
       const result = logger.fatal('Fatal error', { foo: 'bar' }, error);
@@ -425,7 +425,7 @@ describe('Logger System', () => {
       expect(console.error).toHaveBeenCalled();
     });
 
-    it('低于 minLevel 的日志应该被过滤', () => {
+    it('低於 minLevel 的日誌應該被過濾', () => {
       const logger = new Logger({ minLevel: LogLevel.WARN });
 
       logger.debug('Debug');
@@ -439,7 +439,7 @@ describe('Logger System', () => {
   });
 
   describe('Logger - child', () => {
-    it('应该创建带上下文的子 Logger', () => {
+    it('應該建立帶上下文的子 Logger', () => {
       const parent = new Logger({ context: { service: 'api' } });
       const child = parent.child({ module: 'auth' });
 
@@ -449,7 +449,7 @@ describe('Logger System', () => {
       expect(result.module).toBe('auth');
     });
 
-    it('子 Logger 应该继承父配置', () => {
+    it('子 Logger 應該繼承父設定', () => {
       const parent = new Logger({
         minLevel: LogLevel.WARN, // 使用非0值
         environment: 'staging',
@@ -463,7 +463,7 @@ describe('Logger System', () => {
       expect(child.enableConsole).toBe(false);
     });
 
-    it('子上下文应该覆盖父上下文', () => {
+    it('子上下文應該覆蓋父上下文', () => {
       const parent = new Logger({ context: { version: '1.0' } });
       const child = parent.child({ version: '2.0', module: 'api' });
 
@@ -475,7 +475,7 @@ describe('Logger System', () => {
   });
 
   describe('Logger - setMinLevel', () => {
-    it('应该更新最小日志级别', () => {
+    it('應該更新最小日誌級別', () => {
       const logger = new Logger({ minLevel: LogLevel.INFO });
 
       logger.debug('Before');
@@ -489,7 +489,7 @@ describe('Logger System', () => {
   });
 
   describe('Logger - setRemoteLogging', () => {
-    it('应该启用远程日志', () => {
+    it('應該啟用遠端日誌', () => {
       const logger = new Logger();
 
       logger.setRemoteLogging(true, 'https://logs.example.com');
@@ -498,7 +498,7 @@ describe('Logger System', () => {
       expect(logger.remoteEndpoint).toBe('https://logs.example.com');
     });
 
-    it('应该禁用远程日志', () => {
+    it('應該停用遠端日誌', () => {
       const logger = new Logger({
         enableRemote: true,
         remoteEndpoint: 'https://logs.example.com'
@@ -509,7 +509,7 @@ describe('Logger System', () => {
       expect(logger.enableRemote).toBe(false);
     });
 
-    it('不提供 endpoint 应该保留原有', () => {
+    it('不提供 endpoint 應該保留原有', () => {
       const logger = new Logger({
         enableRemote: false,
         remoteEndpoint: 'https://old.com'
@@ -523,34 +523,34 @@ describe('Logger System', () => {
   });
 
   describe('getLogger', () => {
-    it('应该返回单例 Logger', () => {
+    it('應該返回單例 Logger', () => {
       const logger1 = getLogger();
       const logger2 = getLogger();
 
       expect(logger1).toBe(logger2);
     });
 
-    it('应该使用 env.LOG_LEVEL 设置日志级别', () => {
+    it('應該使用 env.LOG_LEVEL 設定日誌級別', () => {
       const logger = getLogger({ LOG_LEVEL: 'ERROR' });
 
       expect(logger.minLevel).toBe(LogLevel.ERROR);
     });
 
-    it('生产环境默认 INFO 级别', () => {
+    it('生產環境預設 INFO 級別', () => {
       const logger = getLogger({ ENVIRONMENT: 'production' });
 
       expect(logger.minLevel).toBe(LogLevel.INFO);
     });
 
-    it('开发环境默认 INFO 级别（由于构造函数的0值bug）', () => {
+    it('開發環境預設 INFO 級別（由於建構函式的0值bug）', () => {
       const logger = getLogger({ ENVIRONMENT: 'development' });
 
-      // 注意：由于Logger构造函数的 `options.minLevel || LogLevel.INFO` bug，
-      // DEBUG(0) 被错误地替换为 INFO(1)
+      // 注意：由於Logger建構函式的 `options.minLevel || LogLevel.INFO` bug，
+      // DEBUG(0) 被錯誤地替換為 INFO(1)
       expect(logger.minLevel).toBe(LogLevel.INFO);
     });
 
-    it('应该启用远程日志（如果提供endpoint）', () => {
+    it('應該啟用遠端日誌（如果提供endpoint）', () => {
       const logger = getLogger({
         LOG_REMOTE_ENDPOINT: 'https://logs.example.com'
       });
@@ -561,7 +561,7 @@ describe('Logger System', () => {
   });
 
   describe('resetLogger', () => {
-    it('应该重置全局 Logger', () => {
+    it('應該重置全域性 Logger', () => {
       const logger1 = getLogger();
       resetLogger();
       const logger2 = getLogger();
@@ -571,13 +571,13 @@ describe('Logger System', () => {
   });
 
   describe('log 快捷方法', () => {
-    it('应该调用默认 Logger', () => {
+    it('應該呼叫預設 Logger', () => {
       log.info('Test message', { foo: 'bar' });
 
       expect(console.log).toHaveBeenCalled();
     });
 
-    it('所有快捷方法应该可用', () => {
+    it('所有快捷方法應該可用', () => {
       resetLogger();
       const logger = getLogger();
       logger.setMinLevel(LogLevel.DEBUG);
@@ -604,7 +604,7 @@ describe('Logger System', () => {
       vi.useRealTimers();
     });
 
-    it('应该创建计时器', () => {
+    it('應該建立計時器', () => {
       const logger = new Logger();
       const timer = new PerformanceTimer('Test Operation', logger);
 
@@ -614,7 +614,7 @@ describe('Logger System', () => {
       expect(timer.checkpoints).toEqual([]);
     });
 
-    it('应该添加检查点', () => {
+    it('應該新增檢查點', () => {
       const logger = new Logger({ minLevel: LogLevel.DEBUG });
       const timer = new PerformanceTimer('Test', logger);
 
@@ -636,7 +636,7 @@ describe('Logger System', () => {
       expect(elapsed2).toBeGreaterThan(elapsed1);
     });
 
-    it('end() 应该记录总时间', () => {
+    it('end() 應該記錄總時間', () => {
       const logger = new Logger();
       const timer = new PerformanceTimer('Test', logger);
 
@@ -662,7 +662,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('cancel() 应该记录取消日志', () => {
+    it('cancel() 應該記錄取消日誌', () => {
       const logger = new Logger();
       logger.setMinLevel(LogLevel.DEBUG); // 使用setMinLevel
       const timer = new PerformanceTimer('Test', logger);
@@ -675,7 +675,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('应该使用默认 Logger', () => {
+    it('應該使用預設 Logger', () => {
       const timer = new PerformanceTimer('Test');
 
       expect(timer.logger).toBeDefined();
@@ -692,7 +692,7 @@ describe('Logger System', () => {
   });
 
   describe('createRequestLogger', () => {
-    it('应该创建请求日志中间件', () => {
+    it('應該建立請求日誌中介軟體', () => {
       const requestLogger = createRequestLogger();
 
       expect(requestLogger).toHaveProperty('logRequest');
@@ -701,7 +701,7 @@ describe('Logger System', () => {
       expect(requestLogger.logResponse).toBeInstanceOf(Function);
     });
 
-    it('logRequest 应该记录请求并返回计时器', () => {
+    it('logRequest 應該記錄請求並返回計時器', () => {
       const logger = new Logger();
       const requestLogger = createRequestLogger(logger);
       const request = createMockRequest({
@@ -722,7 +722,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('logRequest 应该清理敏感头', () => {
+    it('logRequest 應該清理敏感頭', () => {
       const logger = new Logger();
       const requestLogger = createRequestLogger(logger);
       const request = createMockRequest({
@@ -741,7 +741,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('logResponse 应该记录成功响应', () => {
+    it('logResponse 應該記錄成功回應', () => {
       const logger = new Logger();
       const requestLogger = createRequestLogger(logger);
       const timer = new PerformanceTimer('Test', logger);
@@ -758,7 +758,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('logResponse 应该记录客户端错误（4xx）', () => {
+    it('logResponse 應該記錄客戶端錯誤（4xx）', () => {
       const logger = new Logger();
       const requestLogger = createRequestLogger(logger);
       const timer = new PerformanceTimer('Test', logger);
@@ -772,7 +772,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('logResponse 应该记录服务器错误（5xx）', () => {
+    it('logResponse 應該記錄伺服器錯誤（5xx）', () => {
       const logger = new Logger();
       const requestLogger = createRequestLogger(logger);
       const timer = new PerformanceTimer('Test', logger);
@@ -786,7 +786,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('logResponse 应该记录请求失败', () => {
+    it('logResponse 應該記錄請求失敗', () => {
       const logger = new Logger();
       const requestLogger = createRequestLogger(logger);
       const timer = new PerformanceTimer('Test', logger);
@@ -794,7 +794,7 @@ describe('Logger System', () => {
 
       requestLogger.logResponse(timer, null, error);
 
-      // error被包含在logEntry.error字段中，不是console.error的第三个参数
+      // error被包含在logEntry.error欄位中，不是console.error的第三個引數
       expect(console.error).toHaveBeenCalledWith(
         expect.stringContaining('Request failed'),
         expect.objectContaining({
@@ -805,7 +805,7 @@ describe('Logger System', () => {
       );
     });
 
-    it('没有 timer 应该不崩溃', () => {
+    it('沒有 timer 應該不崩潰', () => {
       const logger = new Logger();
       const requestLogger = createRequestLogger(logger);
       const response = createMockResponse(200);
@@ -816,27 +816,27 @@ describe('Logger System', () => {
     });
   });
 
-  describe('集成测试', () => {
-    it('完整的请求日志流程', () => {
+  describe('整合測試', () => {
+    it('完整的請求日誌流程', () => {
       const logger = new Logger();
       const requestLogger = createRequestLogger(logger);
 
-      // 1. 记录请求
+      // 1. 記錄請求
       const request = createMockRequest({
         method: 'POST',
         url: 'https://api.example.com/secrets'
       });
       const timer = requestLogger.logRequest(request);
 
-      // 2. 记录响应
+      // 2. 記錄回應
       const response = createMockResponse(201, 'Created');
       requestLogger.logResponse(timer, response);
 
-      // 验证两次日志调用
+      // 驗證兩次日誌呼叫
       expect(console.log).toHaveBeenCalledTimes(3); // request + response + timer.end
     });
 
-    it('带上下文的日志层级', () => {
+    it('帶上下文的日誌層級', () => {
       const rootLogger = new Logger({ context: { app: '2fa' } });
       const apiLogger = rootLogger.child({ module: 'api' });
       const authLogger = apiLogger.child({ component: 'auth' });
@@ -851,7 +851,7 @@ describe('Logger System', () => {
       });
     });
 
-    it('性能计时与日志集成', () => {
+    it('效能計時與日誌整合', () => {
       const logger = new Logger();
       logger.setMinLevel(LogLevel.DEBUG); // 使用setMinLevel
       const timer = new PerformanceTimer('DB Query', logger);
@@ -866,41 +866,41 @@ describe('Logger System', () => {
     });
   });
 
-  describe('边界条件', () => {
-    it('应该处理空消息', () => {
+  describe('邊界條件', () => {
+    it('應該處理空訊息', () => {
       const logger = new Logger();
       const result = logger.info('');
 
       expect(result.message).toBe('');
     });
 
-    it('应该处理 null 数据（测试源代码bug）', () => {
+    it('應該處理 null 資料（測試原始碼bug）', () => {
       const logger = new Logger();
 
-      // 注意：源代码在 _formatMessage 中有bug：
-      // if (data.request) 会在data为null时抛TypeError
-      // 这是一个已知的源代码bug
+      // 注意：原始碼在 _formatMessage 中有bug：
+      // if (data.request) 會在data為null時拋TypeError
+      // 這是一個已知的原始碼bug
       expect(() => {
         logger.info('Test', null);
       }).toThrow(TypeError);
     });
 
-    it('应该处理 undefined 数据', () => {
+    it('應該處理 undefined 資料', () => {
       const logger = new Logger();
       const result = logger.info('Test', undefined);
 
       expect(result.message).toBe('Test');
     });
 
-    it('应该处理特殊字符消息', () => {
+    it('應該處理特殊字元訊息', () => {
       const logger = new Logger();
-      const result = logger.info('测试 🎉 <script>alert(1)</script>');
+      const result = logger.info('測試 🎉 <script>alert(1)</script>');
 
-      expect(result.message).toContain('测试');
+      expect(result.message).toContain('測試');
       expect(result.message).toContain('🎉');
     });
 
-    it('应该处理极长消息', () => {
+    it('應該處理極長訊息', () => {
       const logger = new Logger();
       const longMessage = 'A'.repeat(10000);
       const result = logger.info(longMessage);
@@ -908,18 +908,18 @@ describe('Logger System', () => {
       expect(result.message).toHaveLength(10000);
     });
 
-    it('应该处理循环引用（不应崩溃）', () => {
+    it('應該處理迴圈引用（不應崩潰）', () => {
       const logger = new Logger();
       const obj = { name: 'test' };
       obj.self = obj;
 
-      // 应该能处理循环引用或至少不崩溃
+      // 應該能處理迴圈引用或至少不崩潰
       expect(() => {
         logger.info('Test', obj);
       }).not.toThrow();
     });
 
-    it('PerformanceTimer 极短时间', () => {
+    it('PerformanceTimer 極短時間', () => {
       vi.useRealTimers();
       const logger = new Logger();
       const timer = new PerformanceTimer('Fast', logger);
@@ -930,16 +930,16 @@ describe('Logger System', () => {
       vi.useFakeTimers();
     });
 
-    it('无效的 LOG_LEVEL 应该使用默认', () => {
+    it('無效的 LOG_LEVEL 應該使用預設', () => {
       const logger = getLogger({ LOG_LEVEL: 'INVALID' });
 
-      // 应该降级到默认级别（DEBUG for development）
+      // 應該降級到預設級別（DEBUG for development）
       expect(logger.minLevel).toBeDefined();
     });
   });
 
-  describe('性能测试', () => {
-    it('记录1000条日志应该很快', () => {
+  describe('效能測試', () => {
+    it('記錄1000條日誌應該很快', () => {
       vi.useRealTimers();
       const logger = new Logger({ enableConsole: false });
 
@@ -954,7 +954,7 @@ describe('Logger System', () => {
       vi.useFakeTimers();
     });
 
-    it('创建100个子 Logger 应该很快', () => {
+    it('建立100個子 Logger 應該很快', () => {
       vi.useRealTimers();
       const parent = new Logger();
 

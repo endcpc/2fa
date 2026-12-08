@@ -1,15 +1,15 @@
 /**
- * Auth.js 集成测试
+ * Auth.js 整合測試
  *
- * 测试完整的身份验证流程，包括：
- * - 首次设置流程
- * - 登录流程
- * - Token刷新流程
- * - 认证中间件
- * - Rate Limiting集成
- * - Cookie和Authorization Header处理
+ * 測試完整的身份驗證流程，包括：
+ * - 首次設定流程
+ * - 登入流程
+ * - Token重新整理流程
+ * - 認證中介軟體
+ * - Rate Limiting整合
+ * - Cookie和Authorization Header處理
  *
- * 目标覆盖率：70%+
+ * 目標覆蓋率：70%+
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -27,7 +27,7 @@ import {
 // ==================== Mock KV Storage ====================
 
 /**
- * 模拟 Cloudflare KV 存储
+ * 模擬 Cloudflare KV 儲存
  */
 class MockKV {
   constructor() {
@@ -78,10 +78,10 @@ class MockKV {
   }
 }
 
-// ==================== 测试辅助函数 ====================
+// ==================== 測試輔助函式 ====================
 
 /**
- * 创建 Mock Request
+ * 建立 Mock Request
  */
 function createMockRequest({
   method = 'GET',
@@ -119,17 +119,17 @@ function createMockRequest({
 }
 
 /**
- * 创建 Mock Environment
+ * 建立 Mock Environment
  */
 function createMockEnv(kvStore = null) {
   return {
     SECRETS_KV: kvStore || new MockKV(),
-    LOG_LEVEL: 'ERROR' // 减少测试日志噪音
+    LOG_LEVEL: 'ERROR' // 減少測試日誌噪音
   };
 }
 
 /**
- * 从 Response 中提取 Cookie
+ * 從 Response 中提取 Cookie
  */
 function extractCookie(response, cookieName) {
   const setCookieHeader = response.headers.get('Set-Cookie');
@@ -147,7 +147,7 @@ function extractCookie(response, cookieName) {
 }
 
 /**
- * 从 Response 中提取 JSON body
+ * 從 Response 中提取 JSON body
  */
 async function getResponseJson(response) {
   const text = await response.text();
@@ -158,11 +158,11 @@ async function getResponseJson(response) {
   }
 }
 
-// ==================== 测试套件 ====================
+// ==================== 測試套件 ====================
 
 describe('Auth.js Integration Tests', () => {
 
-  describe('首次设置流程集成', () => {
+  describe('首次設定流程整合', () => {
     let kvStore;
     let env;
 
@@ -171,12 +171,12 @@ describe('Auth.js Integration Tests', () => {
       env = createMockEnv(kvStore);
     });
 
-    it('应该检测到需要首次设置', async () => {
+    it('應該檢測到需要首次設定', async () => {
       const setupRequired = await checkIfSetupRequired(env);
       expect(setupRequired).toBe(true);
     });
 
-    it('应该完成首次设置并返回JWT token', async () => {
+    it('應該完成首次設定並返回JWT token', async () => {
       const password = 'SecurePassword123!';
       const request = createMockRequest({
         method: 'POST',
@@ -189,19 +189,19 @@ describe('Auth.js Integration Tests', () => {
 
       const data = await getResponseJson(response);
       expect(data.success).toBe(true);
-      expect(data.message).toContain('设置成功');
+      expect(data.message).toContain('設定成功');
 
-      // 验证密码已保存到KV
+      // 驗證密碼已儲存到KV
       const storedHash = await kvStore.get('user_password');
       expect(storedHash).toBeDefined();
       expect(storedHash).toContain('$'); // salt$hash格式
 
-      // 验证 Cookie 头包含 token
+      // 驗證 Cookie 頭包含 token
       const setCookieHeader = response.headers.get('Set-Cookie');
       expect(setCookieHeader).toBeDefined();
       expect(setCookieHeader).toContain('auth_token=');
 
-      // 验证密码正确 - 通过尝试登录
+      // 驗證密碼正確 - 通過嘗試登入
       const loginRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/login',
@@ -210,18 +210,18 @@ describe('Auth.js Integration Tests', () => {
       const loginResponse = await handleLogin(loginRequest, env);
       expect(loginResponse.status).toBe(200);
 
-      // 验证不再需要设置
+      // 驗證不再需要設定
       const setupRequired = await checkIfSetupRequired(env);
       expect(setupRequired).toBe(false);
     });
 
-    it('应该拒绝弱密码', async () => {
+    it('應該拒絕弱密碼', async () => {
       const weakPasswords = [
         'short',           // 太短
-        'alllowercase1',   // 缺少大写
-        'ALLUPPERCASE1',   // 缺少小写
-        'NoNumbers!',      // 缺少数字
-        'NoSpecial123'     // 缺少特殊字符
+        'alllowercase1',   // 缺少大寫
+        'ALLUPPERCASE1',   // 缺少小寫
+        'NoNumbers!',      // 缺少數字
+        'NoSpecial123'     // 缺少特殊字元
       ];
 
       for (const password of weakPasswords) {
@@ -240,8 +240,8 @@ describe('Auth.js Integration Tests', () => {
       }
     });
 
-    it('应该在已设置后拒绝重复设置', async () => {
-      // 第一次设置
+    it('應該在已設定後拒絕重複設定', async () => {
+      // 第一次設定
       const password1 = 'FirstPassword123!';
       const request1 = createMockRequest({
         method: 'POST',
@@ -250,7 +250,7 @@ describe('Auth.js Integration Tests', () => {
       });
       await handleFirstTimeSetup(request1, env);
 
-      // 尝试再次设置
+      // 嘗試再次設定
       const password2 = 'SecondPassword456!';
       const request2 = createMockRequest({
         method: 'POST',
@@ -266,7 +266,7 @@ describe('Auth.js Integration Tests', () => {
     });
   });
 
-  describe('登录流程集成', () => {
+  describe('登入流程整合', () => {
     let kvStore;
     let env;
     const testPassword = 'TestPassword123!';
@@ -275,7 +275,7 @@ describe('Auth.js Integration Tests', () => {
       kvStore = new MockKV();
       env = createMockEnv(kvStore);
 
-      // 预先通过首次设置来配置密码
+      // 預先通過首次設定來設定密碼
       const setupRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/setup',
@@ -284,7 +284,7 @@ describe('Auth.js Integration Tests', () => {
       await handleFirstTimeSetup(setupRequest, env);
     });
 
-    it('应该使用正确密码成功登录并返回HttpOnly cookie', async () => {
+    it('應該使用正確密碼成功登入並返回HttpOnly cookie', async () => {
       const request = createMockRequest({
         method: 'POST',
         pathname: '/api/login',
@@ -297,7 +297,7 @@ describe('Auth.js Integration Tests', () => {
       const data = await getResponseJson(response);
       expect(data.success).toBe(true);
 
-      // 验证 Cookie
+      // 驗證 Cookie
       const setCookieHeader = response.headers.get('Set-Cookie');
       expect(setCookieHeader).toBeDefined();
       expect(setCookieHeader).toContain('auth_token=');
@@ -305,7 +305,7 @@ describe('Auth.js Integration Tests', () => {
       expect(setCookieHeader).toContain('Secure');
       expect(setCookieHeader).toContain('SameSite=Strict');
 
-      // 验证 token 有效 - 通过使用它访问受保护资源
+      // 驗證 token 有效 - 通過使用它訪問受保護資源
       const tokenMatch = setCookieHeader.match(/auth_token=([^;]+)/);
       const token = tokenMatch ? tokenMatch[1] : null;
       expect(token).toBeDefined();
@@ -318,7 +318,7 @@ describe('Auth.js Integration Tests', () => {
       expect(isAuthorized).toBe(true);
     });
 
-    it('应该拒绝错误密码', async () => {
+    it('應該拒絕錯誤密碼', async () => {
       const wrongPassword = 'WrongPassword123!';
       const request = createMockRequest({
         method: 'POST',
@@ -330,10 +330,10 @@ describe('Auth.js Integration Tests', () => {
       expect(response.status).toBe(401);
 
       const data = await getResponseJson(response);
-      expect(data.message).toContain('密码错误');
+      expect(data.message).toContain('密碼錯誤');
     });
 
-    it('应该拒绝缺少密码的请求', async () => {
+    it('應該拒絕缺少密碼的請求', async () => {
       const request = createMockRequest({
         method: 'POST',
         pathname: '/api/login',
@@ -344,14 +344,14 @@ describe('Auth.js Integration Tests', () => {
       expect(response.status).toBe(400);
 
       const data = await getResponseJson(response);
-      expect(data.message).toContain('密码');
+      expect(data.message).toContain('密碼');
     });
 
-    it('应该在多次失败后触发 rate limiting', async () => {
-      // 清空 rate limit 计数器
+    it('應該在多次失敗後觸發 rate limiting', async () => {
+      // 清空 rate limit 計數器
       const clientIP = '127.0.0.1';
 
-      // 尝试6次错误登录（rate limit是5次/分钟）
+      // 嘗試6次錯誤登入（rate limit是5次/分鐘）
       for (let i = 0; i < 6; i++) {
         const request = createMockRequest({
           method: 'POST',
@@ -365,19 +365,19 @@ describe('Auth.js Integration Tests', () => {
         const response = await handleLogin(request, env);
 
         if (i < 5) {
-          // 前5次应该返回401（密码错误）
+          // 前5次應該返回401（密碼錯誤）
           expect(response.status).toBe(401);
         } else {
-          // 第6次应该被 rate limit 阻止
+          // 第6次應該被 rate limit 阻止
           expect(response.status).toBe(429);
           const data = await getResponseJson(response);
-          expect(data.error).toContain('请求过于频繁');
+          expect(data.error).toContain('請求過於頻繁');
         }
       }
     });
   });
 
-  describe('认证中间件集成 (verifyAuth)', () => {
+  describe('認證中介軟體整合 (verifyAuth)', () => {
     let kvStore;
     let env;
     const testPassword = 'TestPassword123!';
@@ -387,7 +387,7 @@ describe('Auth.js Integration Tests', () => {
       kvStore = new MockKV();
       env = createMockEnv(kvStore);
 
-      // 预先通过首次设置来配置密码
+      // 預先通過首次設定來設定密碼
       const setupRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/setup',
@@ -395,7 +395,7 @@ describe('Auth.js Integration Tests', () => {
       });
       await handleFirstTimeSetup(setupRequest, env);
 
-      // 通过登录获取有效 token
+      // 通過登入取得有效 token
       const loginRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/login',
@@ -403,13 +403,13 @@ describe('Auth.js Integration Tests', () => {
       });
       const loginResponse = await handleLogin(loginRequest, env);
       const loginData = await getResponseJson(loginResponse);
-      // 从 Cookie 头提取 token
+      // 從 Cookie 頭提取 token
       const setCookieHeader = loginResponse.headers.get('Set-Cookie');
       const tokenMatch = setCookieHeader?.match(/auth_token=([^;]+)/);
       validToken = tokenMatch ? tokenMatch[1] : null;
     });
 
-    it('应该接受有效的 Cookie token', async () => {
+    it('應該接受有效的 Cookie token', async () => {
       const request = createMockRequest({
         pathname: '/api/secrets',
         cookies: { auth_token: validToken }
@@ -419,7 +419,7 @@ describe('Auth.js Integration Tests', () => {
       expect(isAuthorized).toBe(true);
     });
 
-    it('应该接受有效的 Authorization header token', async () => {
+    it('應該接受有效的 Authorization header token', async () => {
       const request = createMockRequest({
         pathname: '/api/secrets',
         headers: {
@@ -431,8 +431,8 @@ describe('Auth.js Integration Tests', () => {
       expect(isAuthorized).toBe(true);
     });
 
-    it('应该拒绝过期或无效的 token', async () => {
-      // 使用明显无效的token格式
+    it('應該拒絕過期或無效的 token', async () => {
+      // 使用明顯無效的token格式
       const invalidToken = 'invalid.token.signature';
 
       const request = createMockRequest({
@@ -444,7 +444,7 @@ describe('Auth.js Integration Tests', () => {
       expect(isAuthorized).toBe(false);
     });
 
-    it('应该拒绝缺少 token 的请求', async () => {
+    it('應該拒絕缺少 token 的請求', async () => {
       const request = createMockRequest({
         pathname: '/api/secrets'
         // No cookies or Authorization header
@@ -454,12 +454,12 @@ describe('Auth.js Integration Tests', () => {
       expect(isAuthorized).toBe(false);
     });
 
-    it('应该拒绝格式错误的 token', async () => {
+    it('應該拒絕格式錯誤的 token', async () => {
       const malformedTokens = [
         'not-a-jwt',
-        'header.payload', // 缺少签名
+        'header.payload', // 缺少簽名
         'a.b.c.d', // 太多部分
-        '', // 空字符串
+        '', // 空字串
       ];
 
       for (const token of malformedTokens) {
@@ -474,7 +474,7 @@ describe('Auth.js Integration Tests', () => {
     });
   });
 
-  describe('Token 刷新流程集成', () => {
+  describe('Token 重新整理流程整合', () => {
     let kvStore;
     let env;
     const testPassword = 'TestPassword123!';
@@ -484,7 +484,7 @@ describe('Auth.js Integration Tests', () => {
       kvStore = new MockKV();
       env = createMockEnv(kvStore);
 
-      // 预先通过首次设置来配置密码
+      // 預先通過首次設定來設定密碼
       const setupRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/setup',
@@ -492,7 +492,7 @@ describe('Auth.js Integration Tests', () => {
       });
       await handleFirstTimeSetup(setupRequest, env);
 
-      // 通过登录获取有效 token
+      // 通過登入取得有效 token
       const loginRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/login',
@@ -500,13 +500,13 @@ describe('Auth.js Integration Tests', () => {
       });
       const loginResponse = await handleLogin(loginRequest, env);
       const loginData = await getResponseJson(loginResponse);
-      // 从 Cookie 头提取 token
+      // 從 Cookie 頭提取 token
       const setCookieHeader = loginResponse.headers.get('Set-Cookie');
       const tokenMatch = setCookieHeader?.match(/auth_token=([^;]+)/);
       validToken = tokenMatch ? tokenMatch[1] : null;
     });
 
-    it('应该使用有效 token 刷新并获得新 token', async () => {
+    it('應該使用有效 token 重新整理並獲得新 token', async () => {
       const request = createMockRequest({
         method: 'POST',
         pathname: '/api/refresh-token',
@@ -519,9 +519,9 @@ describe('Auth.js Integration Tests', () => {
       const data = await getResponseJson(response);
       expect(data.success).toBe(true);
       expect(data.token).toBeDefined();
-      expect(data.token).not.toBe(validToken); // 新token应该不同
+      expect(data.token).not.toBe(validToken); // 新token應該不同
 
-      // 验证新 token 有效 - 通过使用它访问受保护资源
+      // 驗證新 token 有效 - 通過使用它訪問受保護資源
       const authRequest = createMockRequest({
         pathname: '/api/secrets',
         cookies: { auth_token: data.token }
@@ -530,8 +530,8 @@ describe('Auth.js Integration Tests', () => {
       expect(isAuthorized).toBe(true);
     });
 
-    it('应该拒绝无效 token 的刷新', async () => {
-      // 使用无效token
+    it('應該拒絕無效 token 的重新整理', async () => {
+      // 使用無效token
       const invalidToken = 'invalid.token.here';
 
       const request = createMockRequest({
@@ -547,7 +547,7 @@ describe('Auth.js Integration Tests', () => {
       expect(data.message).toContain('JWT');
     });
 
-    it('应该拒绝缺少 token 的刷新请求', async () => {
+    it('應該拒絕缺少 token 的重新整理請求', async () => {
       const request = createMockRequest({
         method: 'POST',
         pathname: '/api/refresh-token'
@@ -558,10 +558,10 @@ describe('Auth.js Integration Tests', () => {
       expect(response.status).toBe(401);
 
       const data = await getResponseJson(response);
-      expect(data.message).toContain('认证');
+      expect(data.message).toContain('認證');
     });
 
-    it('应该刷新后的 token 包含新的过期时间', async () => {
+    it('應該重新整理後的 token 包含新的過期時間', async () => {
       const request = createMockRequest({
         method: 'POST',
         pathname: '/api/refresh-token',
@@ -572,16 +572,16 @@ describe('Auth.js Integration Tests', () => {
       const data = await getResponseJson(response);
       const newToken = data.token;
 
-      // 解析新 token 的过期时间
+      // 解析新 token 的過期時間
       const parts = newToken.split('.');
       const payload = JSON.parse(atob(parts[1]));
 
-      // 验证新的过期时间应该在未来
-      const expiryTime = payload.exp * 1000; // 转为毫秒
+      // 驗證新的過期時間應該在未來
+      const expiryTime = payload.exp * 1000; // 轉為毫秒
       const now = Date.now();
       expect(expiryTime).toBeGreaterThan(now);
 
-      // 验证过期时间约为30天后
+      // 驗證過期時間約為30天后
       const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
       const timeDiff = expiryTime - now;
       expect(timeDiff).toBeGreaterThan(thirtyDaysMs * 0.9); // 至少27天
@@ -589,8 +589,8 @@ describe('Auth.js Integration Tests', () => {
     });
   });
 
-  describe('退出登录流程集成', () => {
-    it('同源退出请求应该清除认证 Cookie', async () => {
+  describe('退出登入流程整合', () => {
+    it('同源退出請求應該清除認證 Cookie', async () => {
       const request = createMockRequest({
         method: 'POST',
         pathname: '/api/logout',
@@ -610,7 +610,7 @@ describe('Auth.js Integration Tests', () => {
       expect(response.headers.get('Set-Cookie')).toContain('Max-Age=0');
     });
 
-    it('缺少同源 AJAX 标记的退出请求应该被拒绝', async () => {
+    it('缺少同源 AJAX 標記的退出請求應該被拒絕', async () => {
       const request = createMockRequest({
         method: 'POST',
         pathname: '/api/logout'
@@ -623,7 +623,7 @@ describe('Auth.js Integration Tests', () => {
       expect(response.headers.get('Set-Cookie')).toBeNull();
     });
 
-    it('未配置 KV 时仍应允许退出登录（限流降级为放行）', async () => {
+    it('未設定 KV 時仍應允許退出登入（限流降級為放行）', async () => {
       const request = createMockRequest({
         method: 'POST',
         pathname: '/api/logout',
@@ -633,7 +633,7 @@ describe('Auth.js Integration Tests', () => {
         }
       });
 
-      // env 未传 / SECRETS_KV 未绑定时，限流应跳过而不是抛错
+      // env 未傳 / SECRETS_KV 未繫結時，限流應跳過而不是拋錯
       const response = await handleLogout(request, {});
 
       expect(response.status).toBe(200);
@@ -641,8 +641,8 @@ describe('Auth.js Integration Tests', () => {
     });
   });
 
-  describe('路由认证集成 (requiresAuth)', () => {
-    it('应该正确识别公开路由', () => {
+  describe('路由認證整合 (requiresAuth)', () => {
+    it('應該正確識別公開路由', () => {
       const publicRoutes = [
         '/',
         '/api/login',
@@ -663,7 +663,7 @@ describe('Auth.js Integration Tests', () => {
       }
     });
 
-    it('应该正确识别受保护路由', () => {
+    it('應該正確識別受保護路由', () => {
       const protectedRoutes = [
         '/api/secrets',
         '/api/secrets/123',
@@ -681,43 +681,43 @@ describe('Auth.js Integration Tests', () => {
     });
   });
 
-  describe('未授权响应集成 (createUnauthorizedResponse)', () => {
-    it('应该返回标准的401响应', async () => {
+  describe('未授權回應整合 (createUnauthorizedResponse)', () => {
+    it('應該返回標準的401回應', async () => {
       const request = createMockRequest({ pathname: '/api/secrets' });
       const response = createUnauthorizedResponse(null, request);
 
       expect(response.status).toBe(401);
 
       const data = await getResponseJson(response);
-      expect(data.error).toContain('身份验证失败');
+      expect(data.error).toContain('身份驗證失敗');
     });
 
-    it('应该支持自定义错误消息', async () => {
-      const customMessage = '自定义认证错误';
+    it('應該支援自定義錯誤訊息', async () => {
+      const customMessage = '自定義認證錯誤';
       const request = createMockRequest({ pathname: '/api/secrets' });
       const response = createUnauthorizedResponse(customMessage, request);
 
       expect(response.status).toBe(401);
 
       const data = await getResponseJson(response);
-      expect(data.error).toContain('身份验证失败');
+      expect(data.error).toContain('身份驗證失敗');
       expect(data.message).toBe(customMessage);
     });
 
-    it('应该包含安全响应头', () => {
+    it('應該包含安全回應頭', () => {
       const request = createMockRequest({ pathname: '/api/secrets' });
       const response = createUnauthorizedResponse(null, request);
 
-      // 验证 CORS headers
+      // 驗證 CORS headers
       expect(response.headers.get('Access-Control-Allow-Origin')).toBeDefined();
       expect(response.headers.get('Access-Control-Allow-Methods')).toBeDefined();
 
-      // 验证内容类型
+      // 驗證內容類型
       expect(response.headers.get('Content-Type')).toContain('application/json');
     });
   });
 
-  describe('完整认证流程端到端测试', () => {
+  describe('完整認證流程端到端測試', () => {
     let kvStore;
     let env;
     const testPassword = 'EndToEndTest123!';
@@ -727,8 +727,8 @@ describe('Auth.js Integration Tests', () => {
       env = createMockEnv(kvStore);
     });
 
-    it('完整流程：首次设置 → 登录 → 访问受保护资源 → 刷新token', async () => {
-      // Step 1: 首次设置
+    it('完整流程：首次設定 → 登入 → 訪問受保護資源 → 重新整理token', async () => {
+      // Step 1: 首次設定
       const setupRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/setup',
@@ -738,7 +738,7 @@ describe('Auth.js Integration Tests', () => {
       const setupResponse = await handleFirstTimeSetup(setupRequest, env);
       expect(setupResponse.status).toBe(200);
 
-      // Step 2: 登录
+      // Step 2: 登入
       const loginRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/login',
@@ -754,7 +754,7 @@ describe('Auth.js Integration Tests', () => {
       const token = tokenMatch ? tokenMatch[1] : null;
       expect(token).toBeDefined();
 
-      // Step 3: 使用 token 访问受保护资源
+      // Step 3: 使用 token 訪問受保護資源
       const authRequest = createMockRequest({
         pathname: '/api/secrets',
         cookies: { auth_token: token }
@@ -763,7 +763,7 @@ describe('Auth.js Integration Tests', () => {
       const isAuthorized = await verifyAuth(authRequest, env);
       expect(isAuthorized).toBe(true);
 
-      // Step 4: 刷新 token
+      // Step 4: 重新整理 token
       const refreshRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/refresh-token',
@@ -776,7 +776,7 @@ describe('Auth.js Integration Tests', () => {
       const refreshData = await getResponseJson(refreshResponse);
       const newToken = refreshData.token;
 
-      // Step 5: 使用新 token 访问受保护资源
+      // Step 5: 使用新 token 訪問受保護資源
       const newAuthRequest = createMockRequest({
         pathname: '/api/secrets',
         cookies: { auth_token: newToken }
@@ -786,8 +786,8 @@ describe('Auth.js Integration Tests', () => {
       expect(isStillAuthorized).toBe(true);
     });
 
-    it('完整流程：登录失败 → Rate Limiting → 等待 → 成功登录', async () => {
-      // 预先通过首次设置来配置密码
+    it('完整流程：登入失敗 → Rate Limiting → 等待 → 成功登入', async () => {
+      // 預先通過首次設定來設定密碼
       const setupRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/setup',
@@ -797,7 +797,7 @@ describe('Auth.js Integration Tests', () => {
 
       const clientIP = '192.168.1.100';
 
-      // Step 1: 连续5次错误登录
+      // Step 1: 連續5次錯誤登入
       for (let i = 0; i < 5; i++) {
         const request = createMockRequest({
           method: 'POST',
@@ -810,7 +810,7 @@ describe('Auth.js Integration Tests', () => {
         expect(response.status).toBe(401);
       }
 
-      // Step 2: 第6次应该被 rate limit
+      // Step 2: 第6次應該被 rate limit
       const rateLimitedRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/login',
@@ -821,12 +821,12 @@ describe('Auth.js Integration Tests', () => {
       const rateLimitedResponse = await handleLogin(rateLimitedRequest, env);
       expect(rateLimitedResponse.status).toBe(429);
 
-      // Step 3: 清空 rate limit 计数器（模拟时间过去）
-      // 清理两个版本的 rate limit 数据（固定窗口和滑动窗口）
-      await kvStore.delete(`ratelimit:${clientIP}`);      // v1 固定窗口
-      await kvStore.delete(`ratelimit:v2:${clientIP}`);   // v2 滑动窗口
+      // Step 3: 清空 rate limit 計數器（模擬時間過去）
+      // 清理兩個版本的 rate limit 資料（固定視窗和滑動視窗）
+      await kvStore.delete(`ratelimit:${clientIP}`);      // v1 固定視窗
+      await kvStore.delete(`ratelimit:v2:${clientIP}`);   // v2 滑動視窗
 
-      // Step 4: 使用正确密码登录
+      // Step 4: 使用正確密碼登入
       const successRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/login',
@@ -843,7 +843,7 @@ describe('Auth.js Integration Tests', () => {
     });
   });
 
-  describe('边界条件和错误处理', () => {
+  describe('邊界條件和錯誤處理', () => {
     let kvStore;
     let env;
 
@@ -852,8 +852,8 @@ describe('Auth.js Integration Tests', () => {
       env = createMockEnv(kvStore);
     });
 
-    it('应该处理KV存储失败', async () => {
-      // 模拟KV存储失败
+    it('應該處理KV儲存失敗', async () => {
+      // 模擬KV儲存失敗
       const mockEnv = {
         SECRETS_KV: {
           get: vi.fn().mockRejectedValue(new Error('KV Storage Error'))
@@ -861,21 +861,21 @@ describe('Auth.js Integration Tests', () => {
         LOG_LEVEL: 'ERROR'
       };
 
-      // checkIfSetupRequired应该安全处理KV失败
+      // checkIfSetupRequired應該安全處理KV失敗
       let isSetupRequired;
       try {
         isSetupRequired = await checkIfSetupRequired(mockEnv);
       } catch (error) {
-        // 如果抛出错误，这也是可以接受的行为
+        // 如果丟擲錯誤，這也是可以接受的行為
         isSetupRequired = true;
       }
 
-      // 应该假设需要设置（安全默认）或抛出错误
+      // 應該假設需要設定（安全預設）或丟擲錯誤
       expect(isSetupRequired).toBe(true);
     });
 
-    it('应该处理密码哈希验证失败', async () => {
-      // 存储一个无效的哈希格式
+    it('應該處理密碼雜湊驗證失敗', async () => {
+      // 儲存一個無效的雜湊格式
       await kvStore.put('user_password', 'invalid-hash-format');
 
       const request = createMockRequest({
@@ -885,12 +885,12 @@ describe('Auth.js Integration Tests', () => {
       });
 
       const response = await handleLogin(request, env);
-      // 无效哈希格式会导致验证失败，返回401或500
+      // 無效雜湊格式會導致驗證失敗，返回401或500
       expect([401, 500]).toContain(response.status);
     });
 
-    it('应该处理JWT验证中的各种异常', async () => {
-      // 先设置有效密码
+    it('應該處理JWT驗證中的各種異常', async () => {
+      // 先設定有效密碼
       const setupRequest = createMockRequest({
         method: 'POST',
         pathname: '/api/setup',
@@ -917,7 +917,7 @@ describe('Auth.js Integration Tests', () => {
       }
     });
 
-    it('应该处理JSON解析错误', async () => {
+    it('應該處理JSON解析錯誤', async () => {
       const request = new Request('https://example.com/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -925,14 +925,14 @@ describe('Auth.js Integration Tests', () => {
       });
 
       const response = await handleLogin(request, env);
-      // JSON解析错误可能返回400或500
+      // JSON解析錯誤可能返回400或500
       expect([400, 500]).toContain(response.status);
 
       const data = await getResponseJson(response);
       expect(data.error).toBeDefined();
     });
 
-    it('handleFirstTimeSetup 应该在 KV 未绑定时返回明确提示', async () => {
+    it('handleFirstTimeSetup 應該在 KV 未繫結時返回明確提示', async () => {
       const envWithoutKV = { LOG_LEVEL: 'ERROR' };
       const request = createMockRequest({
         method: 'POST',
@@ -944,11 +944,11 @@ describe('Auth.js Integration Tests', () => {
       expect(response.status).toBe(500);
 
       const data = await getResponseJson(response);
-      expect(data.message).toContain('KV 存储未绑定');
+      expect(data.message).toContain('KV 儲存未繫結');
     });
 
-    it('handleFirstTimeSetup 在请求体为 null 时不应误报为 KV 未绑定', async () => {
-      // 发送无 body 的请求，解构会抛 TypeError，但 KV 已绑定，不应误判
+    it('handleFirstTimeSetup 在請求體為 null 時不應誤報為 KV 未繫結', async () => {
+      // 傳送無 body 的請求，解構會拋 TypeError，但 KV 已繫結，不應誤判
       const request = new Request('https://example.com/api/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -959,12 +959,12 @@ describe('Auth.js Integration Tests', () => {
       expect(response.status).toBe(500);
 
       const data = await getResponseJson(response);
-      // 不应包含 KV 相关的错误提示
-      expect(data.message).not.toContain('KV 存储未绑定');
+      // 不應包含 KV 相關的錯誤提示
+      expect(data.message).not.toContain('KV 儲存未繫結');
     });
 
-    it('handleFirstTimeSetup 未知错误不应暴露 error.message 细节', async () => {
-      // 用 null body 触发 TypeError 类的未知错误
+    it('handleFirstTimeSetup 未知錯誤不應暴露 error.message 細節', async () => {
+      // 用 null body 觸發 TypeError 類的未知錯誤
       const request = new Request('https://example.com/api/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -975,8 +975,8 @@ describe('Auth.js Integration Tests', () => {
       expect(response.status).toBe(500);
 
       const data = await getResponseJson(response);
-      // 错误消息应该是通用的，不包含内部实现细节
-      expect(data.message).toBe('处理设置请求时发生错误');
+      // 錯誤訊息應該是通用的，不包含內部實現細節
+      expect(data.message).toBe('處理設定請求時發生錯誤');
     });
   });
 });

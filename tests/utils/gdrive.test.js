@@ -302,7 +302,7 @@ describe('Google Drive Utils', () => {
 		expect(result.failCount).toBe(1);
 
 		const status = await getGoogleDriveStatus(env, created.id);
-		expect(status.lastError.error).toContain('未授权');
+		expect(status.lastError.error).toContain('未授權');
 	});
 
 	it('should preserve existing Google Drive refresh token during reauthorization when provider omits it', async () => {
@@ -399,8 +399,8 @@ describe('Google Drive Utils', () => {
 		expect(result.failCount).toBe(1);
 
 		const status = await getGoogleDriveStatus(env, created.id);
-		expect(status.lastError.error).toContain('Google Drive 已授权');
+		expect(status.lastError.error).toContain('Google Drive 已授權');
 		expect(status.lastError.error).toContain('drive.file');
-		expect(status.lastError.error).toContain('重新授权');
+		expect(status.lastError.error).toContain('重新授權');
 	});
 });

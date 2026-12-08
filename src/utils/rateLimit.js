@@ -2,47 +2,47 @@ import { getSecurityHeaders } from './security.js';
 import { getLogger } from './logger.js';
 
 /**
- * Rate Limiting 工具模块 V2 - 滑动窗口算法
- * 基于 Cloudflare KV 实现的请求频率限制
+ * Rate Limiting 工具模組 V2 - 滑動視窗演算法
+ * 基於 Cloudflare KV 實現的請求頻率限制
  *
- * 🎯 解决问题：
- * - 消除固定窗口的窗口边界效应
- * - 防止攻击者利用窗口切换时机突发大量请求
+ * 🎯 解決問題：
+ * - 消除固定視窗的視窗邊界效應
+ * - 防止攻擊者利用視窗切換時機突發大量請求
  *
- * 🔧 算法：滑动窗口 (Sliding Window)
+ * 🔧 演算法：滑動視窗 (Sliding Window)
  *
  * 工作原理：
- * 1. 存储每个请求的精确时间戳（数组形式）
- * 2. 每次检查时，过滤掉窗口外的旧时间戳
- * 3. 计算窗口内的有效请求数
- * 4. 如果超过限制，拒绝请求
+ * 1. 儲存每個請求的精確時間戳（陣列形式）
+ * 2. 每次檢查時，過濾掉視窗外的舊時間戳
+ * 3. 計算視窗內的有效請求數
+ * 4. 如果超過限制，拒絕請求
  *
- * 优点：
- * ✅ 无窗口边界效应，真正的滑动窗口
- * ✅ 精确的速率控制
- * ✅ 更好的用户体验（不会因窗口切换突然重置）
- * ✅ 有效防止突发攻击
+ * 優點：
+ * ✅ 無視窗邊界效應，真正的滑動視窗
+ * ✅ 精確的速率控制
+ * ✅ 更好的使用者體驗（不會因視窗切換突然重置）
+ * ✅ 有效防止突發攻擊
  *
- * 性能优化：
- * ✅ 自动清理过期时间戳，控制存储大小
- * ✅ 单次 KV 操作，减少延迟
- * ✅ 时间戳数组限制最大长度
- * ✅ 使用 expirationTtl 自动清理过期数据
+ * 效能最佳化：
+ * ✅ 自動清理過期時間戳，控制儲存大小
+ * ✅ 單次 KV 操作，減少延遲
+ * ✅ 時間戳陣列限制最大長度
+ * ✅ 使用 expirationTtl 自動清理過期資料
  *
- * 对比固定窗口：
- * - 存储成本：略高（存储时间戳数组 vs 单个计数）
- * - 计算成本：略高（过滤数组 vs 简单计数）
- * - 安全性：显著提升（无窗口边界漏洞）
- * - 用户体验：更好（平滑的限流）
+ * 對比固定視窗：
+ * - 儲存成本：略高（儲存時間戳陣列 vs 單個計數）
+ * - 計算成本：略高（過濾陣列 vs 簡單計數）
+ * - 安全性：顯著提升（無視窗邊界漏洞）
+ * - 使用者體驗：更好（平滑的限流）
  */
 
 /**
- * 检查是否超过速率限制（滑动窗口算法）
- * @param {string} key - 限流键（如 IP 地址、用户 ID）
- * @param {Object} env - 环境变量对象
- * @param {Object} options - 配置选项
- * @param {number} options.maxAttempts - 时间窗口内最大请求次数
- * @param {number} options.windowSeconds - 时间窗口大小（秒）
+ * 檢查是否超過速率限制（滑動視窗演算法）
+ * @param {string} key - 限流鍵（如 IP 地址、使用者 ID）
+ * @param {Object} env - 環境變數物件
+ * @param {Object} options - 設定選項
+ * @param {number} options.maxAttempts - 時間視窗內最大請求次數
+ * @param {number} options.windowSeconds - 時間視窗大小（秒）
  * @returns {Promise<{allowed: boolean, remaining: number, resetAt: number, limit: number, algorithm: string}>}
  */
 export async function checkRateLimitSlidingWindow(key, env, options = {}) {
@@ -55,19 +55,19 @@ export async function checkRateLimitSlidingWindow(key, env, options = {}) {
 	const windowStart = now - windowMs;
 
 	try {
-		// 获取当前限流数据
+		// 取得當前限流資料
 		const data = await env.SECRETS_KV.get(rateLimitKey, 'json');
 
-		// 初始化或获取时间戳数组
+		// 初始化或取得時間戳陣列
 		let timestamps = [];
 		if (data && Array.isArray(data.timestamps)) {
-			// 过滤掉窗口外的旧时间戳（滑动窗口的核心）
+			// 過濾掉視窗外的舊時間戳（滑動視窗的核心）
 			timestamps = data.timestamps.filter((ts) => ts > windowStart);
 		}
 
-		// 检查是否超过限制
+		// 檢查是否超過限制
 		if (timestamps.length >= maxAttempts) {
-			logger.warn('速率限制超出（滑动窗口）', {
+			logger.warn('速率限制超出（滑動視窗）', {
 				key,
 				count: timestamps.length,
 				maxAttempts,
@@ -76,7 +76,7 @@ export async function checkRateLimitSlidingWindow(key, env, options = {}) {
 				newestRequest: new Date(timestamps[timestamps.length - 1]).toISOString(),
 			});
 
-			// 计算最早的请求何时过期（即何时可以再次请求）
+			// 計算最早的請求何時過期（即何時可以再次請求）
 			const oldestTimestamp = timestamps[0];
 			const resetAt = oldestTimestamp + windowMs;
 
@@ -89,17 +89,17 @@ export async function checkRateLimitSlidingWindow(key, env, options = {}) {
 			};
 		}
 
-		// 添加当前请求时间戳
+		// 添加當前請求時間戳
 		timestamps.push(now);
 
-		// 性能优化：限制数组最大长度，防止无限增长
-		// 只保留最近的 maxAttempts * 2 个时间戳（足够判断 + 历史记录）
+		// 效能最佳化：限制陣列最大長度，防止無限增長
+		// 只保留最近的 maxAttempts * 2 個時間戳（足夠判斷 + 歷史記錄）
 		const maxStoredTimestamps = Math.max(maxAttempts * 2, 20);
 		if (timestamps.length > maxStoredTimestamps) {
 			timestamps = timestamps.slice(-maxStoredTimestamps);
 		}
 
-		// 保存更新后的时间戳数组
+		// 儲存更新後的時間戳陣列
 		await env.SECRETS_KV.put(
 			rateLimitKey,
 			JSON.stringify({
@@ -107,12 +107,12 @@ export async function checkRateLimitSlidingWindow(key, env, options = {}) {
 				lastUpdate: now,
 			}),
 			{
-				// 过期时间设置为窗口大小 + 缓冲时间
+				// 過期時間設定為視窗大小 + 緩衝時間
 				expirationTtl: windowSeconds + 60,
 			},
 		);
 
-		// 计算下一次重置时间（最早的请求过期的时间）
+		// 計算下一次重置時間（最早的請求過期的時間）
 		const oldestTimestamp = timestamps[0];
 		const resetAt = oldestTimestamp + windowMs;
 
@@ -125,7 +125,7 @@ export async function checkRateLimitSlidingWindow(key, env, options = {}) {
 		};
 	} catch (error) {
 		logger.error(
-			'速率限制检查失败（滑动窗口）',
+			'速率限制檢查失敗（滑動視窗）',
 			{
 				key,
 				errorMessage: error.message,
@@ -133,7 +133,7 @@ export async function checkRateLimitSlidingWindow(key, env, options = {}) {
 			error,
 		);
 
-		// 失败时允许请求（fail open）
+		// 失敗時允許請求（fail open）
 		return {
 			allowed: true,
 			remaining: maxAttempts,
@@ -145,30 +145,30 @@ export async function checkRateLimitSlidingWindow(key, env, options = {}) {
 }
 
 /**
- * 检查是否超过速率限制（自动选择算法）
- * 默认使用滑动窗口算法，可选降级到固定窗口
- * @param {string} key - 限流键
- * @param {Object} env - 环境变量对象
- * @param {Object} options - 配置选项
- * @param {string} options.algorithm - 算法选择 ('sliding-window' | 'fixed-window')
+ * 檢查是否超過速率限制（自動選擇演算法）
+ * 預設使用滑動視窗演算法，可選降級到固定視窗
+ * @param {string} key - 限流鍵
+ * @param {Object} env - 環境變數物件
+ * @param {Object} options - 設定選項
+ * @param {string} options.algorithm - 演算法選擇 ('sliding-window' | 'fixed-window')
  * @returns {Promise<{allowed: boolean, remaining: number, resetAt: number, limit: number}>}
  */
 export async function checkRateLimit(key, env, options = {}) {
-	const algorithm = options.algorithm || 'sliding-window'; // 默认使用滑动窗口
+	const algorithm = options.algorithm || 'sliding-window'; // 預設使用滑動視窗
 
 	if (algorithm === 'sliding-window') {
 		return checkRateLimitSlidingWindow(key, env, options);
 	} else {
-		// 固定窗口实现（向后兼容）
+		// 固定視窗實現（向後相容）
 		return checkRateLimitFixedWindow(key, env, options);
 	}
 }
 
 /**
- * 检查是否超过速率限制（固定窗口算法 - 向后兼容）
- * @param {string} key - 限流键
- * @param {Object} env - 环境变量对象
- * @param {Object} options - 配置选项
+ * 檢查是否超過速率限制（固定視窗演算法 - 向後相容）
+ * @param {string} key - 限流鍵
+ * @param {Object} env - 環境變數物件
+ * @param {Object} options - 設定選項
  * @returns {Promise<{allowed: boolean, remaining: number, resetAt: number, limit: number}>}
  */
 async function checkRateLimitFixedWindow(key, env, options = {}) {
@@ -204,7 +204,7 @@ async function checkRateLimitFixedWindow(key, env, options = {}) {
 		}
 
 		if (data.count >= maxAttempts) {
-			logger.warn('速率限制超出（固定窗口）', {
+			logger.warn('速率限制超出（固定視窗）', {
 				key,
 				count: data.count,
 				maxAttempts,
@@ -234,7 +234,7 @@ async function checkRateLimitFixedWindow(key, env, options = {}) {
 		};
 	} catch (error) {
 		logger.error(
-			'速率限制检查失败（固定窗口）',
+			'速率限制檢查失敗（固定視窗）',
 			{
 				key,
 				errorMessage: error.message,
@@ -253,24 +253,24 @@ async function checkRateLimitFixedWindow(key, env, options = {}) {
 }
 
 /**
- * 重置指定键的速率限制
- * @param {string} key - 限流键
- * @param {Object} env - 环境变量对象
+ * 重置指定鍵的速率限制
+ * @param {string} key - 限流鍵
+ * @param {Object} env - 環境變數物件
  * @returns {Promise<void>}
  */
 export async function resetRateLimit(key, env) {
 	const logger = getLogger(env);
 
 	try {
-		// 清理两个版本的数据
+		// 清理兩個版本的資料
 		await Promise.all([
-			env.SECRETS_KV.delete(`ratelimit:${key}`), // v1 固定窗口
-			env.SECRETS_KV.delete(`ratelimit:v2:${key}`), // v2 滑动窗口
+			env.SECRETS_KV.delete(`ratelimit:${key}`), // v1 固定視窗
+			env.SECRETS_KV.delete(`ratelimit:v2:${key}`), // v2 滑動視窗
 		]);
 		logger.info('速率限制已重置', { key });
 	} catch (error) {
 		logger.error(
-			'重置速率限制失败',
+			'重置速率限制失敗',
 			{
 				key,
 				errorMessage: error.message,
@@ -281,14 +281,14 @@ export async function resetRateLimit(key, env) {
 }
 
 /**
- * 获取速率限制信息（不增加计数）
- * @param {string} key - 限流键
- * @param {Object} env - 环境变量对象
- * @param {Object|number} optionsOrMaxAttempts - 配置选项或最大尝试次数（向后兼容）
+ * 取得速率限制資訊（不增加計數）
+ * @param {string} key - 限流鍵
+ * @param {Object} env - 環境變數物件
+ * @param {Object|number} optionsOrMaxAttempts - 設定選項或最大嘗試次數（向後相容）
  * @returns {Promise<{count: number, remaining: number, resetAt: number, limit: number}>}
  */
 export async function getRateLimitInfo(key, env, optionsOrMaxAttempts = {}) {
-	// 向后兼容：如果传入的是数字，转换为options对象
+	// 向後相容：如果傳入的是數字，轉換為options物件
 	let options;
 	if (typeof optionsOrMaxAttempts === 'number') {
 		options = {
@@ -321,7 +321,7 @@ export async function getRateLimitInfo(key, env, optionsOrMaxAttempts = {}) {
 		}
 
 		if (algorithm === 'sliding-window' && Array.isArray(data.timestamps)) {
-			// 滑动窗口：过滤有效时间戳
+			// 滑動視窗：過濾有效時間戳
 			const windowStart = now - windowMs;
 			const validTimestamps = data.timestamps.filter((ts) => ts > windowStart);
 			const oldestTimestamp = validTimestamps[0] || now;
@@ -335,7 +335,7 @@ export async function getRateLimitInfo(key, env, optionsOrMaxAttempts = {}) {
 				algorithm,
 			};
 		} else {
-			// 固定窗口
+			// 固定視窗
 			if (now > data.resetAt) {
 				return {
 					count: 0,
@@ -356,7 +356,7 @@ export async function getRateLimitInfo(key, env, optionsOrMaxAttempts = {}) {
 		}
 	} catch (error) {
 		logger.error(
-			'获取速率限制信息失败',
+			'取得速率限制資訊失敗',
 			{
 				key,
 				errorMessage: error.message,
@@ -374,9 +374,9 @@ export async function getRateLimitInfo(key, env, optionsOrMaxAttempts = {}) {
 }
 
 /**
- * 创建 429 Too Many Requests 响应
- * @param {Object} rateLimitInfo - 速率限制信息
- * @param {Request} request - HTTP 请求对象（用于安全头）
+ * 建立 429 Too Many Requests 回應
+ * @param {Object} rateLimitInfo - 速率限制資訊
+ * @param {Request} request - HTTP 請求物件（用於安全頭）
  * @returns {Response}
  */
 export function createRateLimitResponse(rateLimitInfo, request = null) {
@@ -391,7 +391,7 @@ export function createRateLimitResponse(rateLimitInfo, request = null) {
 		'X-RateLimit-Algorithm': rateLimitInfo.algorithm || 'sliding-window',
 	};
 
-	// 添加安全头（如果提供了 request）
+	// 新增安全頭（如果提供了 request）
 	if (request) {
 		const securityHeaders = getSecurityHeaders(request);
 		headers = {
@@ -406,8 +406,8 @@ export function createRateLimitResponse(rateLimitInfo, request = null) {
 
 	return new Response(
 		JSON.stringify({
-			error: '请求过于频繁',
-			message: `您的请求次数过多，请在 ${retryAfter} 秒后重试`,
+			error: '請求過於頻繁',
+			message: `您的請求次數過多，請在 ${retryAfter} 秒後重試`,
 			retryAfter: retryAfter,
 			limit: rateLimitInfo.limit,
 			remaining: rateLimitInfo.remaining,
@@ -422,10 +422,10 @@ export function createRateLimitResponse(rateLimitInfo, request = null) {
 }
 
 /**
- * 从请求中提取客户端标识
- * @param {Request} request - HTTP 请求对象
- * @param {string} type - 标识类型 ('ip' | 'token' | 'combined')
- * @returns {string} 客户端标识
+ * 從請求中提取客戶端標識
+ * @param {Request} request - HTTP 請求物件
+ * @param {string} type - 標識類型 ('ip' | 'token' | 'combined')
+ * @returns {string} 客戶端標識
  */
 export function getClientIdentifier(request, type = 'ip') {
 	switch (type) {
@@ -462,45 +462,45 @@ export function getClientIdentifier(request, type = 'ip') {
 }
 
 /**
- * Rate Limiting 预设配置（滑动窗口优化版）
+ * Rate Limiting 預設設定（滑動視窗最佳化版）
  */
 export const RATE_LIMIT_PRESETS = {
-	// 登录端点：5 次尝试 / 分钟
+	// 登入端點：5 次嘗試 / 分鐘
 	login: {
 		maxAttempts: 5,
 		windowSeconds: 60,
 		algorithm: 'sliding-window',
 	},
 
-	// 登录端点（严格）：3 次尝试 / 分钟
+	// 登入端點（嚴格）：3 次嘗試 / 分鐘
 	loginStrict: {
 		maxAttempts: 3,
 		windowSeconds: 60,
 		algorithm: 'sliding-window',
 	},
 
-	// API 操作：30 次请求 / 分钟
+	// API 操作：30 次請求 / 分鐘
 	api: {
 		maxAttempts: 30,
 		windowSeconds: 60,
 		algorithm: 'sliding-window',
 	},
 
-	// 敏感操作：10 次请求 / 分钟
+	// 敏感操作：10 次請求 / 分鐘
 	sensitive: {
 		maxAttempts: 10,
 		windowSeconds: 60,
 		algorithm: 'sliding-window',
 	},
 
-	// 批量操作：20 次请求 / 5 分钟
+	// 批次操作：20 次請求 / 5 分鐘
 	bulk: {
 		maxAttempts: 20,
 		windowSeconds: 300,
 		algorithm: 'sliding-window',
 	},
 
-	// 全局保护：100 次请求 / 分钟
+	// 全域性保護：100 次請求 / 分鐘
 	global: {
 		maxAttempts: 100,
 		windowSeconds: 60,
@@ -509,16 +509,16 @@ export const RATE_LIMIT_PRESETS = {
 };
 
 /**
- * Rate Limiting 中间件包装器
- * @param {Function} handler - 原始处理函数
- * @param {Object} options - Rate limiting 配置
- * @returns {Function} 包装后的处理函数
+ * Rate Limiting 中介軟體包裝器
+ * @param {Function} handler - 原始處理函式
+ * @param {Object} options - Rate limiting 設定
+ * @returns {Function} 包裝後的處理函式
  */
 export function withRateLimit(handler, options = {}) {
 	const { preset = 'api', identifierType = 'ip', customKey = null } = options;
 
 	return async (request, env, ...args) => {
-		// 生成限流键
+		// 生成限流鍵
 		let key;
 		if (customKey) {
 			key = typeof customKey === 'function' ? customKey(request) : customKey;
@@ -526,20 +526,20 @@ export function withRateLimit(handler, options = {}) {
 			key = getClientIdentifier(request, identifierType);
 		}
 
-		// 获取预设配置
+		// 取得預設設定
 		const rateLimitConfig = RATE_LIMIT_PRESETS[preset] || RATE_LIMIT_PRESETS.api;
 
-		// 检查速率限制
+		// 檢查速率限制
 		const rateLimitInfo = await checkRateLimit(key, env, rateLimitConfig);
 
 		if (!rateLimitInfo.allowed) {
 			return createRateLimitResponse(rateLimitInfo, request);
 		}
 
-		// 调用原始处理函数
+		// 呼叫原始處理函式
 		const response = await handler(request, env, ...args);
 
-		// 在响应中添加 rate limit headers
+		// 在回應中新增 rate limit headers
 		if (response instanceof Response) {
 			const newHeaders = new Headers(response.headers);
 			newHeaders.set('X-RateLimit-Limit', rateLimitInfo.limit.toString());

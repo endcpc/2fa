@@ -1,17 +1,17 @@
 /**
- * 快速 OTP 显示页面模块
- * 提供简洁的 HTML 页面用于显示 OTP 验证码
- * 与原 2fa 项目界面完全一致
+ * 快速 OTP 顯示頁面模組
+ * 提供簡潔的 HTML 頁面用於顯示 OTP 驗證碼
+ * 與原 2fa 專案介面完全一致
  */
 
 /**
- * 创建简单的 HTML 页面用于显示 OTP 验证码（原始风格）
- * @param {string} otp - 要显示的 OTP 验证码
- * @param {Object} options - OTP 生成选项
- * @param {number} options.period - 时间周期（秒），默认：30
- * @param {number} options.remainingTime - 剩余时间（秒）
- * @param {string} options.type - OTP 类型（TOTP/HOTP）
- * @returns {Response} HTML 响应
+ * 建立簡單的 HTML 頁面用於顯示 OTP 驗證碼（原始風格）
+ * @param {string} otp - 要顯示的 OTP 驗證碼
+ * @param {Object} options - OTP 生成選項
+ * @param {number} options.period - 時間週期（秒），預設：30
+ * @param {number} options.remainingTime - 剩餘時間（秒）
+ * @param {string} options.type - OTP 類型（TOTP/HOTP）
+ * @returns {Response} HTML 回應
  */
 export function createQuickOtpPage(otp, options = {}) {
 	const { period = 30, remainingTime = 30, type: _type = 'TOTP' } = options;
@@ -89,8 +89,8 @@ export function createQuickOtpPage(otp, options = {}) {
   </head>
   <body>
     <div class="container">
-      <div class="token" id="token" title="点击复制">${otp}</div>
-      <div class="copied-message" id="copied">已复制!</div>
+      <div class="token" id="token" title="點選複製">${otp}</div>
+      <div class="copied-message" id="copied">已複製!</div>
       <div class="progress-container">
         <div class="progress-bar" id="progress"></div>
       </div>
@@ -102,7 +102,7 @@ export function createQuickOtpPage(otp, options = {}) {
       let remaining = ${remainingTime};
       const progressBar = document.getElementById('progress');
 
-      // 点击复制功能
+      // 點選複製功能
       tokenEl.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(tokenEl.textContent);
@@ -111,11 +111,11 @@ export function createQuickOtpPage(otp, options = {}) {
             copiedEl.classList.remove('show');
           }, 2000);
         } catch (err) {
-          console.error('复制失败:', err);
+          console.error('複製失敗:', err);
         }
       });
 
-      // 设置初始进度
+      // 設定初始進度
       progressBar.style.width = (remaining / totalTime * 100) + '%';
 
       const interval = setInterval(() => {
@@ -138,7 +138,7 @@ export function createQuickOtpPage(otp, options = {}) {
 			'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
 			Pragma: 'no-cache',
 			Expires: '0',
-			'Access-Control-Allow-Origin': '*', // 公开 API 允许跨域访问
+			'Access-Control-Allow-Origin': '*', // 公開 API 允許跨域訪問
 			'Access-Control-Allow-Methods': 'GET, OPTIONS',
 		},
 	});

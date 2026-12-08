@@ -1,38 +1,38 @@
 /**
- * 安全配置模块
- * 统一管理 CORS、CSP 等安全头配置
+ * 安全設定模組
+ * 統一管理 CORS、CSP 等安全頭設定
  *
  * 🔒 安全特性：
- * - CORS: 限制允许的来源（防止跨域攻击）
- * - CSP: 内容安全策略（防止 XSS 和数据注入）
- * - 其他安全头：X-Frame-Options, X-Content-Type-Options 等
+ * - CORS: 限制允許的來源（防止跨域攻擊）
+ * - CSP: 內容安全策略（防止 XSS 和資料注入）
+ * - 其他安全頭：X-Frame-Options, X-Content-Type-Options 等
  */
 
 /**
- * 动态同源检查策略
+ * 動態同源檢查策略
  *
- * 🔒 安全说明：
- * - 前后端部署在同一域名下（Cloudflare Workers）
- * - 只允许与当前 Host 同源的请求
- * - 自动适配任何部署域名（无需硬编码）
- * - 仍然阻止来自其他网站的跨站请求（CSRF 防护）
+ * 🔒 安全說明：
+ * - 前後端部署在同一域名下（Cloudflare Workers）
+ * - 只允許與當前 Host 同源的請求
+ * - 自動適配任何部署域名（無需硬編碼）
+ * - 仍然阻止來自其他網站的跨站請求（CSRF 防護）
  */
 
 /**
- * 内容安全策略 (CSP) 配置
+ * 內容安全策略 (CSP) 設定
  *
- * 说明：
- * - default-src 'self': 默认只允许同源资源
- * - script-src: 允许内联脚本 + 必需的 CDN 库（jsQR、QRCode）
- * - style-src 'self' 'unsafe-inline': 允许内联样式
- * - img-src: 允许同源、data URI、blob 和外部 Logo 图片
- * - connect-src 'self': 仅允许同源 AJAX 请求
- * - font-src 'self': 仅允许同源字体
- * - object-src 'none': 禁止插件（Flash、Java 等）
- * - base-uri 'self': 限制 <base> 标签
- * - form-action 'self': 限制表单提交目标
- * - frame-ancestors 'none': 禁止被嵌入 iframe（防点击劫持）
- * - upgrade-insecure-requests: 自动升级 HTTP 到 HTTPS
+ * 說明：
+ * - default-src 'self': 預設只允許同源資源
+ * - script-src: 允許內聯指令碼 + 必需的 CDN 庫（jsQR、QRCode）
+ * - style-src 'self' 'unsafe-inline': 允許內聯樣式
+ * - img-src: 允許同源、data URI、blob 和外部 Logo 圖片
+ * - connect-src 'self': 僅允許同源 AJAX 請求
+ * - font-src 'self': 僅允許同源字型
+ * - object-src 'none': 禁止外掛（Flash、Java 等）
+ * - base-uri 'self': 限制 <base> 標籤
+ * - form-action 'self': 限制表單提交目標
+ * - frame-ancestors 'none': 禁止被嵌入 iframe（防點選劫持）
+ * - upgrade-insecure-requests: 自動升級 HTTP 到 HTTPS
  */
 const CONTENT_SECURITY_POLICY = [
 	"default-src 'self'",
@@ -49,34 +49,34 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 /**
- * 检查请求来源是否与当前 Host 同源
- * @param {string} origin - 请求的 Origin header
- * @param {Request} request - HTTP 请求对象
- * @returns {boolean} 是否允许该来源
+ * 檢查請求來源是否與當前 Host 同源
+ * @param {string} origin - 請求的 Origin header
+ * @param {Request} request - HTTP 請求物件
+ * @returns {boolean} 是否允許該來源
  */
 function isOriginAllowed(origin, request) {
 	if (!origin) {
 		return false;
 	}
 
-	// 获取当前请求的 Host
+	// 取得當前請求的 Host
 	const host = request.headers.get('Host');
 	if (!host) {
 		return false;
 	}
 
-	// 构建允许的来源列表（同源策略）
+	// 建置允許的來源列表（同源策略）
 	const allowedOrigins = [
-		`https://${host}`, // HTTPS（生产环境）
-		`http://${host}`, // HTTP（本地开发）
+		`https://${host}`, // HTTPS（生產環境）
+		`http://${host}`, // HTTP（本地開發）
 	];
 
-	// 检查 Origin 是否与当前 Host 同源
+	// 檢查 Origin 是否與當前 Host 同源
 	if (allowedOrigins.includes(origin)) {
 		return true;
 	}
 
-	// 额外兼容：localhost 的不同端口
+	// 額外相容：localhost 的不同埠
 	// 例如：http://localhost:8787、http://localhost:3000
 	if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
 		const originUrl = new URL(origin);
@@ -90,35 +90,35 @@ function isOriginAllowed(origin, request) {
 }
 
 /**
- * 获取允许的 CORS Origin
- * @param {Request} request - HTTP 请求对象
- * @returns {string} 允许的 Origin 或 'null'
+ * 取得允許的 CORS Origin
+ * @param {Request} request - HTTP 請求物件
+ * @returns {string} 允許的 Origin 或 'null'
  */
 export function getAllowedOrigin(request) {
 	const origin = request.headers.get('Origin');
 
-	// 如果没有 Origin header（同源请求），返回 null
+	// 如果沒有 Origin header（同源請求），返回 null
 	if (!origin) {
 		return null;
 	}
 
-	// 检查是否与当前 Host 同源
+	// 檢查是否與當前 Host 同源
 	if (isOriginAllowed(origin, request)) {
-		return origin; // 返回请求的 Origin（而不是 '*'）
+		return origin; // 返回請求的 Origin（而不是 '*'）
 	}
 
-	// 不同源，不设置 CORS header（浏览器会阻止）
+	// 不同源，不設定 CORS header（瀏覽器會阻止）
 	return null;
 }
 
 /**
- * 获取标准安全响应头
- * @param {Request} request - HTTP 请求对象
- * @param {Object} options - 可选配置
- * @param {boolean} options.includeCors - 是否包含 CORS 头（默认 true）
- * @param {boolean} options.includeCredentials - 是否允许携带凭据（默认 true，用于 Cookie）
- * @param {boolean} options.includeCSP - 是否包含 CSP 头（默认 true）
- * @returns {Object} 安全响应头对象
+ * 取得標準安全回應頭
+ * @param {Request} request - HTTP 請求物件
+ * @param {Object} options - 可選設定
+ * @param {boolean} options.includeCors - 是否包含 CORS 頭（預設 true）
+ * @param {boolean} options.includeCredentials - 是否允許攜帶憑據（預設 true，用於 Cookie）
+ * @param {boolean} options.includeCSP - 是否包含 CSP 頭（預設 true）
+ * @returns {Object} 安全回應頭物件
  */
 export function getSecurityHeaders(request, options = {}) {
 	const {
@@ -129,60 +129,60 @@ export function getSecurityHeaders(request, options = {}) {
 
 	const headers = {};
 
-	// ========== CORS 配置 ==========
+	// ========== CORS 設定 ==========
 	if (includeCors) {
 		const allowedOrigin = getAllowedOrigin(request);
 
 		if (allowedOrigin) {
-			// 返回具体的 Origin（不是 '*'）
+			// 返回具體的 Origin（不是 '*'）
 			headers['Access-Control-Allow-Origin'] = allowedOrigin;
 
-			// 当使用具体 Origin 时，必须设置 Vary header
+			// 當使用具體 Origin 時，必須設定 Vary header
 			headers['Vary'] = 'Origin';
 
-			// 如果使用 Cookie，必须允许凭据
+			// 如果使用 Cookie，必須允許憑據
 			if (includeCredentials) {
 				headers['Access-Control-Allow-Credentials'] = 'true';
 			}
 		}
-		// 如果 Origin 不在允许列表，不设置 CORS header，浏览器会阻止请求
+		// 如果 Origin 不在允許列表，不設定 CORS header，瀏覽器會阻止請求
 	}
 
-	// ========== CSP 配置 ==========
+	// ========== CSP 設定 ==========
 	if (includeCSP) {
 		headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY;
 	}
 
-	// ========== 其他安全头 ==========
+	// ========== 其他安全頭 ==========
 
-	// 防止点击劫持（禁止页面被嵌入 iframe）
+	// 防止點選劫持（禁止頁面被嵌入 iframe）
 	headers['X-Frame-Options'] = 'DENY';
 
-	// 防止 MIME 类型嗅探（强制浏览器遵守 Content-Type）
+	// 防止 MIME 類型嗅探（強制瀏覽器遵守 Content-Type）
 	headers['X-Content-Type-Options'] = 'nosniff';
 
-	// 启用浏览器 XSS 过滤器
+	// 啟用瀏覽器 XSS 過濾器
 	headers['X-XSS-Protection'] = '1; mode=block';
 
-	// Referrer 策略（控制 Referer header 发送）
+	// Referrer 策略（控制 Referer header 傳送）
 	headers['Referrer-Policy'] = 'strict-origin-when-cross-origin';
 
-	// 权限策略（限制浏览器功能访问）
+	// 許可權策略（限制瀏覽器功能訪問）
 	headers['Permissions-Policy'] = 'geolocation=(), microphone=(), camera=()';
 
 	return headers;
 }
 
 /**
- * 获取 CORS 预检请求的响应头
- * @param {Request} request - HTTP 请求对象
- * @returns {Object} CORS 预检响应头
+ * 取得 CORS 預檢請求的回應頭
+ * @param {Request} request - HTTP 請求物件
+ * @returns {Object} CORS 預檢回應頭
  */
 export function getCorsPreflightHeaders(request) {
 	const allowedOrigin = getAllowedOrigin(request);
 
 	if (!allowedOrigin) {
-		// Origin 不在允许列表，返回空对象（浏览器会阻止）
+		// Origin 不在允許列表，返回空物件（瀏覽器會阻止）
 		return {};
 	}
 
@@ -190,25 +190,25 @@ export function getCorsPreflightHeaders(request) {
 		'Access-Control-Allow-Origin': allowedOrigin,
 		'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
 		'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
-		'Access-Control-Allow-Credentials': 'true', // 允许 Cookie
-		'Access-Control-Max-Age': '86400', // 预检缓存 24 小时
+		'Access-Control-Allow-Credentials': 'true', // 允許 Cookie
+		'Access-Control-Max-Age': '86400', // 預檢快取 24 小時
 		Vary: 'Origin',
 	};
 }
 
 /**
- * 检查是否为预检请求
- * @param {Request} request - HTTP 请求对象
- * @returns {boolean} 是否为预检请求
+ * 檢查是否為預檢請求
+ * @param {Request} request - HTTP 請求物件
+ * @returns {boolean} 是否為預檢請求
  */
 export function isPreflightRequest(request) {
 	return request.method === 'OPTIONS' && request.headers.has('Access-Control-Request-Method');
 }
 
 /**
- * 创建 CORS 预检响应
- * @param {Request} request - HTTP 请求对象
- * @returns {Response|null} 预检响应或 null
+ * 建立 CORS 預檢回應
+ * @param {Request} request - HTTP 請求物件
+ * @returns {Response|null} 預檢回應或 null
  */
 export function createPreflightResponse(request) {
 	if (!isPreflightRequest(request)) {
@@ -217,7 +217,7 @@ export function createPreflightResponse(request) {
 
 	const headers = getCorsPreflightHeaders(request);
 
-	// 如果没有允许的 Origin，返回 403
+	// 如果沒有允許的 Origin，返回 403
 	if (Object.keys(headers).length === 0) {
 		return new Response('CORS policy violation', {
 			status: 403,
@@ -234,23 +234,23 @@ export function createPreflightResponse(request) {
 }
 
 /**
- * 合并安全头到现有 headers 对象
- * @param {Request} request - HTTP 请求对象
- * @param {Object} existingHeaders - 现有的 headers 对象
- * @param {Object} options - 可选配置
- * @returns {Object} 合并后的 headers 对象
+ * 合併安全頭到現有 headers 物件
+ * @param {Request} request - HTTP 請求物件
+ * @param {Object} existingHeaders - 現有的 headers 物件
+ * @param {Object} options - 可選設定
+ * @returns {Object} 合併後的 headers 物件
  */
 export function mergeSecurityHeaders(request, existingHeaders = {}, options = {}) {
 	const securityHeaders = getSecurityHeaders(request, options);
 	return {
 		...securityHeaders,
-		...existingHeaders, // 现有 headers 优先级更高
+		...existingHeaders, // 現有 headers 優先順序更高
 	};
 }
 
 /**
- * 获取 CSP 策略（用于文档和调试）
- * @returns {string} CSP 策略字符串
+ * 取得 CSP 策略（用於文件和除錯）
+ * @returns {string} CSP 策略字串
  */
 export function getCSPPolicy() {
 	return CONTENT_SECURITY_POLICY;

@@ -7,7 +7,7 @@ describe('settings page copy', () => {
 		const response = await createMainPage({ lazyLoad: false });
 		const html = await response.text();
 
-		expect(html).toContain('也会用于新创建的手动备份、自动备份和远程自动备份文件');
-		expect(html).not.toContain('不会改变内部备份的完整格式');
+		expect(html).toContain('也會用於新建立的手動備份、自動備份和遠端自動備份檔案');
+		expect(html).not.toContain('不會改變內部備份的完整格式');
 	});
 });

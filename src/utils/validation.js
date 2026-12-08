@@ -1,16 +1,16 @@
 /**
- * 验证工具模块
- * 提供各种验证功能和请求验证中间件
+ * 驗證工具模組
+ * 提供各種驗證功能和請求驗證中介軟體
  */
 
 import { createErrorResponse } from './response.js';
 import { LIMITS } from './constants.js';
 
-// ==================== 验证中间件系统 ====================
+// ==================== 驗證中介軟體系統 ====================
 
 /**
- * Schema 验证器类
- * 用于定义和验证请求数据结构
+ * Schema 驗證器類
+ * 用於定義和驗證請求資料結構
  */
 class Schema {
 	constructor(definition) {
@@ -18,8 +18,8 @@ class Schema {
 	}
 
 	/**
-	 * 验证数据是否符合schema定义
-	 * @param {Object} data - 要验证的数据
+	 * 驗證資料是否符合schema定義
+	 * @param {Object} data - 要驗證的資料
 	 * @returns {Object} { valid: boolean, errors: string[], data: Object }
 	 */
 	validate(data) {
@@ -29,13 +29,13 @@ class Schema {
 		for (const [field, rules] of Object.entries(this.definition)) {
 			const value = data[field];
 
-			// 处理必填字段
+			// 處理必填欄位
 			if (rules.required && (value === undefined || value === null || value === '')) {
-				errors.push(rules.message || `字段 "${field}" 是必填项`);
+				errors.push(rules.message || `欄位 "${field}" 是必填項`);
 				continue;
 			}
 
-			// 可选字段且未提供值，使用默认值
+			// 可選欄位且未提供值，使用預設值
 			if (!rules.required && (value === undefined || value === null)) {
 				if (rules.default !== undefined) {
 					validated[field] = rules.default;
@@ -43,25 +43,25 @@ class Schema {
 				continue;
 			}
 
-			// 类型验证
+			// 類型驗證
 			if (rules.type && value !== undefined && value !== null) {
 				const typeValid = this._validateType(value, rules.type);
 				if (!typeValid) {
-					errors.push(`字段 "${field}" 类型错误，期望 ${rules.type}`);
+					errors.push(`欄位 "${field}" 類型錯誤，期望 ${rules.type}`);
 					continue;
 				}
 			}
 
-			// 自定义验证函数
+			// 自定義驗證函式
 			if (rules.validator) {
 				const result = rules.validator(value, data);
 				if (result !== true) {
-					errors.push(typeof result === 'string' ? result : `字段 "${field}" 验证失败`);
+					errors.push(typeof result === 'string' ? result : `欄位 "${field}" 驗證失敗`);
 					continue;
 				}
 			}
 
-			// 值转换
+			// 值轉換
 			let finalValue = value;
 			if (rules.transform) {
 				finalValue = rules.transform(value);
@@ -96,57 +96,57 @@ class Schema {
 }
 
 /**
- * 请求验证中间件
- * 自动解析 JSON body 并验证
+ * 請求驗證中介軟體
+ * 自動解析 JSON body 並驗證
  *
- * @param {Schema|Object} schema - 验证规则（Schema实例或定义对象）
- * @returns {Function} 验证中间件函数
+ * @param {Schema|Object} schema - 驗證規則（Schema例項或定義物件）
+ * @returns {Function} 驗證中介軟體函式
  *
  * @example
  * const body = await validateRequest(addSecretSchema)(request, env);
- * if (body instanceof Response) return body; // 验证失败
- * // body 现在是验证并规范化后的数据
+ * if (body instanceof Response) return body; // 驗證失敗
+ * // body 現在是驗證並規範化後的資料
  */
 export function validateRequest(schema) {
 	const schemaInstance = schema instanceof Schema ? schema : new Schema(schema);
 
 	return async (request) => {
 		try {
-			// 解析请求体
+			// 解析請求體
 			const body = await request.json();
 
-			// 验证数据
+			// 驗證資料
 			const result = schemaInstance.validate(body);
 
 			if (!result.valid) {
-				return createErrorResponse('请求验证失败', result.errors.join('; '), 400, request);
+				return createErrorResponse('請求驗證失敗', result.errors.join('; '), 400, request);
 			}
 
-			// 返回验证后的数据
+			// 返回驗證後的資料
 			return result.data;
 		} catch (error) {
 			if (error.name === 'SyntaxError') {
-				return createErrorResponse('请求格式错误', '无效的JSON格式', 400, request);
+				return createErrorResponse('請求格式錯誤', '無效的JSON格式', 400, request);
 			}
 			throw error;
 		}
 	};
 }
 
-// ==================== 预定义验证规则 ====================
+// ==================== 預定義驗證規則 ====================
 
 /**
- * 添加密钥的验证规则
+ * 新增金鑰的驗證規則
  */
 export const addSecretSchema = new Schema({
 	name: {
 		required: true,
 		type: 'string',
-		message: '服务名称不能为空',
+		message: '服務名稱不能為空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
 			if (v.trim().length > 50) {
-				return `服务名称过长，最多支持50个字符（当前：${v.trim().length}）`;
+				return `服務名稱過長，最多支援50個字元（當前：${v.trim().length}）`;
 			}
 			return true;
 		},
@@ -154,12 +154,12 @@ export const addSecretSchema = new Schema({
 	secret: {
 		required: true,
 		type: 'string',
-		message: '密钥不能为空',
+		message: '金鑰不能為空',
 		transform: (v) => v.toUpperCase().trim(),
 		validator: (v) => {
 			const validation = validateBase32(v);
 			if (!validation.valid) {
-				return `密钥验证失败：${validation.error}`;
+				return `金鑰驗證失敗：${validation.error}`;
 			}
 			return true;
 		},
@@ -175,28 +175,28 @@ export const addSecretSchema = new Schema({
 		type: 'string',
 		default: 'TOTP',
 		transform: (v) => v.toUpperCase(),
-		validator: (v) => ['TOTP', 'HOTP'].includes(v.toUpperCase()) || '不支持的OTP类型，仅支持TOTP或HOTP',
+		validator: (v) => ['TOTP', 'HOTP'].includes(v.toUpperCase()) || '不支援的OTP類型，僅支援TOTP或HOTP',
 	},
 	digits: {
 		required: false,
 		type: 'number',
 		default: 6,
 		transform: (v) => parseInt(v, 10),
-		validator: (v) => [6, 8].includes(parseInt(v, 10)) || '验证码位数仅支持6位或8位',
+		validator: (v) => [6, 8].includes(parseInt(v, 10)) || '驗證碼位數僅支援6位或8位',
 	},
 	period: {
 		required: false,
 		type: 'number',
 		default: 30,
 		transform: (v) => parseInt(v, 10),
-		validator: (v) => [30, 60, 120].includes(parseInt(v, 10)) || 'TOTP周期仅支持30、60或120秒',
+		validator: (v) => [30, 60, 120].includes(parseInt(v, 10)) || 'TOTP週期僅支援30、60或120秒',
 	},
 	algorithm: {
 		required: false,
 		type: 'string',
 		default: 'SHA1',
 		transform: (v) => v.toUpperCase(),
-		validator: (v) => ['SHA1', 'SHA256', 'SHA512'].includes(v.toUpperCase()) || '哈希算法仅支持SHA1、SHA256或SHA512',
+		validator: (v) => ['SHA1', 'SHA256', 'SHA512'].includes(v.toUpperCase()) || '雜湊演算法僅支援SHA1、SHA256或SHA512',
 	},
 	counter: {
 		required: false,
@@ -205,40 +205,40 @@ export const addSecretSchema = new Schema({
 		transform: (v) => parseInt(v, 10),
 		validator: (v) => {
 			const num = parseInt(v, 10);
-			return (num >= 0 && Number.isInteger(num)) || 'HOTP计数器必须是非负整数';
+			return (num >= 0 && Number.isInteger(num)) || 'HOTP計數器必須是非負整數';
 		},
 	},
 });
 
 /**
- * 更新密钥的验证规则（与添加相同，但需要ID）
+ * 更新金鑰的驗證規則（與新增相同，但需要ID）
  */
 export const updateSecretSchema = new Schema({
 	id: {
 		required: true,
 		type: 'string',
-		message: '密钥ID不能为空',
+		message: '金鑰ID不能為空',
 	},
 	...addSecretSchema.definition,
 });
 
 /**
- * 批量导入验证规则
+ * 批次匯入驗證規則
  */
 export const batchImportSchema = new Schema({
 	secrets: {
 		required: true,
 		type: 'array',
-		message: '请提供密钥数组',
+		message: '請提供金鑰陣列',
 		validator: (v) => {
 			if (!Array.isArray(v)) {
-				return '密钥数据必须是数组格式';
+				return '金鑰資料必須是陣列格式';
 			}
 			if (v.length === 0) {
-				return '密钥数组不能为空';
+				return '金鑰陣列不能為空';
 			}
 			if (v.length > LIMITS.BULK_IMPORT_CHUNK_SIZE) {
-				return `批量导入数量过多（${v.length}个），单次最多支持${LIMITS.BULK_IMPORT_CHUNK_SIZE}个`;
+				return `批次匯入數量過多（${v.length}個），單次最多支援${LIMITS.BULK_IMPORT_CHUNK_SIZE}個`;
 			}
 			return true;
 		},
@@ -251,26 +251,26 @@ export const batchImportSchema = new Schema({
 	chunkIndex: {
 		required: false,
 		type: 'number',
-		validator: (v) => (Number.isInteger(v) && v >= 1) || 'chunkIndex 必须是大于等于 1 的整数',
+		validator: (v) => (Number.isInteger(v) && v >= 1) || 'chunkIndex 必須是大於等於 1 的整數',
 	},
 	chunkCount: {
 		required: false,
 		type: 'number',
-		validator: (v) => (Number.isInteger(v) && v >= 1) || 'chunkCount 必须是大于等于 1 的整数',
+		validator: (v) => (Number.isInteger(v) && v >= 1) || 'chunkCount 必須是大於等於 1 的整數',
 	},
 });
 
 /**
- * 备份恢复验证规则
+ * 備份恢復驗證規則
  */
 export const restoreBackupSchema = new Schema({
 	backupKey: {
 		required: true,
 		type: 'string',
-		message: '备份键不能为空',
+		message: '備份鍵不能為空',
 		validator: (v) => {
 			if (!/^backup_\d{4}-\d{2}-\d{2}(?:_[\w-]+)?\.(?:json|txt|csv|html)$/.test(v)) {
-				return '备份文件名格式不正确，应为 backup_YYYY-MM-DD_HH-MM-SS-mmm-xxxx.(json|txt|csv|html)';
+				return '備份檔名格式不正確，應為 backup_YYYY-MM-DD_HH-MM-SS-mmm-xxxx.(json|txt|csv|html)';
 			}
 			return true;
 		},
@@ -283,18 +283,18 @@ export const restoreBackupSchema = new Schema({
 });
 
 /**
- * WebDAV 配置验证规则
+ * WebDAV 設定驗證規則
  */
 export const webdavConfigSchema = new Schema({
 	id: { required: false, type: 'string' },
 	name: {
 		required: true,
 		type: 'string',
-		message: '目标名称不能为空',
+		message: '目標名稱不能為空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
 			if (v.trim().length > 30) {
-				return `目标名称过长，最多支持30个字符（当前：${v.trim().length}）`;
+				return `目標名稱過長，最多支援30個字元（當前：${v.trim().length}）`;
 			}
 			return true;
 		},
@@ -302,18 +302,18 @@ export const webdavConfigSchema = new Schema({
 	url: {
 		required: true,
 		type: 'string',
-		message: 'WebDAV URL 不能为空',
+		message: 'WebDAV URL 不能為空',
 		validator: (v) => {
 			try {
 				const u = new URL(v);
-				return u.protocol === 'https:' || 'URL 必须使用 HTTPS';
+				return u.protocol === 'https:' || 'URL 必須使用 HTTPS';
 			} catch {
-				return 'URL 格式无效';
+				return 'URL 格式無效';
 			}
 		},
 		transform: (v) => v.replace(/\/+$/, ''),
 	},
-	username: { required: true, type: 'string', message: '用户名不能为空' },
+	username: { required: true, type: 'string', message: '使用者名稱不能為空' },
 	password: { required: false, type: 'string', default: '' },
 	path: {
 		required: false,
@@ -327,18 +327,18 @@ export const webdavConfigSchema = new Schema({
 });
 
 /**
- * S3 配置验证规则
+ * S3 設定驗證規則
  */
 export const s3ConfigSchema = new Schema({
 	id: { required: false, type: 'string' },
 	name: {
 		required: true,
 		type: 'string',
-		message: '目标名称不能为空',
+		message: '目標名稱不能為空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
 			if (v.trim().length > 30) {
-				return `目标名称过长，最多支持30个字符（当前：${v.trim().length}）`;
+				return `目標名稱過長，最多支援30個字元（當前：${v.trim().length}）`;
 			}
 			return true;
 		},
@@ -346,20 +346,20 @@ export const s3ConfigSchema = new Schema({
 	endpoint: {
 		required: true,
 		type: 'string',
-		message: 'Endpoint 不能为空',
+		message: 'Endpoint 不能為空',
 		validator: (v) => {
 			try {
 				const u = new URL(v);
-				return u.protocol === 'https:' || 'URL 必须使用 HTTPS';
+				return u.protocol === 'https:' || 'URL 必須使用 HTTPS';
 			} catch {
-				return 'URL 格式无效';
+				return 'URL 格式無效';
 			}
 		},
 		transform: (v) => v.replace(/\/+$/, ''),
 	},
-	bucket: { required: true, type: 'string', message: 'Bucket 不能为空' },
+	bucket: { required: true, type: 'string', message: 'Bucket 不能為空' },
 	region: { required: false, type: 'string', default: 'auto' },
-	accessKeyId: { required: true, type: 'string', message: 'Access Key ID 不能为空' },
+	accessKeyId: { required: true, type: 'string', message: 'Access Key ID 不能為空' },
 	secretAccessKey: { required: false, type: 'string', default: '' },
 	prefix: {
 		required: false,
@@ -376,18 +376,18 @@ export const s3ConfigSchema = new Schema({
 });
 
 /**
- * OAuth 网盘配置验证规则
+ * OAuth 網盤設定驗證規則
  */
 export const cloudDriveConfigSchema = new Schema({
 	id: { required: false, type: 'string' },
 	name: {
 		required: true,
 		type: 'string',
-		message: '目标名称不能为空',
+		message: '目標名稱不能為空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
 			if (v.trim().length > 30) {
-				return `目标名称过长，最多支持30个字符（当前：${v.trim().length}）`;
+				return `目標名稱過長，最多支援30個字元（當前：${v.trim().length}）`;
 			}
 			return true;
 		},
@@ -405,12 +405,12 @@ export const cloudDriveConfigSchema = new Schema({
 			const finalPath = normalized.startsWith('/') ? normalized || '/' : '/' + normalized;
 
 			if (finalPath.length > 200) {
-				return '备份目录过长，最多支持 200 个字符';
+				return '備份目錄過長，最多支援 200 個字元';
 			}
 
 			const segments = finalPath.split('/').filter(Boolean);
 			if (segments.some((segment) => segment === '.' || segment === '..')) {
-				return '备份目录不能包含 "." 或 ".."';
+				return '備份目錄不能包含 "." 或 ".."';
 			}
 
 			return true;
@@ -419,30 +419,30 @@ export const cloudDriveConfigSchema = new Schema({
 });
 
 /**
- * 仅包含目标 ID 的验证规则
+ * 僅包含目標 ID 的驗證規則
  */
 export const destinationIdSchema = new Schema({
-	id: { required: true, type: 'string', message: '目标 ID 不能为空' },
+	id: { required: true, type: 'string', message: '目標 ID 不能為空' },
 });
 
 /**
- * 目标启用/禁用切换验证规则
+ * 目標啟用/停用切換驗證規則
  */
 export const toggleDestinationSchema = new Schema({
-	id: { required: true, type: 'string', message: '目标 ID 不能为空' },
-	enabled: { required: true, type: 'boolean', message: '启用状态不能为空' },
+	id: { required: true, type: 'string', message: '目標 ID 不能為空' },
+	enabled: { required: true, type: 'boolean', message: '啟用狀態不能為空' },
 });
 
-// ==================== 原有验证函数 ====================
+// ==================== 原有驗證函式 ====================
 
 /**
- * 验证Base32密钥格式和安全性
- * @param {string} secret - Base32编码的密钥
- * @returns {Object} 验证结果 {valid: boolean, error?: string, warning?: string}
+ * 驗證Base32金鑰格式和安全性
+ * @param {string} secret - Base32編碼的金鑰
+ * @returns {Object} 驗證結果 {valid: boolean, error?: string, warning?: string}
  */
 export function validateBase32(secret) {
 	if (!secret || !secret.trim()) {
-		return { valid: false, error: '密钥不能为空' };
+		return { valid: false, error: '金鑰不能為空' };
 	}
 
 	const cleanSecret = secret.toUpperCase().trim().replace(/\s/g, '');
@@ -451,11 +451,11 @@ export function validateBase32(secret) {
 	if (!base32Regex.test(cleanSecret)) {
 		return {
 			valid: false,
-			error: '密钥格式无效，只能包含字母A-Z和数字2-7（例如：JBSWY3DPEHPK3PXP）',
+			error: '金鑰格式無效，只能包含字母A-Z和數字2-7（例如：JBSWY3DPEHPK3PXP）',
 		};
 	}
 
-	// 计算解码后的字节长度 (Base32每8个字符编码5个字节)
+	// 計算解碼後的位元組長度 (Base32每8個字元編碼5個位元組)
 	const paddingCount = (cleanSecret.match(/=/g) || []).length;
 	const encodedLength = cleanSecret.length - paddingCount;
 	const byteLength = Math.floor((encodedLength * 5) / 8);
@@ -464,57 +464,57 @@ export function validateBase32(secret) {
 	if (cleanSecret.length < 8) {
 		return {
 			valid: false,
-			error: `密钥长度过短（${cleanSecret.length}字符），至少需要8字符以确保基本安全性`,
+			error: `金鑰長度過短（${cleanSecret.length}字元），至少需要8字元以確保基本安全性`,
 		};
 	}
 
 	if (bitLength < 80) {
 		return {
 			valid: true,
-			warning: `密钥强度较弱（${bitLength}位），建议使用至少128位（21字符）的密钥以提高安全性`,
+			warning: `金鑰強度較弱（${bitLength}位），建議使用至少128位（21字元）的金鑰以提高安全性`,
 		};
 	}
 
 	if (bitLength >= 128) {
-		return { valid: true }; // 强密钥，无警告
+		return { valid: true }; // 強金鑰，無警告
 	}
 
 	return {
 		valid: true,
-		warning: `密钥强度一般（${bitLength}位），推荐使用128位以上的密钥`,
+		warning: `金鑰強度一般（${bitLength}位），推薦使用128位以上的金鑰`,
 	};
 }
 
 /**
- * 验证密钥数据的完整性
- * @param {Object} secretData - 密钥数据对象
- * @returns {Object} 验证结果 {valid: boolean, error?: string}
+ * 驗證金鑰資料的完整性
+ * @param {Object} secretData - 金鑰資料物件
+ * @returns {Object} 驗證結果 {valid: boolean, error?: string}
  */
 export function validateSecretData(secretData) {
 	const { name, secret } = secretData;
 
 	if (!name || !name.trim()) {
-		return { valid: false, error: '服务名称不能为空，请输入服务提供商名称（如：GitHub、Google、Microsoft等）' };
+		return { valid: false, error: '服務名稱不能為空，請輸入服務提供商名稱（如：GitHub、Google、Microsoft等）' };
 	}
 
 	if (name.trim().length > 50) {
-		return { valid: false, error: `服务名称"${name.trim()}"过长，最多支持50个字符` };
+		return { valid: false, error: `服務名稱"${name.trim()}"過長，最多支援50個字元` };
 	}
 
 	if (!secret || !secret.trim()) {
-		return { valid: false, error: '密钥不能为空，请输入2FA应用提供的Base32格式密钥' };
+		return { valid: false, error: '金鑰不能為空，請輸入2FA應用提供的Base32格式金鑰' };
 	}
 
 	const secretValidation = validateBase32(secret);
 	if (!secretValidation.valid) {
-		return { valid: false, error: `密钥验证失败：${secretValidation.error}` };
+		return { valid: false, error: `金鑰驗證失敗：${secretValidation.error}` };
 	}
 
-	// 如果有安全警告，也包含在返回结果中
+	// 如果有安全警告，也包含在返回結果中
 	if (secretValidation.warning) {
 		return {
 			valid: true,
-			warning: `密钥安全提醒：${secretValidation.warning}`,
+			warning: `金鑰安全提醒：${secretValidation.warning}`,
 		};
 	}
 
@@ -522,59 +522,59 @@ export function validateSecretData(secretData) {
 }
 
 /**
- * 验证OTP参数的有效性
- * @param {Object} params - OTP参数
- * @param {string} params.type - OTP类型 (TOTP/HOTP)
- * @param {number} params.digits - 验证码位数
- * @param {number} params.period - TOTP周期（秒）
- * @param {string} params.algorithm - 哈希算法 (SHA1/SHA256/SHA512)
- * @param {number} params.counter - HOTP计数器值
- * @returns {Object} 验证结果 {valid: boolean, error?: string}
+ * 驗證OTP引數的有效性
+ * @param {Object} params - OTP引數
+ * @param {string} params.type - OTP類型 (TOTP/HOTP)
+ * @param {number} params.digits - 驗證碼位數
+ * @param {number} params.period - TOTP週期（秒）
+ * @param {string} params.algorithm - 雜湊演算法 (SHA1/SHA256/SHA512)
+ * @param {number} params.counter - HOTP計數器值
+ * @returns {Object} 驗證結果 {valid: boolean, error?: string}
  */
 export function validateOTPParams({ type = 'TOTP', digits = 6, period = 30, algorithm = 'SHA1', counter = 0 }) {
-	// 验证OTP类型
+	// 驗證OTP類型
 	const validTypes = ['TOTP', 'HOTP'];
 	const normalizedType = type.toUpperCase();
 
 	if (!validTypes.includes(normalizedType)) {
 		return {
 			valid: false,
-			error: `不支持的OTP类型"${type}"，请选择以下类型之一：TOTP（时间基准）或HOTP（计数器基准）`,
+			error: `不支援的OTP類型"${type}"，請選擇以下類型之一：TOTP（時間基準）或HOTP（計數器基準）`,
 		};
 	}
 
-	// 验证验证码位数
+	// 驗證驗證碼位數
 	if (![6, 8].includes(digits)) {
 		return {
 			valid: false,
-			error: `验证码位数设置为${digits}位无效，仅支持6位或8位数字验证码`,
+			error: `驗證碼位數設定為${digits}位無效，僅支援6位或8位數字驗證碼`,
 		};
 	}
 
-	// 验证TOTP周期
+	// 驗證TOTP週期
 	if (normalizedType === 'TOTP' && ![30, 60, 120].includes(period)) {
 		return {
 			valid: false,
-			error: `TOTP刷新周期设置为${period}秒无效，仅支持30秒、60秒或120秒`,
+			error: `TOTP重新整理週期設定為${period}秒無效，僅支援30秒、60秒或120秒`,
 		};
 	}
 
-	// 验证哈希算法
+	// 驗證雜湊演算法
 	const validAlgorithms = ['SHA1', 'SHA256', 'SHA512'];
 	const normalizedAlgorithm = algorithm.toUpperCase();
 
 	if (!validAlgorithms.includes(normalizedAlgorithm)) {
 		return {
 			valid: false,
-			error: `哈希算法"${algorithm}"不受支持，请选择SHA1、SHA256或SHA512算法`,
+			error: `雜湊演算法"${algorithm}"不受支援，請選擇SHA1、SHA256或SHA512演算法`,
 		};
 	}
 
-	// 验证HOTP计数器
+	// 驗證HOTP計數器
 	if (normalizedType === 'HOTP' && (counter < 0 || !Number.isInteger(counter))) {
 		return {
 			valid: false,
-			error: `HOTP计数器值"${counter}"无效，必须是大于或等于0的整数（如：0, 1, 2...）`,
+			error: `HOTP計數器值"${counter}"無效，必須是大於或等於0的整數（如：0, 1, 2...）`,
 		};
 	}
 
@@ -582,18 +582,18 @@ export function validateOTPParams({ type = 'TOTP', digits = 6, period = 30, algo
 }
 
 /**
- * 创建标准化的密钥对象
- * @param {Object} data - 密钥数据
- * @param {string} data.name - 服务名称
- * @param {string} data.service - 账户名称（可选）
- * @param {string} data.secret - Base32密钥
- * @param {string} data.type - OTP类型
- * @param {number} data.digits - 验证码位数
- * @param {number} data.period - TOTP周期
- * @param {string} data.algorithm - 哈希算法
- * @param {number} data.counter - HOTP计数器
- * @param {string} existingId - 现有ID（用于更新）
- * @returns {Object} 标准化的密钥对象
+ * 建立標準化的金鑰物件
+ * @param {Object} data - 金鑰資料
+ * @param {string} data.name - 服務名稱
+ * @param {string} data.service - 帳戶名稱（可選）
+ * @param {string} data.secret - Base32金鑰
+ * @param {string} data.type - OTP類型
+ * @param {number} data.digits - 驗證碼位數
+ * @param {number} data.period - TOTP週期
+ * @param {string} data.algorithm - 雜湊演算法
+ * @param {number} data.counter - HOTP計數器
+ * @param {string} existingId - 現有ID（用於更新）
+ * @returns {Object} 標準化的金鑰物件
  */
 export function createSecretObject(
 	{ name, service, secret, type = 'TOTP', digits = 6, period = 30, algorithm = 'SHA1', counter = 0 },
@@ -617,26 +617,26 @@ export function createSecretObject(
 }
 
 /**
- * 按服务名称排序密钥列表
- * @param {Array} secrets - 密钥数组
- * @returns {Array} 排序后的密钥数组
+ * 按服務名稱排序金鑰列表
+ * @param {Array} secrets - 金鑰陣列
+ * @returns {Array} 排序後的金鑰陣列
  */
 export function sortSecretsByName(secrets) {
 	return secrets.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 }
 
 /**
- * 检查密钥是否重复
- * 只有当服务名+账户名+密钥都相同时才视为重复
- * @param {Array} secrets - 密钥数组
- * @param {string} name - 服务名称
- * @param {string} account - 账户名称
- * @param {string} secret - 密钥
- * @param {number} excludeIndex - 要排除的索引（用于更新时排除自己）
- * @returns {boolean} 是否存在重复
+ * 檢查金鑰是否重複
+ * 只有當服務名+帳戶名+金鑰都相同時才視為重複
+ * @param {Array} secrets - 金鑰陣列
+ * @param {string} name - 服務名稱
+ * @param {string} account - 帳戶名稱
+ * @param {string} secret - 金鑰
+ * @param {number} excludeIndex - 要排除的索引（用於更新時排除自己）
+ * @returns {boolean} 是否存在重複
  */
 export function checkDuplicateSecret(secrets, name, account, secret = '', excludeIndex = -1) {
-	// 规范化密钥用于比较（移除空格，转大写）
+	// 規範化金鑰用於比較（移除空格，轉大寫）
 	const normalizedSecret = secret.replace(/\s+/g, '').toUpperCase();
 
 	return secrets.some((s, index) => {
@@ -644,7 +644,7 @@ export function checkDuplicateSecret(secrets, name, account, secret = '', exclud
 			return false;
 		}
 		const existingSecret = (s.secret || '').replace(/\s+/g, '').toUpperCase();
-		// 只有名称、账户、密钥都相同时才视为重复
+		// 只有名稱、帳戶、金鑰都相同時才視為重複
 		return s.name === name && s.account === account && existingSecret === normalizedSecret;
 	});
 }

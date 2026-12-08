@@ -1,6 +1,6 @@
 /**
- * 数据验证功能测试
- * 测试 Base32 验证、OTP 参数验证、密钥数据验证
+ * 資料驗證功能測試
+ * 測試 Base32 驗證、OTP 引數驗證、金鑰資料驗證
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -16,7 +16,7 @@ import {
 describe('Validation Utils', () => {
 
   describe('validateBase32', () => {
-    it('应该接受有效的 Base32 密钥', () => {
+    it('應該接受有效的 Base32 金鑰', () => {
       const validSecrets = [
         'JBSWY3DPEHPK3PXP',
         'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
@@ -31,84 +31,84 @@ describe('Validation Utils', () => {
       });
     });
 
-    it('应该拒绝空密钥', () => {
+    it('應該拒絕空金鑰', () => {
       expect(validateBase32('').valid).toBe(false);
       expect(validateBase32('   ').valid).toBe(false);
       expect(validateBase32(null).valid).toBe(false);
       expect(validateBase32(undefined).valid).toBe(false);
     });
 
-    it('应该拒绝包含无效字符的密钥', () => {
+    it('應該拒絕包含無效字元的金鑰', () => {
       const invalidSecrets = [
         'INVALID0',        // 包含 0
         'INVALID1',        // 包含 1
         'INVALID8',        // 包含 8
         'INVALID9',        // 包含 9
-        'invalid@#$',      // 特殊字符
-        'JBSWY3DP EHPK3P', // 空格（测试会清理）
-        'hello world',     // 小写和空格
+        'invalid@#$',      // 特殊字元
+        'JBSWY3DP EHPK3P', // 空格（測試會清理）
+        'hello world',     // 小寫和空格
       ];
 
       invalidSecrets.forEach(secret => {
         const result = validateBase32(secret);
-        // 注意：空格会被清理，所以 'JBSWY3DP EHPK3P' 实际上有效
+        // 注意：空格會被清理，所以 'JBSWY3DP EHPK3P' 實際上有效
         if (!secret.match(/[089]/)) {
           // 不包含 0、8、9 的可能仍然有效
         }
       });
 
-      // 明确测试包含数字 0, 1, 8, 9 的情况
+      // 明確測試包含數字 0, 1, 8, 9 的情況
       expect(validateBase32('INVALID0').valid).toBe(false);
       expect(validateBase32('INVALID1').valid).toBe(false);
       expect(validateBase32('INVALID8').valid).toBe(false);
       expect(validateBase32('INVALID9').valid).toBe(false);
     });
 
-    it('应该拒绝过短的密钥', () => {
-      const result = validateBase32('JBSWY3D'); // 7 字符
+    it('應該拒絕過短的金鑰', () => {
+      const result = validateBase32('JBSWY3D'); // 7 字元
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('过短');
+      expect(result.error).toContain('過短');
     });
 
-    it('应该对弱密钥发出警告', () => {
-      const result = validateBase32('JBSWY3DP'); // 8 字符，80位以下
+    it('應該對弱金鑰發出警告', () => {
+      const result = validateBase32('JBSWY3DP'); // 8 字元，80位以下
       expect(result.valid).toBe(true);
       expect(result.warning).toBeDefined();
       expect(result.warning).toContain('弱');
     });
 
-    it('应该对中等强度密钥发出建议', () => {
-      // 需要 80-127 位，使用 17 字符 = (17*5/8) = 10.625 字节 = 10 字节 = 80 位
-      const result = validateBase32('JBSWY3DPEHPK3PXPA'); // 17 字符 = 80 位
+    it('應該對中等強度金鑰發出建議', () => {
+      // 需要 80-127 位，使用 17 字元 = (17*5/8) = 10.625 位元組 = 10 位元組 = 80 位
+      const result = validateBase32('JBSWY3DPEHPK3PXPA'); // 17 字元 = 80 位
       expect(result.valid).toBe(true);
       expect(result.warning).toBeDefined();
       expect(result.warning).toContain('一般');
     });
 
-    it('应该接受强密钥且无警告', () => {
-      // 21+ 字符 = 128+ 位
+    it('應該接受強金鑰且無警告', () => {
+      // 21+ 字元 = 128+ 位
       const result = validateBase32('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
       expect(result.valid).toBe(true);
       expect(result.warning).toBeUndefined();
     });
 
-    it('应该处理带填充的密钥', () => {
+    it('應該處理帶填充的金鑰', () => {
       const result = validateBase32('JBSWY3DPEHPK3PXP====');
       expect(result.valid).toBe(true);
     });
 
-    it('应该自动转换为大写并去除空格', () => {
+    it('應該自動轉換為大寫並去除空格', () => {
       const result = validateBase32('jbswy3dp ehpk 3pxp');
-      // 验证会清理输入，转换为大写并去除空格
+      // 驗證會清理輸入，轉換為大寫並去除空格
       expect(result.valid).toBe(true);
     });
 
-    it('应该正确计算密钥位长度', () => {
-      // Base32: 每 8 个字符编码 5 个字节 (40 位)
+    it('應該正確計算金鑰位長度', () => {
+      // Base32: 每 8 個字元編碼 5 個位元組 (40 位)
       const secrets = [
-        { secret: 'JBSWY3DP', expectedBits: 40 },           // 8 字符 = 5 字节 = 40 位
-        { secret: 'JBSWY3DPEHPK3PXP', expectedBits: 80 },   // 16 字符 = 10 字节 = 80 位
-        { secret: 'JBSWY3DPEHPK3PXPJBSWY3DP', expectedBits: 120 } // 24 字符 = 15 字节 = 120 位
+        { secret: 'JBSWY3DP', expectedBits: 40 },           // 8 字元 = 5 位元組 = 40 位
+        { secret: 'JBSWY3DPEHPK3PXP', expectedBits: 80 },   // 16 字元 = 10 位元組 = 80 位
+        { secret: 'JBSWY3DPEHPK3PXPJBSWY3DP', expectedBits: 120 } // 24 字元 = 15 位元組 = 120 位
       ];
 
       secrets.forEach(({ secret }) => {
@@ -119,7 +119,7 @@ describe('Validation Utils', () => {
   });
 
   describe('validateSecretData', () => {
-    it('应该接受有效的密钥数据', () => {
+    it('應該接受有效的金鑰資料', () => {
       const validData = {
         name: 'GitHub',
         secret: 'JBSWY3DPEHPK3PXP'
@@ -129,7 +129,7 @@ describe('Validation Utils', () => {
       expect(result.valid).toBe(true);
     });
 
-    it('应该拒绝空服务名称', () => {
+    it('應該拒絕空服務名稱', () => {
       const invalidData = {
         name: '',
         secret: 'JBSWY3DPEHPK3PXP'
@@ -137,10 +137,10 @@ describe('Validation Utils', () => {
 
       const result = validateSecretData(invalidData);
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('服务名称不能为空');
+      expect(result.error).toContain('服務名稱不能為空');
     });
 
-    it('应该拒绝只有空格的服务名称', () => {
+    it('應該拒絕只有空格的服務名稱', () => {
       const invalidData = {
         name: '   ',
         secret: 'JBSWY3DPEHPK3PXP'
@@ -148,23 +148,23 @@ describe('Validation Utils', () => {
 
       const result = validateSecretData(invalidData);
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('服务名称不能为空');
+      expect(result.error).toContain('服務名稱不能為空');
     });
 
-    it('应该拒绝过长的服务名称', () => {
+    it('應該拒絕過長的服務名稱', () => {
       const invalidData = {
-        name: 'A'.repeat(51), // 51 字符
+        name: 'A'.repeat(51), // 51 字元
         secret: 'JBSWY3DPEHPK3PXP'
       };
 
       const result = validateSecretData(invalidData);
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('过长');
+      expect(result.error).toContain('過長');
     });
 
-    it('应该接受 50 字符的服务名称', () => {
+    it('應該接受 50 字元的服務名稱', () => {
       const validData = {
-        name: 'A'.repeat(50), // 正好 50 字符
+        name: 'A'.repeat(50), // 正好 50 字元
         secret: 'JBSWY3DPEHPK3PXP'
       };
 
@@ -172,7 +172,7 @@ describe('Validation Utils', () => {
       expect(result.valid).toBe(true);
     });
 
-    it('应该拒绝空密钥', () => {
+    it('應該拒絕空金鑰', () => {
       const invalidData = {
         name: 'GitHub',
         secret: ''
@@ -180,35 +180,35 @@ describe('Validation Utils', () => {
 
       const result = validateSecretData(invalidData);
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('密钥不能为空');
+      expect(result.error).toContain('金鑰不能為空');
     });
 
-    it('应该拒绝无效的 Base32 密钥', () => {
+    it('應該拒絕無效的 Base32 金鑰', () => {
       const invalidData = {
         name: 'GitHub',
-        secret: 'INVALID01289' // 包含无效字符
+        secret: 'INVALID01289' // 包含無效字元
       };
 
       const result = validateSecretData(invalidData);
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('密钥验证失败');
+      expect(result.error).toContain('金鑰驗證失敗');
     });
 
-    it('应该传递 Base32 验证的警告', () => {
+    it('應該傳遞 Base32 驗證的警告', () => {
       const dataWithWeakKey = {
         name: 'GitHub',
-        secret: 'JBSWY3DP' // 弱密钥
+        secret: 'JBSWY3DP' // 弱金鑰
       };
 
       const result = validateSecretData(dataWithWeakKey);
       expect(result.valid).toBe(true);
       expect(result.warning).toBeDefined();
-      expect(result.warning).toContain('密钥安全提醒');
+      expect(result.warning).toContain('金鑰安全提醒');
     });
 
-    it('应该处理中文服务名称', () => {
+    it('應該處理中文服務名稱', () => {
       const validData = {
-        name: '谷歌邮箱',
+        name: '谷歌郵箱',
         secret: 'JBSWY3DPEHPK3PXP'
       };
 
@@ -218,12 +218,12 @@ describe('Validation Utils', () => {
   });
 
   describe('validateOTPParams', () => {
-    it('应该接受默认的有效参数', () => {
+    it('應該接受預設的有效引數', () => {
       const result = validateOTPParams({});
       expect(result.valid).toBe(true);
     });
 
-    it('应该接受 TOTP 参数', () => {
+    it('應該接受 TOTP 引數', () => {
       const params = {
         type: 'TOTP',
         digits: 6,
@@ -235,7 +235,7 @@ describe('Validation Utils', () => {
       expect(result.valid).toBe(true);
     });
 
-    it('应该接受 HOTP 参数', () => {
+    it('應該接受 HOTP 引數', () => {
       const params = {
         type: 'HOTP',
         digits: 6,
@@ -247,7 +247,7 @@ describe('Validation Utils', () => {
       expect(result.valid).toBe(true);
     });
 
-    it('应该拒绝无效的 OTP 类型', () => {
+    it('應該拒絕無效的 OTP 類型', () => {
       const params = {
         type: 'INVALID',
         digits: 6,
@@ -257,10 +257,10 @@ describe('Validation Utils', () => {
 
       const result = validateOTPParams(params);
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('不支持的OTP类型');
+      expect(result.error).toContain('不支援的OTP類型');
     });
 
-    it('应该接受大小写混合的类型', () => {
+    it('應該接受大小寫混合的類型', () => {
       const types = ['totp', 'TOTP', 'Totp', 'hotp', 'HOTP', 'Hotp'];
 
       types.forEach(type => {
@@ -269,32 +269,32 @@ describe('Validation Utils', () => {
       });
     });
 
-    it('应该拒绝无效的验证码位数', () => {
+    it('應該拒絕無效的驗證碼位數', () => {
       const invalidDigits = [4, 5, 7, 9, 10];
 
       invalidDigits.forEach(digits => {
         const result = validateOTPParams({ digits });
         expect(result.valid).toBe(false);
-        expect(result.error).toContain('位数');
+        expect(result.error).toContain('位數');
       });
     });
 
-    it('应该接受 6 位和 8 位验证码', () => {
+    it('應該接受 6 位和 8 位驗證碼', () => {
       expect(validateOTPParams({ digits: 6 }).valid).toBe(true);
       expect(validateOTPParams({ digits: 8 }).valid).toBe(true);
     });
 
-    it('应该拒绝无效的 TOTP 周期', () => {
+    it('應該拒絕無效的 TOTP 週期', () => {
       const invalidPeriods = [15, 45, 90, 240];
 
       invalidPeriods.forEach(period => {
         const result = validateOTPParams({ type: 'TOTP', period });
         expect(result.valid).toBe(false);
-        expect(result.error).toContain('周期');
+        expect(result.error).toContain('週期');
       });
     });
 
-    it('应该接受有效的 TOTP 周期', () => {
+    it('應該接受有效的 TOTP 週期', () => {
       const validPeriods = [30, 60, 120];
 
       validPeriods.forEach(period => {
@@ -303,17 +303,17 @@ describe('Validation Utils', () => {
       });
     });
 
-    it('应该拒绝无效的哈希算法', () => {
+    it('應該拒絕無效的雜湊演算法', () => {
       const invalidAlgorithms = ['MD5', 'SHA128', 'INVALID'];
 
       invalidAlgorithms.forEach(algorithm => {
         const result = validateOTPParams({ algorithm });
         expect(result.valid).toBe(false);
-        expect(result.error).toContain('哈希算法');
+        expect(result.error).toContain('雜湊演算法');
       });
     });
 
-    it('应该接受所有支持的哈希算法', () => {
+    it('應該接受所有支援的雜湊演算法', () => {
       const validAlgorithms = ['SHA1', 'SHA256', 'SHA512', 'sha1', 'sha256', 'sha512'];
 
       validAlgorithms.forEach(algorithm => {
@@ -322,19 +322,19 @@ describe('Validation Utils', () => {
       });
     });
 
-    it('应该拒绝负数的 HOTP 计数器', () => {
+    it('應該拒絕負數的 HOTP 計數器', () => {
       const result = validateOTPParams({ type: 'HOTP', counter: -1 });
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('计数器');
+      expect(result.error).toContain('計數器');
     });
 
-    it('应该拒绝非整数的 HOTP 计数器', () => {
+    it('應該拒絕非整數的 HOTP 計數器', () => {
       const result = validateOTPParams({ type: 'HOTP', counter: 1.5 });
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('计数器');
+      expect(result.error).toContain('計數器');
     });
 
-    it('应该接受有效的 HOTP 计数器', () => {
+    it('應該接受有效的 HOTP 計數器', () => {
       const validCounters = [0, 1, 10, 100, 1000];
 
       validCounters.forEach(counter => {
@@ -343,19 +343,19 @@ describe('Validation Utils', () => {
       });
     });
 
-    it('应该在 TOTP 模式下忽略周期验证以外的参数', () => {
+    it('應該在 TOTP 模式下忽略週期驗證以外的引數', () => {
       // TOTP 不需要 counter
       const result = validateOTPParams({
         type: 'TOTP',
         period: 30,
-        counter: 999 // 应该被忽略
+        counter: 999 // 應該被忽略
       });
       expect(result.valid).toBe(true);
     });
   });
 
   describe('createSecretObject', () => {
-    it('应该创建标准化的密钥对象', () => {
+    it('應該建立標準化的金鑰物件', () => {
       const data = {
         name: 'GitHub',
         service: 'user@example.com',
@@ -375,7 +375,7 @@ describe('Validation Utils', () => {
       expect(secretObj).not.toHaveProperty('createdAt');
     });
 
-    it('应该生成唯一的 UUID', () => {
+    it('應該生成唯一的 UUID', () => {
       const data = {
         name: 'Test',
         secret: 'JBSWY3DPEHPK3PXP'
@@ -388,7 +388,7 @@ describe('Validation Utils', () => {
       expect(obj1.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     });
 
-    it('应该保留现有 ID', () => {
+    it('應該保留現有 ID', () => {
       const data = {
         name: 'GitHub',
         secret: 'JBSWY3DPEHPK3PXP'
@@ -400,7 +400,7 @@ describe('Validation Utils', () => {
       expect(secretObj.id).toBe(existingId);
     });
 
-    it('应该自动转换为大写并去除空格', () => {
+    it('應該自動轉換為大寫並去除空格', () => {
       const data = {
         name: '  GitHub  ',
         service: '  user@example.com  ',
@@ -418,7 +418,7 @@ describe('Validation Utils', () => {
       expect(secretObj.algorithm).toBe('SHA256');
     });
 
-    it('应该处理 HOTP 类型', () => {
+    it('應該處理 HOTP 類型', () => {
       const data = {
         name: 'Service',
         secret: 'JBSWY3DPEHPK3PXP',
@@ -432,7 +432,7 @@ describe('Validation Utils', () => {
       expect(secretObj.counter).toBe(42);
     });
 
-    it('TOTP 类型不应包含 counter 字段', () => {
+    it('TOTP 類型不應包含 counter 欄位', () => {
       const data = {
         name: 'Service',
         secret: 'JBSWY3DPEHPK3PXP',
@@ -445,7 +445,7 @@ describe('Validation Utils', () => {
       expect(secretObj.counter).toBeUndefined();
     });
 
-    it('应该处理空的 service 字段', () => {
+    it('應該處理空的 service 欄位', () => {
       const data = {
         name: 'GitHub',
         secret: 'JBSWY3DPEHPK3PXP'
@@ -456,7 +456,7 @@ describe('Validation Utils', () => {
       expect(secretObj.account).toBe('');
     });
 
-    it('应该将字符串参数转换为数字', () => {
+    it('應該將字串引數轉換為數字', () => {
       const data = {
         name: 'Service',
         secret: 'JBSWY3DPEHPK3PXP',
@@ -476,7 +476,7 @@ describe('Validation Utils', () => {
   });
 
   describe('sortSecretsByName', () => {
-    it('应该按名称字母顺序排序', () => {
+    it('應該按名稱字母順序排序', () => {
       const secrets = [
         { name: 'Zoom', account: '' },
         { name: 'Apple', account: '' },
@@ -492,7 +492,7 @@ describe('Validation Utils', () => {
       expect(sorted[3].name).toBe('Zoom');
     });
 
-    it('应该不区分大小写排序', () => {
+    it('應該不區分大小寫排序', () => {
       const secrets = [
         { name: 'zoom', account: '' },
         { name: 'Apple', account: '' },
@@ -508,11 +508,11 @@ describe('Validation Utils', () => {
       expect(sorted[3].name).toBe('zoom');
     });
 
-    it('应该处理中文名称', () => {
+    it('應該處理中文名稱', () => {
       const secrets = [
-        { name: '微软', account: '' },
+        { name: '微軟', account: '' },
         { name: '谷歌', account: '' },
-        { name: '苹果', account: '' }
+        { name: '蘋果', account: '' }
       ];
 
       const sorted = sortSecretsByName([...secrets]);
@@ -521,12 +521,12 @@ describe('Validation Utils', () => {
       expect(sorted.length).toBe(3);
     });
 
-    it('应该处理空数组', () => {
+    it('應該處理空陣列', () => {
       const sorted = sortSecretsByName([]);
       expect(sorted).toEqual([]);
     });
 
-    it('应该处理单个元素', () => {
+    it('應該處理單個元素', () => {
       const secrets = [{ name: 'GitHub', account: '' }];
       const sorted = sortSecretsByName([...secrets]);
 
@@ -534,7 +534,7 @@ describe('Validation Utils', () => {
       expect(sorted[0].name).toBe('GitHub');
     });
 
-    it('应该不修改原数组', () => {
+    it('應該不修改原陣列', () => {
       const original = [
         { name: 'Zoom', account: '' },
         { name: 'Apple', account: '' }
@@ -542,11 +542,11 @@ describe('Validation Utils', () => {
 
       const sorted = sortSecretsByName([...original]);
 
-      // 原数组不应该改变（我们传入的是副本）
+      // 原陣列不應該改變（我們傳入的是副本）
       expect(sorted).not.toBe(original);
     });
 
-    it('应该处理相同名称', () => {
+    it('應該處理相同名稱', () => {
       const secrets = [
         { name: 'GitHub', account: 'user1' },
         { name: 'GitHub', account: 'user2' },
@@ -562,7 +562,7 @@ describe('Validation Utils', () => {
   });
 
   describe('checkDuplicateSecret', () => {
-    // 新的函数签名需要 secret 参数: checkDuplicateSecret(secrets, name, account, secret, excludeIndex)
+    // 新的函式簽名需要 secret 引數: checkDuplicateSecret(secrets, name, account, secret, excludeIndex)
     const secrets = [
       { name: 'GitHub', account: 'user@example.com', secret: 'JBSWY3DPEHPK3PXP' },
       { name: 'Google', account: 'user@gmail.com', secret: 'MFRGGZDFMZTWQ2LK' },
@@ -570,84 +570,84 @@ describe('Validation Utils', () => {
       { name: 'Microsoft', account: '', secret: 'GEZDGNBVGY3TQOJQ' }
     ];
 
-    it('应该检测到重复的密钥', () => {
+    it('應該檢測到重複的金鑰', () => {
       const isDuplicate = checkDuplicateSecret(secrets, 'GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP');
       expect(isDuplicate).toBe(true);
     });
 
-    it('应该识别不重复的密钥', () => {
+    it('應該識別不重複的金鑰', () => {
       const isDuplicate = checkDuplicateSecret(secrets, 'Apple', 'user@example.com', 'NEWSECRETNEWSECR');
       expect(isDuplicate).toBe(false);
     });
 
-    it('应该区分相同服务名但不同账户', () => {
+    it('應該區分相同服務名但不同帳戶', () => {
       const isDuplicate = checkDuplicateSecret(secrets, 'GitHub', 'newuser@example.com', 'JBSWY3DPEHPK3PXP');
       expect(isDuplicate).toBe(false);
     });
 
-    it('应该在更新时排除自己', () => {
-      // 更新第 0 个元素（GitHub, user@example.com）
+    it('應該在更新時排除自己', () => {
+      // 更新第 0 個元素（GitHub, user@example.com）
       const isDuplicate = checkDuplicateSecret(secrets, 'GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', 0);
-      expect(isDuplicate).toBe(false); // 排除自己后不重复
+      expect(isDuplicate).toBe(false); // 排除自己後不重複
     });
 
-    it('应该在更新时检测其他重复项', () => {
-      // 更新第 1 个元素，改为已存在的 GitHub + user@example.com + secret
+    it('應該在更新時檢測其他重複項', () => {
+      // 更新第 1 個元素，改為已存在的 GitHub + user@example.com + secret
       const isDuplicate = checkDuplicateSecret(secrets, 'GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', 1);
-      expect(isDuplicate).toBe(true); // 与第 0 个元素重复
+      expect(isDuplicate).toBe(true); // 與第 0 個元素重複
     });
 
-    it('应该处理空账户', () => {
+    it('應該處理空帳戶', () => {
       const isDuplicate = checkDuplicateSecret(secrets, 'Microsoft', '', 'GEZDGNBVGY3TQOJQ');
       expect(isDuplicate).toBe(true);
     });
 
-    it('应该处理空数组', () => {
+    it('應該處理空陣列', () => {
       const isDuplicate = checkDuplicateSecret([], 'GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP');
       expect(isDuplicate).toBe(false);
     });
 
-    it('应该区分大小写', () => {
+    it('應該區分大小寫', () => {
       const isDuplicate1 = checkDuplicateSecret(secrets, 'github', 'user@example.com', 'JBSWY3DPEHPK3PXP');
-      expect(isDuplicate1).toBe(false); // 名称区分大小写
+      expect(isDuplicate1).toBe(false); // 名稱區分大小寫
 
       const isDuplicate2 = checkDuplicateSecret(secrets, 'GitHub', 'USER@EXAMPLE.COM', 'JBSWY3DPEHPK3PXP');
-      expect(isDuplicate2).toBe(false); // 账户区分大小写
+      expect(isDuplicate2).toBe(false); // 帳戶區分大小寫
     });
 
-    it('应该处理负数的 excludeIndex', () => {
+    it('應該處理負數的 excludeIndex', () => {
       const isDuplicate = checkDuplicateSecret(secrets, 'GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', -1);
       expect(isDuplicate).toBe(true);
     });
 
-    it('应该处理超出范围的 excludeIndex', () => {
+    it('應該處理超出範圍的 excludeIndex', () => {
       const isDuplicate = checkDuplicateSecret(secrets, 'GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', 999);
       expect(isDuplicate).toBe(true);
     });
   });
 
-  describe('边界条件和性能', () => {
-    it('validateBase32 应该快速执行', () => {
+  describe('邊界條件和效能', () => {
+    it('validateBase32 應該快速執行', () => {
       const start = performance.now();
       for (let i = 0; i < 1000; i++) {
         validateBase32('JBSWY3DPEHPK3PXP');
       }
       const end = performance.now();
 
-      expect(end - start).toBeLessThan(100); // 1000 次验证应该在 100ms 内
+      expect(end - start).toBeLessThan(100); // 1000 次驗證應該在 100ms 內
     });
 
-    it('validateOTPParams 应该快速执行', () => {
+    it('validateOTPParams 應該快速執行', () => {
       const start = performance.now();
       for (let i = 0; i < 1000; i++) {
         validateOTPParams({ type: 'TOTP', digits: 6, period: 30, algorithm: 'SHA1' });
       }
       const end = performance.now();
 
-      expect(end - start).toBeLessThan(50); // 1000 次验证应该在 50ms 内
+      expect(end - start).toBeLessThan(50); // 1000 次驗證應該在 50ms 內
     });
 
-    it('sortSecretsByName 应该处理大型数组', () => {
+    it('sortSecretsByName 應該處理大型陣列', () => {
       const largeArray = Array.from({ length: 1000 }, (_, i) => ({
         name: `Service${Math.random().toString(36).substring(7)}`,
         account: `user${i}@example.com`
@@ -658,10 +658,10 @@ describe('Validation Utils', () => {
       const end = performance.now();
 
       expect(sorted.length).toBe(1000);
-      expect(end - start).toBeLessThan(100); // 1000 条排序应该在 100ms 内
+      expect(end - start).toBeLessThan(100); // 1000 條排序應該在 100ms 內
     });
 
-    it('checkDuplicateSecret 应该处理大型数组', () => {
+    it('checkDuplicateSecret 應該處理大型陣列', () => {
       const largeArray = Array.from({ length: 1000 }, (_, i) => ({
         name: `Service${i}`,
         account: `user${i}@example.com`,
@@ -673,10 +673,10 @@ describe('Validation Utils', () => {
       const end = performance.now();
 
       expect(isDuplicate).toBe(true);
-      expect(end - start).toBeLessThan(10); // 检查应该在 10ms 内
+      expect(end - start).toBeLessThan(10); // 檢查應該在 10ms 內
     });
 
-    it('应该处理极长的服务名称（边界测试）', () => {
+    it('應該處理極長的服務名稱（邊界測試）', () => {
       const longName = 'A'.repeat(1000);
       const result = validateSecretData({
         name: longName,
@@ -684,21 +684,21 @@ describe('Validation Utils', () => {
       });
 
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('过长');
+      expect(result.error).toContain('過長');
     });
 
-    it('应该处理极长的 Base32 密钥', () => {
-      const longSecret = 'JBSWY3DP'.repeat(100); // 800 字符
+    it('應該處理極長的 Base32 金鑰', () => {
+      const longSecret = 'JBSWY3DP'.repeat(100); // 800 字元
       const result = validateBase32(longSecret);
 
       expect(result.valid).toBe(true);
-      expect(result.warning).toBeUndefined(); // 非常强的密钥
+      expect(result.warning).toBeUndefined(); // 非常強的金鑰
     });
   });
 
-  describe('集成测试', () => {
-    it('完整的密钥创建流程', () => {
-      // 1. 验证输入数据
+  describe('整合測試', () => {
+    it('完整的金鑰建立流程', () => {
+      // 1. 驗證輸入資料
       const inputData = {
         name: 'GitHub Enterprise',
         service: 'admin@company.com',
@@ -709,15 +709,15 @@ describe('Validation Utils', () => {
         algorithm: 'SHA256'
       };
 
-      // 2. 验证密钥数据
+      // 2. 驗證金鑰資料
       const validation = validateSecretData(inputData);
       expect(validation.valid).toBe(true);
 
-      // 3. 验证 OTP 参数
+      // 3. 驗證 OTP 引數
       const paramsValidation = validateOTPParams(inputData);
       expect(paramsValidation.valid).toBe(true);
 
-      // 4. 创建密钥对象
+      // 4. 建立金鑰物件
       const secretObj = createSecretObject(inputData);
       expect(secretObj.id).toBeDefined();
       expect(secretObj.name).toBe('GitHub Enterprise');
@@ -725,8 +725,8 @@ describe('Validation Utils', () => {
       expect(secretObj.algorithm).toBe('SHA256');
     });
 
-    it('完整的密钥管理流程', () => {
-      // 1. 创建多个密钥
+    it('完整的金鑰管理流程', () => {
+      // 1. 建立多個金鑰
       const secrets = [
         createSecretObject({ name: 'GitHub', secret: 'JBSWY3DPEHPK3PXP' }),
         createSecretObject({ name: 'Google', secret: 'MFRGGZDFMZTWQ2LK' }),
@@ -739,11 +739,11 @@ describe('Validation Utils', () => {
       expect(sorted[1].name).toBe('GitHub');
       expect(sorted[2].name).toBe('Google');
 
-      // 3. 检查重复（需要提供完整的 name, account, secret）
+      // 3. 檢查重複（需要提供完整的 name, account, secret）
       const isDuplicate = checkDuplicateSecret(sorted, 'GitHub', '', 'JBSWY3DPEHPK3PXP');
       expect(isDuplicate).toBe(true);
 
-      // 4. 添加新密钥（不重复）
+      // 4. 新增新金鑰（不重複）
       const newSecret = createSecretObject({
         name: 'Microsoft',
         secret: 'JBSWY3DPEHPK3PXP'

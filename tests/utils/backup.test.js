@@ -1,6 +1,6 @@
 /**
- * Backup 备份系统测试
- * 测试智能备份、防抖机制、加密、自动清理
+ * Backup 備份系統測試
+ * 測試智慧備份、防抖機制、加密、自動清理
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -14,7 +14,7 @@ import {
 } from '../../src/utils/backup.js';
 import { generateBackupKey } from '../../src/utils/backup-format.js';
 
-// ==================== Mock 模块 ====================
+// ==================== Mock 模組 ====================
 
 // Mock encryption
 vi.mock('../../src/utils/encryption.js', () => ({
@@ -63,7 +63,7 @@ vi.mock('../../src/utils/gdrive.js', () => ({
 // ==================== Mock 工具 ====================
 
 /**
- * 创建 Mock Environment
+ * 建立 Mock Environment
  */
 function createMockEnv({ withEncryption = true } = {}) {
   return {
@@ -78,7 +78,7 @@ function createMockEnv({ withEncryption = true } = {}) {
 }
 
 /**
- * 创建测试密钥数据
+ * 建立測試金鑰資料
  */
 function createTestSecrets(count = 3) {
   const validSecrets = [
@@ -96,7 +96,7 @@ function createTestSecrets(count = 3) {
 }
 
 /**
- * 等待指定时间
+ * 等待指定時間
  */
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -134,7 +134,7 @@ function countBackupIndexDeleteCalls(kv) {
   return kv.delete.mock.calls.filter(([key]) => String(key).startsWith('backupidx_')).length;
 }
 
-// ==================== 测试套件 ====================
+// ==================== 測試套件 ====================
 
 describe('Backup System', () => {
 
@@ -149,7 +149,7 @@ describe('Backup System', () => {
   });
 
   describe('BACKUP_CONFIG', () => {
-    it('应该有正确的配置值', () => {
+    it('應該有正確的設定值', () => {
       expect(BACKUP_CONFIG.MAX_BACKUPS).toBe(100);
       expect(BACKUP_CONFIG.AUTO_CLEANUP_ENABLED).toBe(true);
       expect(BACKUP_CONFIG.EVENT_DRIVEN_ENABLED).toBe(true);
@@ -158,25 +158,25 @@ describe('Backup System', () => {
   });
 
   describe('sanitizeMaxBackups', () => {
-    it('合法整数应原样返回', () => {
+    it('合法整數應原樣返回', () => {
       expect(sanitizeMaxBackups(0)).toBe(0);
       expect(sanitizeMaxBackups(50)).toBe(50);
       expect(sanitizeMaxBackups(1000)).toBe(1000);
     });
 
-    it('负数应回退默认值', () => {
+    it('負數應回退預設值', () => {
       expect(sanitizeMaxBackups(-1)).toBe(100);
     });
 
-    it('超范围应回退默认值', () => {
+    it('超範圍應回退預設值', () => {
       expect(sanitizeMaxBackups(1001)).toBe(100);
     });
 
-    it('小数应回退默认值', () => {
+    it('小數應回退預設值', () => {
       expect(sanitizeMaxBackups(3.5)).toBe(100);
     });
 
-    it('非数字类型应回退默认值', () => {
+    it('非數字類型應回退預設值', () => {
       expect(sanitizeMaxBackups(null)).toBe(100);
       expect(sanitizeMaxBackups(undefined)).toBe(100);
       expect(sanitizeMaxBackups('50')).toBe(100);
@@ -184,8 +184,8 @@ describe('Backup System', () => {
     });
   });
 
-  describe('BackupManager - 构造函数', () => {
-    it('应该正确初始化', () => {
+  describe('BackupManager - 建構函式', () => {
+    it('應該正確初始化', () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -197,8 +197,8 @@ describe('Backup System', () => {
     });
   });
 
-  describe('并发控制 - 队列机制', () => {
-    it('首次触发应该立即执行', async () => {
+  describe('併發控制 - 佇列機制', () => {
+    it('首次觸發應該立即執行', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(1);
@@ -208,7 +208,7 @@ describe('Backup System', () => {
       expect(result.success).toBe(true);
     });
 
-    it('备份进行中时应该暂存数据', async () => {
+    it('備份進行中時應該暫存資料', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(1);
@@ -221,7 +221,7 @@ describe('Backup System', () => {
       expect(manager.pendingSecrets).toEqual(secrets);
     });
 
-    it('立即备份在已有备份进行中时应该等待补偿备份完成', async () => {
+    it('立即備份在已有備份進行中時應該等待補償備份完成', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const firstSecrets = createTestSecrets(1);
@@ -264,7 +264,7 @@ describe('Backup System', () => {
       expect(manager.pendingSecrets).toBeNull();
     });
 
-    it('新的立即备份应该淘汰更早的延迟快照并优先执行', async () => {
+    it('新的立即備份應該淘汰更早的延遲快照並優先執行', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const deferredSecrets = createTestSecrets(1);
@@ -310,7 +310,7 @@ describe('Backup System', () => {
       await expect(immediatePromise).resolves.toMatchObject({ success: true });
     });
 
-    it('暂存数据应该在备份完成后执行', async () => {
+    it('暫存資料應該在備份完成後執行', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets1 = createTestSecrets(1);
@@ -335,7 +335,7 @@ describe('Backup System', () => {
       expect(executeSpy).toHaveBeenCalledTimes(2);
     });
 
-    it('补偿备份应该复用暂存的 ctx 并触发 waitUntil', async () => {
+    it('補償備份應該複用暫存的 ctx 並觸發 waitUntil', async () => {
       const { pushToAllWebDAV } = await import('../../src/utils/webdav.js');
       pushToAllWebDAV.mockResolvedValue({ success: true });
 
@@ -370,8 +370,8 @@ describe('Backup System', () => {
     });
   });
 
-  describe('executeBackup - 执行备份', () => {
-    it('应该成功执行备份（带加密）', async () => {
+  describe('executeBackup - 執行備份', () => {
+    it('應該成功執行備份（帶加密）', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(3);
@@ -387,12 +387,12 @@ describe('Backup System', () => {
       });
       expect(countBackupPutCalls(env.SECRETS_KV)).toBe(1);
       expect(manager.logger.info).toHaveBeenCalledWith(
-        expect.stringContaining('备份完成'),
+        expect.stringContaining('備份完成'),
         expect.any(Object)
       );
     });
 
-    it('应该成功执行备份（无加密）', async () => {
+    it('應該成功執行備份（無加密）', async () => {
       const env = createMockEnv({ withEncryption: false });
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(3);
@@ -401,11 +401,11 @@ describe('Backup System', () => {
 
       expect(result.encrypted).toBe(false);
       expect(manager.logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('明文保存')
+        expect.stringContaining('明文儲存')
       );
     });
 
-    it('空密钥列表应该返回 null', async () => {
+    it('空金鑰列表應該返回 null', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -413,11 +413,11 @@ describe('Backup System', () => {
 
       expect(result).toBeNull();
       expect(manager.logger.info).toHaveBeenCalledWith(
-        expect.stringContaining('无密钥需要备份')
+        expect.stringContaining('無金鑰需要備份')
       );
     });
 
-    it('null 密钥应该返回 null', async () => {
+    it('null 金鑰應該返回 null', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -426,7 +426,7 @@ describe('Backup System', () => {
       expect(result).toBeNull();
     });
 
-    it('应忽略备份索引状态键，不把它当作真实备份清理', async () => {
+    it('應忽略備份索引狀態鍵，不把它當作真實備份清理', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -449,7 +449,7 @@ describe('Backup System', () => {
       expect(countBackupDeleteCalls(env.SECRETS_KV)).toBe(1);
     });
 
-    it('检测到无效密钥条目时应拒绝生成备份', async () => {
+    it('檢測到無效金鑰條目時應拒絕生成備份', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = [
@@ -461,11 +461,11 @@ describe('Backup System', () => {
         }
       ];
 
-      await expect(manager.executeBackup(secrets, 'manual')).rejects.toThrow('备份包含无效密钥');
+      await expect(manager.executeBackup(secrets, 'manual')).rejects.toThrow('備份包含無效金鑰');
       expect(env.SECRETS_KV.put).not.toHaveBeenCalled();
     });
 
-    it('检测到非法 Base32 密钥时应拒绝生成手动备份', async () => {
+    it('檢測到非法 Base32 金鑰時應拒絕生成手動備份', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = [
@@ -477,11 +477,11 @@ describe('Backup System', () => {
         }
       ];
 
-      await expect(manager.executeBackup(secrets, 'manual')).rejects.toThrow('备份包含无效密钥');
+      await expect(manager.executeBackup(secrets, 'manual')).rejects.toThrow('備份包含無效金鑰');
       expect(env.SECRETS_KV.put).not.toHaveBeenCalled();
     });
 
-    it('应该设置 backupInProgress 标志', async () => {
+    it('應該設定 backupInProgress 標誌', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(1);
@@ -490,16 +490,16 @@ describe('Backup System', () => {
 
       const promise = manager.executeBackup(secrets, 'test');
 
-      // 备份进行中
+      // 備份進行中
       expect(manager.backupInProgress).toBe(true);
 
       await promise;
 
-      // 备份完成后
+      // 備份完成後
       expect(manager.backupInProgress).toBe(false);
     });
 
-    it('应该在备份完成后重置 backupInProgress', async () => {
+    it('應該在備份完成後重置 backupInProgress', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(1);
@@ -509,7 +509,7 @@ describe('Backup System', () => {
       expect(manager.backupInProgress).toBe(false);
     });
 
-    it('应该创建正确的备份数据结构', async () => {
+    it('應該建立正確的備份資料結構', async () => {
       const { encryptData } = await import('../../src/utils/encryption.js');
       const env = createMockEnv();
       const manager = new BackupManager(env);
@@ -530,7 +530,7 @@ describe('Backup System', () => {
       );
     });
 
-    it('应该记录性能指标', async () => {
+    it('應該記錄效能指標', async () => {
       const mockPerformanceMonitor = {
         recordMetric: vi.fn()
       };
@@ -560,7 +560,7 @@ describe('Backup System', () => {
       );
     });
 
-    it('应该异步清理旧备份', async () => {
+    it('應該非同步清理舊備份', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(1);
@@ -573,7 +573,7 @@ describe('Backup System', () => {
       expect(cleanupSpy).toHaveBeenCalled();
     });
 
-    it('备份失败时应该抛出错误', async () => {
+    it('備份失敗時應該丟擲錯誤', async () => {
       const env = createMockEnv();
       env.SECRETS_KV.put.mockRejectedValueOnce(new Error('KV put failed'));
 
@@ -585,13 +585,13 @@ describe('Backup System', () => {
       ).rejects.toThrow('KV put failed');
 
       expect(manager.logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('备份失败'),
+        expect.stringContaining('備份失敗'),
         expect.any(Object),
         expect.any(Error)
       );
     });
 
-    it('备份失败时应该重置 backupInProgress', async () => {
+    it('備份失敗時應該重置 backupInProgress', async () => {
       const env = createMockEnv();
       env.SECRETS_KV.put.mockRejectedValueOnce(new Error('KV error'));
 
@@ -605,7 +605,7 @@ describe('Backup System', () => {
       expect(manager.backupInProgress).toBe(false);
     });
 
-    it('备份失败时应该捕获错误到监控系统', async () => {
+    it('備份失敗時應該捕獲錯誤到監控系統', async () => {
       const mockErrorMonitor = {
         captureError: vi.fn()
       };
@@ -634,8 +634,8 @@ describe('Backup System', () => {
     });
   });
 
-  describe('triggerBackup - 事件驱动备份', () => {
-    it('应该立即执行备份（首次）', async () => {
+  describe('triggerBackup - 事件驅動備份', () => {
+    it('應該立即執行備份（首次）', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(2);
@@ -647,17 +647,17 @@ describe('Backup System', () => {
         secretCount: 2
       });
       expect(manager.logger.info).toHaveBeenCalledWith(
-        expect.stringContaining('备份触发请求'),
+        expect.stringContaining('備份觸發請求'),
         expect.any(Object)
       );
     });
 
-    it('备份进行中时应该暂存并返回 queued', async () => {
+    it('備份進行中時應該暫存並返回 queued', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(1);
 
-      // 设置备份进行中
+      // 設定備份進行中
       manager.backupInProgress = true;
 
       const result = await manager.triggerBackup(secrets, { reason: 'test' });
@@ -665,12 +665,12 @@ describe('Backup System', () => {
       expect(result).toMatchObject({ queued: true });
       expect(manager.pendingSecrets).toEqual(secrets);
       expect(manager.logger.debug).toHaveBeenCalledWith(
-        expect.stringContaining('备份已在进行中')
+        expect.stringContaining('備份已在進行中')
       );
     });
 
-    it('事件驱动未启用时应该跳过', async () => {
-      // 临时禁用事件驱动备份
+    it('事件驅動未啟用時應該跳過', async () => {
+      // 臨時停用事件驅動備份
       const originalConfig = BACKUP_CONFIG.EVENT_DRIVEN_ENABLED;
       BACKUP_CONFIG.EVENT_DRIVEN_ENABLED = false;
 
@@ -682,15 +682,15 @@ describe('Backup System', () => {
 
       expect(result).toBeNull();
       expect(manager.logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('事件驱动备份未启用'),
+        expect.stringContaining('事件驅動備份未啟用'),
         expect.any(Object)
       );
 
-      // 恢复配置
+      // 恢復設定
       BACKUP_CONFIG.EVENT_DRIVEN_ENABLED = originalConfig;
     });
 
-    it('immediate=true 在事件驱动未启用时仍应执行', async () => {
+    it('immediate=true 在事件驅動未啟用時仍應執行', async () => {
       const originalConfig = BACKUP_CONFIG.EVENT_DRIVEN_ENABLED;
       BACKUP_CONFIG.EVENT_DRIVEN_ENABLED = false;
 
@@ -712,7 +712,7 @@ describe('Backup System', () => {
       BACKUP_CONFIG.EVENT_DRIVEN_ENABLED = originalConfig;
     });
 
-    it('连续触发不在进行中时应该每次都立即执行', async () => {
+    it('連續觸發不在進行中時應該每次都立即執行', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(1);
@@ -728,18 +728,18 @@ describe('Backup System', () => {
     });
   });
 
-  describe('generateBackupKey - 备份文件名生成', () => {
-    it('应该生成正确格式的备份文件名', () => {
+  describe('generateBackupKey - 備份檔名生成', () => {
+    it('應該生成正確格式的備份檔名', () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
       const key = generateBackupKey('json', { includeUtcMarker: true });
 
-      // 格式: backup_YYYY-MM-DD_HH-MM-SS-mmm-UTC-xxxx.json（含毫秒和UTC标记）
+      // 格式: backup_YYYY-MM-DD_HH-MM-SS-mmm-UTC-xxxx.json（含毫秒和UTC標記）
       expect(key).toMatch(/^backup_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}-UTC-[a-z0-9]{4}\.json$/);
     });
 
-    it('应该包含当前日期和时间', () => {
+    it('應該包含當前日期和時間', () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -750,7 +750,7 @@ describe('Backup System', () => {
       expect(key).toContain(dateStr);
     });
 
-    it('连续生成的文件名应该不同', () => {
+    it('連續生成的檔名應該不同', () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -765,12 +765,12 @@ describe('Backup System', () => {
     });
   });
 
-  describe('_cleanupOldBackupsAsync - 清理旧备份', () => {
-    it('备份数量未超过限制时不应清理', async () => {
+  describe('_cleanupOldBackupsAsync - 清理舊備份', () => {
+    it('備份數量未超過限制時不應清理', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
-      // Mock 50个备份文件（未超过100）
+      // Mock 50個備份檔案（未超過100）
       const mockKeys = Array.from({ length: 50 }, (_, i) => ({
         name: `backup_2024-01-${String(i + 1).padStart(2, '0')}_12-00-00.json`
       }));
@@ -780,16 +780,16 @@ describe('Backup System', () => {
 
       expect(env.SECRETS_KV.delete).not.toHaveBeenCalled();
       expect(manager.logger.debug).toHaveBeenCalledWith(
-        expect.stringContaining('备份文件数量正常'),
+        expect.stringContaining('備份檔案數量正常'),
         expect.any(Object)
       );
     });
 
-    it('备份数量超过限制时应该清理', async () => {
+    it('備份數量超過限制時應該清理', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
-      // Mock 150个备份文件（超过100）
+      // Mock 150個備份檔案（超過100）
       const mockKeys = Array.from({ length: 150 }, (_, i) => ({
         name: `backup_2024-01-01_${String(i).padStart(2, '0')}-00-00.json`
       }));
@@ -797,27 +797,27 @@ describe('Backup System', () => {
 
       await manager._cleanupOldBackupsAsync();
 
-      // 应该删除50个旧备份
+      // 應該刪除50箇舊備份
       expect(countBackupDeleteCalls(env.SECRETS_KV)).toBe(50);
       expect(countBackupIndexDeleteCalls(env.SECRETS_KV)).toBe(50);
       expect(manager.logger.info).toHaveBeenCalledWith(
-        expect.stringContaining('旧备份清理完成'),
+        expect.stringContaining('舊備份清理完成'),
         expect.any(Object)
       );
     });
 
-    it('应该按文件名排序并保留最新的备份', async () => {
+    it('應該按檔名排序並保留最新的備份', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
       const mockKeys = [
-        { name: 'backup_2024-01-01_12-00-00.json' },  // 旧
+        { name: 'backup_2024-01-01_12-00-00.json' },  // 舊
         { name: 'backup_2024-01-03_12-00-00.json' },  // 最新
-        { name: 'backup_2024-01-02_12-00-00.json' }   // 中间
+        { name: 'backup_2024-01-02_12-00-00.json' }   // 中間
       ];
       env.SECRETS_KV.list.mockResolvedValueOnce({ keys: mockKeys });
 
-      // 通过 KV 设置限制为1，只保留最新的
+      // 通過 KV 設定限制為1，只保留最新的
       env.SECRETS_KV.get.mockImplementation(async (key) => {
         if (key === 'settings') return JSON.stringify({ maxBackups: 1 });
         return null;
@@ -825,17 +825,17 @@ describe('Backup System', () => {
 
       await manager._cleanupOldBackupsAsync();
 
-      // 应该删除2个旧备份
+      // 應該刪除2箇舊備份
       expect(env.SECRETS_KV.delete).toHaveBeenCalledWith('backup_2024-01-01_12-00-00.json');
       expect(env.SECRETS_KV.delete).toHaveBeenCalledWith('backup_2024-01-02_12-00-00.json');
       expect(env.SECRETS_KV.delete).not.toHaveBeenCalledWith('backup_2024-01-03_12-00-00.json');
     });
 
-    it('应该从 KV 设置读取用户自定义的 maxBackups', async () => {
+    it('應該從 KV 設定讀取使用者自定義的 maxBackups', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
-      // 用户设置 maxBackups 为 2
+      // 使用者設定 maxBackups 為 2
       env.SECRETS_KV.get.mockImplementation(async (key) => {
         if (key === 'settings') return JSON.stringify({ maxBackups: 2 });
         return null;
@@ -848,11 +848,11 @@ describe('Backup System', () => {
 
       await manager._cleanupOldBackupsAsync();
 
-      // 保留最新2个，删除3个
+      // 保留最新2個，刪除3個
       expect(countBackupDeleteCalls(env.SECRETS_KV)).toBe(3);
     });
 
-    it('maxBackups 设为 0 时不应清理', async () => {
+    it('maxBackups 設為 0 時不應清理', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -867,7 +867,7 @@ describe('Backup System', () => {
       expect(env.SECRETS_KV.delete).not.toHaveBeenCalled();
     });
 
-    it('KV 设置读取失败时应回退到默认值', async () => {
+    it('KV 設定讀取失敗時應回退到預設值', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -876,7 +876,7 @@ describe('Backup System', () => {
         return null;
       });
 
-      // 50 个备份，默认 100，不应清理
+      // 50 個備份，預設 100，不應清理
       const mockKeys = Array.from({ length: 50 }, (_, i) => ({
         name: `backup_2024-01-${String(i + 1).padStart(2, '0')}_12-00-00.json`
       }));
@@ -887,17 +887,17 @@ describe('Backup System', () => {
       expect(env.SECRETS_KV.delete).not.toHaveBeenCalled();
     });
 
-    it('KV 中 maxBackups 为非法值时应回退到默认值', async () => {
+    it('KV 中 maxBackups 為非法值時應回退到預設值', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
-      // KV 被手工写入负数
+      // KV 被手工寫入負數
       env.SECRETS_KV.get.mockImplementation(async (key) => {
         if (key === 'settings') return JSON.stringify({ maxBackups: -5 });
         return null;
       });
 
-      // 50 个备份，回退默认 100，不应清理
+      // 50 個備份，回退預設 100，不應清理
       const mockKeys = Array.from({ length: 50 }, (_, i) => ({
         name: `backup_2024-01-${String(i + 1).padStart(2, '0')}_12-00-00.json`
       }));
@@ -908,43 +908,43 @@ describe('Backup System', () => {
       expect(env.SECRETS_KV.delete).not.toHaveBeenCalled();
     });
 
-    it('应该只清理 backup_ 开头的文件', async () => {
+    it('應該只清理 backup_ 開頭的檔案', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
       const mockKeys = [
         { name: 'backup_2024-01-01_12-00-00.json' },
-        { name: 'secrets' },  // 非备份文件
-        { name: 'other_file.json' }  // 非备份文件
+        { name: 'secrets' },  // 非備份檔案
+        { name: 'other_file.json' }  // 非備份檔案
       ];
       env.SECRETS_KV.list.mockResolvedValueOnce({ keys: mockKeys });
 
       await manager._cleanupOldBackupsAsync();
 
-      // 不应该删除非备份文件
+      // 不應該刪除非備份檔案
       expect(env.SECRETS_KV.delete).not.toHaveBeenCalledWith('secrets');
       expect(env.SECRETS_KV.delete).not.toHaveBeenCalledWith('other_file.json');
     });
 
-    it('KV 错误时应该记录错误但不抛出', async () => {
+    it('KV 錯誤時應該記錄錯誤但不丟擲', async () => {
       const env = createMockEnv();
       env.SECRETS_KV.list.mockRejectedValueOnce(new Error('KV list failed'));
 
       const manager = new BackupManager(env);
 
-      // 不应该抛出错误
+      // 不應該丟擲錯誤
       await expect(
         manager._cleanupOldBackupsAsync()
       ).resolves.toBeUndefined();
 
       expect(manager.logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('清理旧备份失败'),
+        expect.stringContaining('清理舊備份失敗'),
         expect.any(Object),
         expect.any(Error)
       );
     });
 
-    it('删除单个备份失败时应该继续删除其他', async () => {
+    it('刪除單個備份失敗時應該繼續刪除其他', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -953,23 +953,23 @@ describe('Backup System', () => {
       }));
       env.SECRETS_KV.list.mockResolvedValueOnce({ keys: mockKeys });
 
-      // Mock 第一次删除失败，后续成功
+      // Mock 第一次刪除失敗，後續成功
       env.SECRETS_KV.delete
         .mockRejectedValueOnce(new Error('Delete failed'))
         .mockResolvedValue();
 
       await manager._cleanupOldBackupsAsync();
 
-      // 应该尝试删除所有5个
+      // 應該嘗試刪除所有5個
       expect(countBackupDeleteCalls(env.SECRETS_KV)).toBe(5);
       expect(manager.logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('删除备份失败'),
+        expect.stringContaining('刪除備份失敗'),
         expect.any(Object),
         expect.any(Error)
       );
     });
 
-    it('更新备份索引状态失败时不应中断整批清理', async () => {
+    it('更新備份索引狀態失敗時不應中斷整批清理', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -995,14 +995,14 @@ describe('Backup System', () => {
       expect(countBackupIndexDeleteCalls(env.SECRETS_KV)).toBe(5);
       expect(env.SECRETS_KV.delete).toHaveBeenCalledWith('backup_index_state_v1');
       expect(manager.logger.info).toHaveBeenCalledWith(
-        expect.stringContaining('旧备份清理完成'),
+        expect.stringContaining('舊備份清理完成'),
         expect.any(Object)
       );
     });
   });
 
-  describe('pendingSecrets - 暂存机制', () => {
-    it('初始状态应该为 null', () => {
+  describe('pendingSecrets - 暫存機制', () => {
+    it('初始狀態應該為 null', () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -1010,7 +1010,7 @@ describe('Backup System', () => {
       expect(manager.pendingReason).toBeNull();
     });
 
-    it('备份进行中触发时应该暂存', async () => {
+    it('備份進行中觸發時應該暫存', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(1);
@@ -1023,7 +1023,7 @@ describe('Backup System', () => {
       expect(manager.pendingReason).toBe('queued');
     });
 
-    it('多次暂存应该只保留最新的数据', async () => {
+    it('多次暫存應該只保留最新的資料', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
       const secrets1 = createTestSecrets(1);
@@ -1039,8 +1039,8 @@ describe('Backup System', () => {
     });
   });
 
-  describe('getBackupManager - 工厂函数', () => {
-    it('应该返回 BackupManager 实例', () => {
+  describe('getBackupManager - 工廠函式', () => {
+    it('應該返回 BackupManager 例項', () => {
       const env = createMockEnv();
       const manager = getBackupManager(env);
 
@@ -1048,7 +1048,7 @@ describe('Backup System', () => {
       expect(manager.env).toBe(env);
     });
 
-    it('相同 env 应该返回相同实例', () => {
+    it('相同 env 應該返回相同例項', () => {
       const env = createMockEnv();
 
       const manager1 = getBackupManager(env);
@@ -1057,7 +1057,7 @@ describe('Backup System', () => {
       expect(manager1).toBe(manager2);
     });
 
-    it('不同 env 应该返回不同实例', () => {
+    it('不同 env 應該返回不同例項', () => {
       const env1 = createMockEnv();
       const env2 = createMockEnv();
 
@@ -1069,7 +1069,7 @@ describe('Backup System', () => {
   });
 
   describe('triggerBackup - 快捷方法', () => {
-    it('应该调用 BackupManager.triggerBackup', async () => {
+    it('應該呼叫 BackupManager.triggerBackup', async () => {
       const env = createMockEnv();
       const secrets = createTestSecrets(2);
 
@@ -1081,7 +1081,7 @@ describe('Backup System', () => {
       });
     });
 
-    it('应该传递所有参数', async () => {
+    it('應該傳遞所有引數', async () => {
       const env = createMockEnv();
       const secrets = createTestSecrets(1);
 
@@ -1097,8 +1097,8 @@ describe('Backup System', () => {
     });
   });
 
-  describe('executeImmediateBackup - 立即备份快捷方法', () => {
-    it('应该立即执行备份', async () => {
+  describe('executeImmediateBackup - 立即備份快捷方法', () => {
+    it('應該立即執行備份', async () => {
       const env = createMockEnv();
       const secrets = createTestSecrets(2);
 
@@ -1112,66 +1112,66 @@ describe('Backup System', () => {
     });
   });
 
-  describe('集成测试', () => {
-    it('完整的备份流程', async () => {
+  describe('整合測試', () => {
+    it('完整的備份流程', async () => {
       const env = createMockEnv();
       const secrets = createTestSecrets(3);
 
-      // 1. 首次备份（应该立即执行）
+      // 1. 首次備份（應該立即執行）
       const result1 = await triggerBackup(secrets, env, { reason: 'first' });
       expect(result1.success).toBe(true);
 
-      // 2. 再次触发（不在进行中，也应该立即执行）
+      // 2. 再次觸發（不在進行中，也應該立即執行）
       const result2 = await triggerBackup(secrets, env, { reason: 'second' });
       expect(result2.success).toBe(true);
 
-      // 3. 立即备份
+      // 3. 立即備份
       const result3 = await triggerBackup(secrets, env, {
         immediate: true,
         reason: 'third'
       });
       expect(result3.success).toBe(true);
 
-      // 4. 验证 KV 写入 3 次
+      // 4. 驗證 KV 寫入 3 次
       expect(countBackupPutCalls(env.SECRETS_KV)).toBe(3);
     });
 
-    it('加密和明文备份对比', async () => {
+    it('加密和明文備份對比', async () => {
       const secrets = createTestSecrets(2);
 
-      // 有加密密钥
+      // 有加密金鑰
       const envWithEncryption = createMockEnv({ withEncryption: true });
       const result1 = await executeImmediateBackup(secrets, envWithEncryption, 'encrypted');
       expect(result1.encrypted).toBe(true);
 
-      // 无加密密钥
+      // 無加密金鑰
       const envWithoutEncryption = createMockEnv({ withEncryption: false });
       const result2 = await executeImmediateBackup(secrets, envWithoutEncryption, 'plain');
       expect(result2.encrypted).toBe(false);
     });
 
-    it('并发备份场景', async () => {
+    it('併發備份場景', async () => {
       const env = createMockEnv();
       const manager = getBackupManager(env);
       const secrets1 = createTestSecrets(1);
       const secrets2 = createTestSecrets(2);
 
-      // 1. 首次备份
+      // 1. 首次備份
       const result1 = await manager.executeBackup(secrets1, 'first');
       expect(result1.success).toBe(true);
 
-      // 2. 第二次备份（不在进行中，立即执行）
+      // 2. 第二次備份（不在進行中，立即執行）
       vi.advanceTimersByTime(1);
       const result2 = await manager.triggerBackup(secrets2, { reason: 'second' });
       expect(result2.success).toBe(true);
 
-      // 3. 验证 KV 存储了两次
+      // 3. 驗證 KV 儲存了兩次
       expect(countBackupPutCalls(env.SECRETS_KV)).toBe(2);
     });
   });
 
-  describe('边界条件', () => {
-    it('应该处理极大数量的密钥', async () => {
+  describe('邊界條件', () => {
+    it('應該處理極大數量的金鑰', async () => {
       const env = createMockEnv();
       const secrets = createTestSecrets(1000);
 
@@ -1181,7 +1181,7 @@ describe('Backup System', () => {
       expect(result.secretCount).toBe(1000);
     });
 
-    it('应该处理空备份列表清理', async () => {
+    it('應該處理空備份列表清理', async () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 
@@ -1192,11 +1192,11 @@ describe('Backup System', () => {
       expect(env.SECRETS_KV.delete).not.toHaveBeenCalled();
     });
 
-    it('应该处理特殊字符的密钥名称', async () => {
+    it('應該處理特殊字元的金鑰名稱', async () => {
       const env = createMockEnv();
       const secrets = [{
         id: 'test-1',
-        name: '测试!@#$%^&*()_+',
+        name: '測試!@#$%^&*()_+',
         secret: 'JBSWY3DPEHPK3PXP'
       }];
 
@@ -1205,7 +1205,7 @@ describe('Backup System', () => {
       expect(result.success).toBe(true);
     });
 
-    it('性能指标记录失败不应影响备份', async () => {
+    it('效能指標記錄失敗不應影響備份', async () => {
       const mockMonitoring = {
         getPerformanceMonitor: vi.fn(() => {
           throw new Error('Metrics error');
@@ -1220,18 +1220,18 @@ describe('Backup System', () => {
       const manager = new BackupManager(env);
       const secrets = createTestSecrets(1);
 
-      // 应该成功完成备份
+      // 應該成功完成備份
       const result = await manager.executeBackup(secrets, 'test');
 
       expect(result.success).toBe(true);
       expect(manager.logger.debug).toHaveBeenCalledWith(
-        expect.stringContaining('性能指标记录失败'),
+        expect.stringContaining('效能指標記錄失敗'),
         expect.any(Object),
         expect.any(Error)
       );
     });
 
-    it('监控系统错误不应影响错误处理', async () => {
+    it('監控系統錯誤不應影響錯誤處理', async () => {
       const mockMonitoring = {
         getPerformanceMonitor: vi.fn(),
         getErrorMonitor: vi.fn(() => {
@@ -1253,16 +1253,16 @@ describe('Backup System', () => {
       ).rejects.toThrow('Backup error');
 
       expect(manager.logger.debug).toHaveBeenCalledWith(
-        expect.stringContaining('监控系统捕获错误失败'),
+        expect.stringContaining('監控系統捕獲錯誤失敗'),
         expect.any(Object),
         expect.any(Error)
       );
     });
   });
 
-  describe('性能测试', () => {
-    it('备份操作应该快速完成', async () => {
-      vi.useRealTimers(); // 使用真实计时器
+  describe('效能測試', () => {
+    it('備份操作應該快速完成', async () => {
+      vi.useRealTimers(); // 使用真實計時器
 
       const env = createMockEnv();
       const secrets = createTestSecrets(10);
@@ -1273,10 +1273,10 @@ describe('Backup System', () => {
 
       expect(end - start).toBeLessThan(1000); // < 1秒
 
-      vi.useFakeTimers(); // 恢复假计时器
+      vi.useFakeTimers(); // 恢復假計時器
     });
 
-    it('备份文件名生成应该高效', () => {
+    it('備份檔名生成應該高效', () => {
       const env = createMockEnv();
       const manager = new BackupManager(env);
 

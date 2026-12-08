@@ -1,6 +1,6 @@
 /**
- * API Secrets 模块集成测试
- * 测试密钥 CRUD 操作、备份恢复功能
+ * API Secrets 模組整合測試
+ * 測試金鑰 CRUD 操作、備份恢復功能
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -13,9 +13,9 @@ import {
   handleGenerateOTP
 } from '../../src/api/secrets/index.js';
 
-// ==================== Mock 模块 ====================
+// ==================== Mock 模組 ====================
 
-// Mock KV 存储
+// Mock KV 儲存
 class MockKV {
   constructor() {
     this.store = new Map();
@@ -55,10 +55,10 @@ class MockKV {
   }
 }
 
-// Mock 环境
+// Mock 環境
 function createMockEnv() {
   const kv = new MockKV();
-  // 正确的 32 字节加密密钥
+  // 正確的 32 位元組加密金鑰
   const encryptionKey = Buffer.from('12345678901234567890123456789012').toString('base64');
 
   return {
@@ -68,7 +68,7 @@ function createMockEnv() {
   };
 }
 
-// 创建 Mock Request
+// 建立 Mock Request
 function createMockRequest(body = {}, method = 'POST', url = 'https://example.com/api/secrets') {
   return {
     method,
@@ -97,12 +97,12 @@ async function seedEncryptedSecret(env, overrides = {}) {
   };
 }
 
-// ==================== 测试套件 ====================
+// ==================== 測試套件 ====================
 
 describe('API Secrets Module', () => {
 
   describe('handleGetSecrets', () => {
-    it('没有密钥时应该返回空数组', async () => {
+    it('沒有金鑰時應該返回空陣列', async () => {
       const env = createMockEnv();
 
       const response = await handleGetSecrets(env);
@@ -112,10 +112,10 @@ describe('API Secrets Module', () => {
       expect(data).toEqual([]);
     });
 
-    it('应该返回所有密钥（解密后）', async () => {
+    it('應該返回所有金鑰（解密後）', async () => {
       const env = createMockEnv();
 
-      // 先添加一个密钥
+      // 先新增一個金鑰
       const addRequest = createMockRequest({
         name: 'GitHub',
         secret: 'JBSWY3DPEHPK3PXP',
@@ -123,7 +123,7 @@ describe('API Secrets Module', () => {
       });
       await handleAddSecret(addRequest, env);
 
-      // 获取密钥列表
+      // 取得金鑰列表
       const response = await handleGetSecrets(env);
       const data = await response.json();
 
@@ -133,10 +133,10 @@ describe('API Secrets Module', () => {
       expect(data[0].secret).toBe('JBSWY3DPEHPK3PXP');
     });
 
-    it('应该按添加顺序返回密钥', async () => {
+    it('應該按新增順序返回金鑰', async () => {
       const env = createMockEnv();
 
-      // 添加多个密钥（按特定顺序）
+      // 新增多個金鑰（按特定順序）
       await handleAddSecret(createMockRequest({ name: 'Zoom', secret: 'JBSWY3DPEHPK3PXP' }), env);
       await handleAddSecret(createMockRequest({ name: 'Apple', secret: 'MFRGGZDFMZTWQ2LK' }), env);
       await handleAddSecret(createMockRequest({ name: 'Microsoft', secret: 'KRSXG5CTMVRXEZLU' }), env);
@@ -145,13 +145,13 @@ describe('API Secrets Module', () => {
       const data = await response.json();
 
       expect(data).toHaveLength(3);
-      // 应该按添加顺序返回（不是按名称排序）
+      // 應該按新增順序返回（不是按名稱排序）
       expect(data[0].name).toBe('Zoom');
       expect(data[1].name).toBe('Apple');
       expect(data[2].name).toBe('Microsoft');
     });
 
-    it('KV 存储错误时应该返回 500', async () => {
+    it('KV 儲存錯誤時應該返回 500', async () => {
       const env = createMockEnv();
       // Mock KV.get to throw error
       env.SECRETS_KV.get = vi.fn().mockRejectedValue(new Error('KV error'));
@@ -161,10 +161,10 @@ describe('API Secrets Module', () => {
 
       expect(response.status).toBe(500);
       expect(data.error).toBeDefined();
-      expect(data.error).toContain('获取密钥列表失败');
+      expect(data.error).toContain('取得金鑰列表失敗');
     });
 
-    it('已有加密数据但缺少 ENCRYPTION_KEY 时应该返回 500', async () => {
+    it('已有加密資料但缺少 ENCRYPTION_KEY 時應該返回 500', async () => {
       const env = createMockEnv();
       await seedEncryptedSecret(env);
       delete env.ENCRYPTION_KEY;
@@ -179,7 +179,7 @@ describe('API Secrets Module', () => {
   });
 
   describe('handleAddSecret', () => {
-    it('应该成功添加新密钥', async () => {
+    it('應該成功新增新金鑰', async () => {
       const env = createMockEnv();
       const request = createMockRequest({
         name: 'GitHub',
@@ -196,14 +196,14 @@ describe('API Secrets Module', () => {
 
       expect(response.status).toBe(201);
       expect(data.success).toBe(true);
-      expect(data.message).toContain('密钥添加成功');
+      expect(data.message).toContain('金鑰新增成功');
       expect(data.data.secret).toHaveProperty('id');
       expect(data.data.secret.name).toBe('GitHub');
       expect(data.data.secret.account).toBe('user@example.com');
       expect(data.data.secret.secret).toBe('JBSWY3DPEHPK3PXP');
     });
 
-    it('应该拒绝空服务名称', async () => {
+    it('應該拒絕空服務名稱', async () => {
       const env = createMockEnv();
       const request = createMockRequest({
         name: '',
@@ -215,14 +215,14 @@ describe('API Secrets Module', () => {
 
       expect(response.status).toBe(400);
       expect(data.error).toBeDefined();
-      expect(data.error).toContain('验证失败');
+      expect(data.error).toContain('驗證失敗');
     });
 
-    it('应该拒绝无效的 Base32 密钥', async () => {
+    it('應該拒絕無效的 Base32 金鑰', async () => {
       const env = createMockEnv();
       const request = createMockRequest({
         name: 'GitHub',
-        secret: 'INVALID01289' // 包含无效字符
+        secret: 'INVALID01289' // 包含無效字元
       });
 
       const response = await handleAddSecret(request, env);
@@ -230,15 +230,15 @@ describe('API Secrets Module', () => {
 
       expect(response.status).toBe(400);
       expect(data.error).toBeDefined();
-      expect(data.error).toContain('验证失败');
+      expect(data.error).toContain('驗證失敗');
     });
 
-    it('应该拒绝无效的 OTP 参数', async () => {
+    it('應該拒絕無效的 OTP 引數', async () => {
       const env = createMockEnv();
       const request = createMockRequest({
         name: 'GitHub',
         secret: 'JBSWY3DPEHPK3PXP',
-        digits: 4 // 无效：只支持 6 或 8
+        digits: 4 // 無效：只支援 6 或 8
       });
 
       const response = await handleAddSecret(request, env);
@@ -246,10 +246,10 @@ describe('API Secrets Module', () => {
 
       expect(response.status).toBe(400);
       expect(data.error).toBeDefined();
-      expect(data.error).toContain('请求验证失败');
+      expect(data.error).toContain('請求驗證失敗');
     });
 
-    it('应该拒绝重复的密钥', async () => {
+    it('應該拒絕重複的金鑰', async () => {
       const env = createMockEnv();
       const secretData = {
         name: 'GitHub',
@@ -257,10 +257,10 @@ describe('API Secrets Module', () => {
         secret: 'JBSWY3DPEHPK3PXP'
       };
 
-      // 第一次添加
+      // 第一次新增
       await handleAddSecret(createMockRequest(secretData), env);
 
-      // 第二次添加相同密钥
+      // 第二次新增相同金鑰
       const response = await handleAddSecret(createMockRequest(secretData), env);
       const data = await response.json();
 
@@ -269,17 +269,17 @@ describe('API Secrets Module', () => {
       expect(data.message).toContain('已存在');
     });
 
-    it('应该允许相同服务名不同账户', async () => {
+    it('應該允許相同服務名不同帳戶', async () => {
       const env = createMockEnv();
 
-      // 添加第一个账户
+      // 新增第一個帳戶
       await handleAddSecret(createMockRequest({
         name: 'GitHub',
         account: 'user1@example.com',
         secret: 'JBSWY3DPEHPK3PXP'
       }), env);
 
-      // 添加第二个账户
+      // 新增第二個帳戶
       const response = await handleAddSecret(createMockRequest({
         name: 'GitHub',
         account: 'user2@example.com',
@@ -291,11 +291,11 @@ describe('API Secrets Module', () => {
       expect(data.success).toBe(true);
     });
 
-    it('应该包含弱密钥警告', async () => {
+    it('應該包含弱金鑰警告', async () => {
       const env = createMockEnv();
       const request = createMockRequest({
         name: 'Test',
-        secret: 'JBSWY3DP' // 弱密钥（40位）
+        secret: 'JBSWY3DP' // 弱金鑰（40位）
       });
 
       const response = await handleAddSecret(request, env);
@@ -307,7 +307,7 @@ describe('API Secrets Module', () => {
       expect(data.data.warning).toBeDefined();
     });
 
-    it('应该使用默认 OTP 参数', async () => {
+    it('應該使用預設 OTP 引數', async () => {
       const env = createMockEnv();
       const request = createMockRequest({
         name: 'GitHub',
@@ -325,7 +325,7 @@ describe('API Secrets Module', () => {
       expect(data.data.secret.algorithm).toBe('SHA1');
     });
 
-    it('应该为新密钥生成唯一 ID', async () => {
+    it('應該為新金鑰生成唯一 ID', async () => {
       const env = createMockEnv();
       const request = createMockRequest({
         name: 'GitHub',
@@ -339,7 +339,7 @@ describe('API Secrets Module', () => {
       expect(data.data.secret.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     });
 
-    it('缺少 ENCRYPTION_KEY 时不应覆盖已有加密数据', async () => {
+    it('缺少 ENCRYPTION_KEY 時不應覆蓋已有加密資料', async () => {
       const env = createMockEnv();
       const { rawData } = await seedEncryptedSecret(env);
       delete env.ENCRYPTION_KEY;
@@ -358,10 +358,10 @@ describe('API Secrets Module', () => {
   });
 
   describe('handleUpdateSecret', () => {
-    it('应该成功更新密钥', async () => {
+    it('應該成功更新金鑰', async () => {
       const env = createMockEnv();
 
-      // 先添加
+      // 先新增
       const addResponse = await handleAddSecret(createMockRequest({
         name: 'GitHub',
         secret: 'JBSWY3DPEHPK3PXP'
@@ -386,10 +386,10 @@ describe('API Secrets Module', () => {
       expect(data.data.secret.name).toBe('GitHub Updated');
       expect(data.data.secret.secret).toBe('MFRGGZDFMZTWQ2LK');
       expect(data.data.secret.digits).toBe(8);
-      expect(data.data.secret.id).toBe(secretId); // ID 不变
+      expect(data.data.secret.id).toBe(secretId); // ID 不變
     });
 
-    it('应该拒绝更新不存在的密钥', async () => {
+    it('應該拒絕更新不存在的金鑰', async () => {
       const env = createMockEnv();
       const fakeId = 'nonexistent-id-123';
 
@@ -406,10 +406,10 @@ describe('API Secrets Module', () => {
       expect(data.message).toContain('不存在');
     });
 
-    it('应该拒绝更新为已存在的密钥', async () => {
+    it('應該拒絕更新為已存在的金鑰', async () => {
       const env = createMockEnv();
 
-      // 添加两个密钥
+      // 新增兩個金鑰
       await handleAddSecret(createMockRequest({
         name: 'GitHub',
         account: 'user1@example.com',
@@ -423,11 +423,11 @@ describe('API Secrets Module', () => {
       }), env);
       const secretId2 = (await addResponse2.json()).data.secret.id;
 
-      // 尝试将 GitLab 更新为与 GitHub 完全相同的名称、账户和密钥
+      // 嘗試將 GitLab 更新為與 GitHub 完全相同的名稱、帳戶和金鑰
       const updateRequest = createMockRequest({
         name: 'GitHub',
         account: 'user1@example.com',
-        secret: 'JBSWY3DPEHPK3PXP'  // 使用相同的 secret 才算重复
+        secret: 'JBSWY3DPEHPK3PXP'  // 使用相同的 secret 才算重複
       }, 'PUT', `https://example.com/api/secrets/${secretId2}`);
 
       const response = await handleUpdateSecret(updateRequest, env);
@@ -438,10 +438,10 @@ describe('API Secrets Module', () => {
       expect(data.message).toContain('已被');
     });
 
-    it('应该允许更新时保持相同的名称和账户', async () => {
+    it('應該允許更新時保持相同的名稱和帳戶', async () => {
       const env = createMockEnv();
 
-      // 添加密钥
+      // 新增金鑰
       const addResponse = await handleAddSecret(createMockRequest({
         name: 'GitHub',
         account: 'user@example.com',
@@ -449,11 +449,11 @@ describe('API Secrets Module', () => {
       }), env);
       const secretId = (await addResponse.json()).data.secret.id;
 
-      // 更新密钥（保持相同的名称和账户，只改密钥）
+      // 更新金鑰（保持相同的名稱和帳戶，只改金鑰）
       const updateRequest = createMockRequest({
         name: 'GitHub',
         account: 'user@example.com',
-        secret: 'MFRGGZDFMZTWQ2LK' // 只改密钥
+        secret: 'MFRGGZDFMZTWQ2LK' // 只改金鑰
       }, 'PUT', `https://example.com/api/secrets/${secretId}`);
 
       const response = await handleUpdateSecret(updateRequest, env);
@@ -463,7 +463,7 @@ describe('API Secrets Module', () => {
       expect(data.success).toBe(true);
     });
 
-    it('缺少 ENCRYPTION_KEY 时更新不应覆盖已有加密数据', async () => {
+    it('缺少 ENCRYPTION_KEY 時更新不應覆蓋已有加密資料', async () => {
       const env = createMockEnv();
       const { secretId, rawData } = await seedEncryptedSecret(env);
       delete env.ENCRYPTION_KEY;
@@ -482,32 +482,32 @@ describe('API Secrets Module', () => {
   });
 
   describe('handleDeleteSecret', () => {
-    it('应该成功删除密钥', async () => {
+    it('應該成功刪除金鑰', async () => {
       const env = createMockEnv();
 
-      // 先添加
+      // 先新增
       const addResponse = await handleAddSecret(createMockRequest({
         name: 'GitHub',
         secret: 'JBSWY3DPEHPK3PXP'
       }), env);
       const secretId = (await addResponse.json()).data.secret.id;
 
-      // 删除
+      // 刪除
       const deleteRequest = createMockRequest({}, 'DELETE', `https://example.com/api/secrets/${secretId}`);
       const response = await handleDeleteSecret(deleteRequest, env);
       const data = await response.json();
 
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
-      expect(data.message).toContain('删除成功');
+      expect(data.message).toContain('刪除成功');
 
-      // 验证已删除
+      // 驗證已刪除
       const getResponse = await handleGetSecrets(env);
       const secrets = await getResponse.json();
       expect(secrets).toHaveLength(0);
     });
 
-    it('应该拒绝删除不存在的密钥', async () => {
+    it('應該拒絕刪除不存在的金鑰', async () => {
       const env = createMockEnv();
       const fakeId = 'nonexistent-id-123';
 
@@ -520,20 +520,20 @@ describe('API Secrets Module', () => {
       expect(data.message).toContain('不存在');
     });
 
-    it('删除后其他密钥应该不受影响', async () => {
+    it('刪除後其他金鑰應該不受影響', async () => {
       const env = createMockEnv();
 
-      // 添加多个密钥
+      // 新增多個金鑰
       await handleAddSecret(createMockRequest({ name: 'GitHub', secret: 'JBSWY3DPEHPK3PXP' }), env);
       const addResponse2 = await handleAddSecret(createMockRequest({ name: 'GitLab', secret: 'MFRGGZDFMZTWQ2LK' }), env);
       await handleAddSecret(createMockRequest({ name: 'Bitbucket', secret: 'KRSXG5CTMVRXEZLU' }), env);
 
       const secretId2 = (await addResponse2.json()).data.secret.id;
 
-      // 删除中间的密钥
+      // 刪除中間的金鑰
       await handleDeleteSecret(createMockRequest({}, 'DELETE', `https://example.com/api/secrets/${secretId2}`), env);
 
-      // 验证剩余密钥
+      // 驗證剩餘金鑰
       const getResponse = await handleGetSecrets(env);
       const secrets = await getResponse.json();
 
@@ -543,7 +543,7 @@ describe('API Secrets Module', () => {
       expect(secrets.find(s => s.name === 'GitLab')).toBeUndefined();
     });
 
-    it('缺少 ENCRYPTION_KEY 时删除不应覆盖已有加密数据', async () => {
+    it('缺少 ENCRYPTION_KEY 時刪除不應覆蓋已有加密資料', async () => {
       const env = createMockEnv();
       const { secretId, rawData } = await seedEncryptedSecret(env);
       delete env.ENCRYPTION_KEY;
@@ -562,7 +562,7 @@ describe('API Secrets Module', () => {
   });
 
   describe('handleBatchAddSecrets', () => {
-    it('应该成功批量添加密钥', async () => {
+    it('應該成功批次新增金鑰', async () => {
       const env = createMockEnv();
       const request = createMockRequest({
         secrets: [
@@ -582,14 +582,14 @@ describe('API Secrets Module', () => {
       expect(data.results.filter(r => r.success)).toHaveLength(3);
     });
 
-    it('应该跳过无效的密钥', async () => {
+    it('應該跳過無效的金鑰', async () => {
       const env = createMockEnv();
       const request = createMockRequest({
         secrets: [
           { name: 'GitHub', secret: 'JBSWY3DPEHPK3PXP' }, // 有效
-          { name: '', secret: 'INVALID' },                 // 无效：空名称
+          { name: '', secret: 'INVALID' },                 // 無效：空名稱
           { name: 'GitLab', secret: 'MFRGGZDFMZTWQ2LK' },  // 有效
-          { name: 'Test', secret: 'INVALID01289' }         // 无效：无效 Base32
+          { name: 'Test', secret: 'INVALID01289' }         // 無效：無效 Base32
         ]
       });
 
@@ -604,19 +604,19 @@ describe('API Secrets Module', () => {
       expect(data.results.filter(r => !r.success)).toHaveLength(2);
     });
 
-    it('应该跳过重复的密钥', async () => {
+    it('應該跳過重複的金鑰', async () => {
       const env = createMockEnv();
 
-      // 先添加一个密钥
+      // 先新增一個金鑰
       await handleAddSecret(createMockRequest({
         name: 'GitHub',
         secret: 'JBSWY3DPEHPK3PXP'
       }), env);
 
-      // 批量添加（包含重复的）- 重复需要 name + account + secret 都相同
+      // 批次新增（包含重複的）- 重複需要 name + account + secret 都相同
       const request = createMockRequest({
         secrets: [
-          { name: 'GitHub', secret: 'JBSWY3DPEHPK3PXP' },  // 重复（相同 name + account + secret）
+          { name: 'GitHub', secret: 'JBSWY3DPEHPK3PXP' },  // 重複（相同 name + account + secret）
           { name: 'GitLab', secret: 'KRSXG5CTMVRXEZLU' }   // 新的
         ]
       });
@@ -629,7 +629,7 @@ describe('API Secrets Module', () => {
       expect(data.results.filter(r => !r.success)).toHaveLength(1);
     });
 
-    it('应该拒绝空数组', async () => {
+    it('應該拒絕空陣列', async () => {
       const env = createMockEnv();
       const request = createMockRequest({ secrets: [] });
 
@@ -638,10 +638,10 @@ describe('API Secrets Module', () => {
 
       expect(response.status).toBe(400);
       expect(data.error).toBeDefined();
-      expect(data.error).toContain('请求验证失败');
+      expect(data.error).toContain('請求驗證失敗');
     });
 
-    it('缺少 ENCRYPTION_KEY 时批量导入不应覆盖已有加密数据', async () => {
+    it('缺少 ENCRYPTION_KEY 時批次匯入不應覆蓋已有加密資料', async () => {
       const env = createMockEnv();
       const { rawData } = await seedEncryptedSecret(env);
       delete env.ENCRYPTION_KEY;
@@ -661,7 +661,7 @@ describe('API Secrets Module', () => {
   });
 
   describe('handleGenerateOTP', () => {
-    it('应该生成有效的 6 位 TOTP', async () => {
+    it('應該生成有效的 6 位 TOTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const mockRequest = createMockRequest({}, 'GET', `https://example.com/otp/${secret}?format=json`);
       const response = await handleGenerateOTP(secret, mockRequest);
@@ -678,7 +678,7 @@ describe('API Secrets Module', () => {
       }
     });
 
-    it('应该支持 8 位验证码', async () => {
+    it('應該支援 8 位驗證碼', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const mockRequest = createMockRequest({}, 'GET', `https://example.com/otp/${secret}?digits=8&format=json`);
       const response = await handleGenerateOTP(secret, mockRequest);
@@ -693,7 +693,7 @@ describe('API Secrets Module', () => {
       }
     });
 
-    it('应该处理带参数的请求', async () => {
+    it('應該處理帶引數的請求', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const mockRequest = createMockRequest({}, 'GET', `https://example.com/otp/${secret}?digits=8&period=60&format=json`);
       const response = await handleGenerateOTP(secret, mockRequest);
@@ -708,7 +708,7 @@ describe('API Secrets Module', () => {
       }
     });
 
-    it('应该处理无 secret 的请求', async () => {
+    it('應該處理無 secret 的請求', async () => {
       const mockRequest = createMockRequest({}, 'GET', 'https://example.com/otp/');
       const response = await handleGenerateOTP('', mockRequest);
 
@@ -718,16 +718,16 @@ describe('API Secrets Module', () => {
     });
   });
 
-  describe('集成测试', () => {
+  describe('整合測試', () => {
     it('完整的 CRUD 流程', async () => {
       const env = createMockEnv();
 
-      // 1. 初始状态：空列表
+      // 1. 初始狀態：空列表
       let response = await handleGetSecrets(env);
       let secrets = await response.json();
       expect(secrets).toHaveLength(0);
 
-      // 2. 添加密钥
+      // 2. 新增金鑰
       const addResponse = await handleAddSecret(createMockRequest({
         name: 'GitHub',
         account: 'user@example.com',
@@ -735,58 +735,58 @@ describe('API Secrets Module', () => {
       }), env);
       const secretId = (await addResponse.json()).data.secret.id;
 
-      // 3. 读取密钥列表
+      // 3. 讀取金鑰列表
       response = await handleGetSecrets(env);
       secrets = await response.json();
       expect(secrets).toHaveLength(1);
       expect(secrets[0].name).toBe('GitHub');
 
-      // 4. 更新密钥
+      // 4. 更新金鑰
       await handleUpdateSecret(createMockRequest({
         name: 'GitHub Enterprise',
         account: 'admin@company.com',
         secret: 'MFRGGZDFMZTWQ2LK'
       }, 'PUT', `https://example.com/api/secrets/${secretId}`), env);
 
-      // 5. 验证更新
+      // 5. 驗證更新
       response = await handleGetSecrets(env);
       secrets = await response.json();
       expect(secrets[0].name).toBe('GitHub Enterprise');
       expect(secrets[0].account).toBe('admin@company.com');
 
-      // 6. 删除密钥
+      // 6. 刪除金鑰
       await handleDeleteSecret(createMockRequest({}, 'DELETE', `https://example.com/api/secrets/${secretId}`), env);
 
-      // 7. 验证删除
+      // 7. 驗證刪除
       response = await handleGetSecrets(env);
       secrets = await response.json();
       expect(secrets).toHaveLength(0);
     });
 
-    it('数据加密和解密应该透明', async () => {
+    it('資料加密和解密應該透明', async () => {
       const env = createMockEnv();
 
-      // 添加密钥（自动加密存储）
+      // 新增金鑰（自動加密儲存）
       await handleAddSecret(createMockRequest({
         name: 'GitHub',
         secret: 'JBSWY3DPEHPK3PXP'
       }), env);
 
-      // 直接从 KV 读取原始数据
+      // 直接從 KV 讀取原始資料
       const rawData = await env.SECRETS_KV.get('secrets', 'text');
 
-      // 应该是加密的（格式：v1:IV:encryptedData）
+      // 應該是加密的（格式：v1:IV:encryptedData）
       expect(rawData).toMatch(/^v1:[A-Za-z0-9+/]+=*:[A-Za-z0-9+/]+=*$/);
-      expect(rawData).not.toContain('JBSWY3DPEHPK3PXP'); // 原始密钥不应出现在加密数据中
+      expect(rawData).not.toContain('JBSWY3DPEHPK3PXP'); // 原始金鑰不應出現在加密資料中
 
-      // 通过 API 读取应该自动解密
+      // 通過 API 讀取應該自動解密
       const response = await handleGetSecrets(env);
       const secrets = await response.json();
 
-      expect(secrets[0].secret).toBe('JBSWY3DPEHPK3PXP'); // 解密后的明文
+      expect(secrets[0].secret).toBe('JBSWY3DPEHPK3PXP'); // 解密後的明文
     });
 
-    it('并发添加密钥应该正确处理', async () => {
+    it('併發新增金鑰應該正確處理', async () => {
       const env = createMockEnv();
 
       // Note: Due to KV race conditions, concurrent adds might not work as expected

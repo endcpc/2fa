@@ -1,25 +1,25 @@
 /**
- * UI 交互模块
- * 包含 Toast 提示、主题切换、模态框管理、滚动控制等 UI 交互功能
+ * UI 互動模組
+ * 包含 Toast 提示、主題切換、對話框管理、滾動控制等 UI 互動功能
  */
 
 /**
- * 获取 UI 交互相关代码
- * @returns {string} UI JavaScript 代码
+ * 取得 UI 互動相關程式碼
+ * @returns {string} UI JavaScript 程式碼
  */
 export function getUICode() {
-	return `    // ========== UI 交互模块 ==========
+	return `    // ========== UI 互動模組 ==========
 
-    // Toast 提示相关变量
+    // Toast 提示相關變數
     let toastTimeout = null;
     let isToastVisible = false;
     let lastToastTime = 0;
 
-    // 显示中间提示
+    // 顯示中間提示
     function showCenterToast(icon, message) {
       const now = Date.now();
 
-      // 防止过于频繁的toast调用（至少间隔100ms）
+      // 防止過於頻繁的toast呼叫（至少間隔100ms）
       if (now - lastToastTime < 100) {
         return;
       }
@@ -28,37 +28,37 @@ export function getUICode() {
       const iconElement = toast.querySelector('.toast-icon');
       const messageElement = toast.querySelector('.toast-message');
 
-      // 如果当前有toast正在显示，先清除之前的定时器
+      // 如果當前有toast正在顯示，先清除之前的定時器
       if (toastTimeout) {
         clearTimeout(toastTimeout);
         toastTimeout = null;
       }
 
-      // 更新内容
+      // 更新內容
       iconElement.textContent = icon;
       messageElement.textContent = message;
 
-      // 如果toast已经显示，先隐藏再显示，确保动画效果
+      // 如果toast已經顯示，先隱藏再顯示，確保動畫效果
       if (isToastVisible) {
         toast.classList.remove('show');
-        // 等待隐藏动画完成后再显示新的toast
+        // 等待隱藏動畫完成後再顯示新的toast
         setTimeout(() => {
           toast.classList.add('show');
           isToastVisible = true;
 
-          // 设置新的定时器
+          // 設定新的定時器
           toastTimeout = setTimeout(() => {
             toast.classList.remove('show');
             isToastVisible = false;
             toastTimeout = null;
           }, 2000);
-        }, 125); // 等待隐藏动画的一半时间 (0.25s / 2)
+        }, 125); // 等待隱藏動畫的一半時間 (0.25s / 2)
       } else {
-        // 直接显示toast
+        // 直接顯示toast
         toast.classList.add('show');
         isToastVisible = true;
 
-        // 设置定时器
+        // 設定定時器
         toastTimeout = setTimeout(() => {
           toast.classList.remove('show');
           isToastVisible = false;
@@ -67,34 +67,34 @@ export function getUICode() {
       }
     }
 
-    // 应用主题（支持过渡动画）
+    // 應用主題（支援過渡動畫）
     function applyTheme(theme, withTransition = false) {
       const root = document.documentElement;
 
-      // 添加过渡类（如果需要动画）
+      // 新增過渡類（如果需要動畫）
       if (withTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         root.classList.add('theme-transition');
 
-        // 过渡完成后移除类
+        // 過渡完成後移除類
         setTimeout(() => {
           root.classList.remove('theme-transition');
         }, 300);
       }
 
-      // 设置主题属性
+      // 設定主題屬性
       if (theme === 'dark') {
         root.setAttribute('data-theme', 'dark');
       } else if (theme === 'light') {
         root.setAttribute('data-theme', 'light');
       } else {
-        // auto 模式：跟随系统
+        // auto 模式：跟隨系統
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
       }
     }
 
     function initTheme() {
-      // 主题已在 head 内联脚本中应用，这里仅监听系统主题变化
+      // 主題已在 head 內聯指令碼中應用，這裡僅監聽系統主題變化
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         const currentTheme = localStorage.getItem('theme') || 'auto';
         if (currentTheme === 'auto') {
@@ -103,7 +103,7 @@ export function getUICode() {
       });
     }
 
-    // 模态框管理
+    // 對話框管理
     function hideQRModal() {
       const modal = document.getElementById('qrModal');
       if (!modal || !modal.classList.contains('show')) return;
@@ -115,14 +115,14 @@ export function getUICode() {
     function showAddModal() {
       showModal('secretModal', () => {
         editingId = null;
-        document.getElementById('modalTitle').textContent = '添加新密钥';
-        document.getElementById('submitBtn').textContent = '保存';
+        document.getElementById('modalTitle').textContent = '新增新金鑰';
+        document.getElementById('submitBtn').textContent = '儲存';
         document.getElementById('secretForm').reset();
         document.getElementById('secretId').value = '';
       });
     }
 
-    // 隐藏添加/编辑密钥模态框
+    // 隱藏新增/編輯金鑰對話框
     function hideSecretModal() {
       const modal = document.getElementById('secretModal');
       if (!modal || !modal.classList.contains('show')) return;
@@ -131,7 +131,7 @@ export function getUICode() {
       enableBodyScroll();
     }
 
-    // 实用工具相关函数
+    // 實用工具相關函式
     function showToolsModal() {
       showModal('toolsModal');
     }
@@ -140,10 +140,10 @@ export function getUICode() {
       hideModal('toolsModal');
     }
 
-    // 设置模态框相关函数
+    // 設定對話框相關函式
     function showSettingsModal() {
       showModal('settingsModal', () => {
-        // 重置到第一个标签页
+        // 重置到第一個標籤頁
         switchSettingsTab('security');
       });
     }
@@ -152,7 +152,7 @@ export function getUICode() {
       hideModal('settingsModal');
     }
 
-    // 折叠式菜单控制函数
+    // 摺疊式選單控制函式
     function toggleActionMenu() {
       const mainBtn = document.getElementById('mainActionBtn');
       const submenu = document.getElementById('actionSubmenu');
@@ -176,7 +176,7 @@ export function getUICode() {
       submenu.classList.add('show');
       overlay.classList.add('show');
 
-      // 防止点击事件冒泡
+      // 防止點選事件冒泡
       event.stopPropagation();
     }
 
@@ -190,20 +190,20 @@ export function getUICode() {
       overlay.classList.remove('show');
     }
 
-    // 高级选项切换函数
+    // 進階選項切換函式
     function toggleAdvancedOptions() {
       const checkbox = document.getElementById('showAdvanced');
       const options = document.getElementById('advancedOptions');
 
       if (checkbox.checked) {
         options.style.display = 'block';
-        updateAdvancedOptionsForType(); // 根据当前类型调整UI
+        updateAdvancedOptionsForType(); // 根據當前類型調整UI
       } else {
         options.style.display = 'none';
       }
     }
 
-    // 根据OTP类型更新高级选项UI
+    // 根據OTP類型更新進階選項UI
     function updateAdvancedOptionsForType() {
       const typeSelect = document.getElementById('secretType');
       const digitsGroup = document.getElementById('digitsGroup');
@@ -219,27 +219,27 @@ export function getUICode() {
 
       switch (selectedType) {
         case 'HOTP':
-          // HOTP: 显示位数、算法、计数器，隐藏周期
+          // HOTP: 顯示位數、演算法、計數器，隱藏週期
           digitsGroup.style.display = 'block';
           periodGroup.style.display = 'none';
           algorithmGroup.style.display = 'block';
           counterRow.style.display = 'block';
-          advancedInfo.textContent = 'HOTP使用计数器基准，每次生成后计数器自动递增';
+          advancedInfo.textContent = 'HOTP使用計數器基準，每次生成後計數器自動遞增';
           break;
 
         case 'TOTP':
         default:
-          // TOTP: 显示位数、周期、算法，隐藏计数器
+          // TOTP: 顯示位數、週期、演算法，隱藏計數器
           digitsGroup.style.display = 'block';
           periodGroup.style.display = 'block';
           algorithmGroup.style.display = 'block';
           counterRow.style.display = 'none';
-          advancedInfo.textContent = '大多数2FA应用使用默认设置：TOTP、6位、30秒、SHA1算法';
+          advancedInfo.textContent = '大多數2FA應用使用預設設定：TOTP、6位、30秒、SHA1演算法';
           break;
       }
     }
 
-    // ESC键关闭菜单
+    // ESC鍵關閉選單
     document.addEventListener('keydown', function(event) {
       if (event.key === 'Escape') {
         closeActionMenu();

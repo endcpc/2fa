@@ -375,7 +375,7 @@ describe('handleExportSecrets', () => {
 
 		expect(response.status).toBe(413);
 		const payload = await response.json();
-		expect(payload.error).toBe('导出请求过大');
+		expect(payload.error).toBe('匯出請求過大');
 	});
 
 	it('rejects oversized streamed export payloads and cancels the reader', async () => {
@@ -393,7 +393,7 @@ describe('handleExportSecrets', () => {
 		expect(response.status).toBe(413);
 		expect(request._streamState.cancelled).toBe(true);
 		const payload = await response.json();
-		expect(payload.error).toBe('导出请求过大');
+		expect(payload.error).toBe('匯出請求過大');
 	});
 
 	it('rejects unsupported format, removed legacy profile, and empty exports', async () => {

@@ -82,6 +82,6 @@ otpauth://totp/Yelp:test%40msn.com?secret=JBSWY3DPEHPK3PZK&digits=6&issuer=Yelp
 otpauth://totp/YouTube:test%40google.com?secret=JBSWY3DPEHPK3PYE&digits=6&issuer=YouTube
 otpauth://totp/Zoom:test%40msn.com?secret=JBSWY3DPEHPK3PX2&digits=6&issuer=Zoom
 otpauth://totp/微信支付:test%40msn.com?secret=JBSWY3DPEHPK3Q2G&digits=6&issuer=%e5%be%ae%e4%bf%a1%e6%94%af%e4%bb%98
-otpauth://totp/支付宝:test%40msn.com?secret=JBSWY3DPEHPK3Q2H&digits=6&issuer=%e6%94%af%e4%bb%98%e5%ae%9d
-otpauth://totp/测试服务:test%40qq.com?secret=JBSWY3DPEHPK3Q2F&digits=6&issuer=%e6%b5%8b%e8%af%95%e6%9c%8d%e5%8a%a1
+otpauth://totp/支付寶:test%40msn.com?secret=JBSWY3DPEHPK3Q2H&digits=6&issuer=%e6%94%af%e4%bb%98%e5%ae%9d
+otpauth://totp/測試服務:test%40qq.com?secret=JBSWY3DPEHPK3Q2F&digits=6&issuer=%e6%b5%8b%e8%af%95%e6%9c%8d%e5%8a%a1
 otpauth://totp/草榴:t66y?secret=SXKXXERW7VTPJEU4&digits=6&issuer=%e8%8d%89%e6%a6%b4

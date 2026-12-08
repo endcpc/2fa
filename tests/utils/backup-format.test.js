@@ -12,26 +12,26 @@ import { encryptData } from '../../src/utils/encryption.js';
 describe('backup format HTML decoding', () => {
 	it('restores legacy frontend HTML exports without embedded JSON', () => {
 		const legacyHtml = `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
-  <title>2FA 密钥导出</title>
+  <title>2FA 金鑰匯出</title>
 </head>
 <body>
   <div class="container">
-    <h1>🔐 2FA 密钥备份</h1>
-    <div class="meta">📅 导出时间: 2026/04/16 11:22:33 | 📊 密钥数量: 2 个</div>
+    <h1>🔐 2FA 金鑰備份</h1>
+    <div class="meta">📅 匯出時間: 2026/04/16 11:22:33 | 📊 金鑰數量: 2 個</div>
     <table>
       <thead>
         <tr>
-          <th>服务名称</th>
-          <th>账户名称</th>
-          <th>密钥</th>
-          <th>类型</th>
-          <th>位数</th>
-          <th>周期</th>
-          <th>算法</th>
-          <th>二维码</th>
+          <th>服務名稱</th>
+          <th>帳戶名稱</th>
+          <th>金鑰</th>
+          <th>類型</th>
+          <th>位數</th>
+          <th>週期</th>
+          <th>演算法</th>
+          <th>QR 碼</th>
         </tr>
       </thead>
       <tbody>
@@ -91,7 +91,7 @@ describe('backup format HTML decoding', () => {
 
 	it('falls back to table parsing when embedded JSON is corrupted', () => {
 		const htmlWithBrokenJson = `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
   <title>2FA Backup</title>
@@ -137,14 +137,14 @@ describe('backup format HTML decoding', () => {
 
 	it('extracts raw otpauth URLs from damaged HTML fragments', () => {
 		const htmlWithRawOtpAuth = `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
   <title>2FA Backup</title>
 </head>
 <body>
-  <p>请使用下方链接恢复：</p>
-  <a href="otpauth://totp/GitHub:user%40example.com?secret=JBSWY3DPEHPK3PXP&amp;issuer=GitHub&amp;digits=6&amp;period=30&amp;algorithm=SHA1">恢复 GitHub</a>
+  <p>請使用下方連結恢復：</p>
+  <a href="otpauth://totp/GitHub:user%40example.com?secret=JBSWY3DPEHPK3PXP&amp;issuer=GitHub&amp;digits=6&amp;period=30&amp;algorithm=SHA1">恢復 GitHub</a>
 </body>
 </html>`;
 
@@ -201,7 +201,7 @@ describe('backup format HTML decoding', () => {
 				timestamp: '2026-04-16T03:30:00.000Z',
 				strict: true,
 			}),
-		).toThrow('备份 HTML 数据包含无效条目');
+		).toThrow('備份 HTML 資料包含無效條目');
 	});
 
 	it.skip('counts truncated legacy HTML rows as invalid instead of silently dropping them', () => {
@@ -247,7 +247,7 @@ describe('backup format HTML decoding', () => {
 				timestamp: '2026-04-16T03:30:00.000Z',
 				strict: true,
 			}),
-		).toThrow('备份 HTML 数据包含无效条目');
+		).toThrow('備份 HTML 資料包含無效條目');
 	});
 
 	it('treats invalid legacy HTML rows as partial data instead of throwing in strict mode', () => {
@@ -442,7 +442,7 @@ describe('backup format partial metadata portability', () => {
 	it('treats invalid Base32 CSV rows as invalid data', () => {
 		const decoded = decodeBackupContent(
 			[
-				'\uFEFF服务名称,账户信息,密钥,类型,位数,周期(秒),算法,计数器,创建时间',
+				'\uFEFF服務名稱,帳戶資訊,金鑰,類型,位數,週期(秒),演算法,計數器,建立時間',
 				'GitHub,user@example.com,JBSWY3DPEHPK3PXP,TOTP,6,30,SHA1,0,2026-04-16T03:30:00.000Z',
 				'Broken,broken@example.com,***,TOTP,6,30,SHA1,0,2026-04-16T03:30:00.000Z',
 			].join('\n'),
@@ -611,7 +611,7 @@ describe('backup format partial metadata portability', () => {
 
 		expect(entry.backupKey.endsWith('.html')).toBe(true);
 		expect(entry.content).toBeUndefined();
-		expect(entry.backupContent).toContain('未嵌入二维码');
+		expect(entry.backupContent).toContain('未嵌入QR 碼');
 		expect(entry.backupContent).toContain(String(MAX_HTML_QR_EXPORT_SECRETS));
 		expect(entry.backupContent).not.toContain('<img src="data:image/');
 		expect(entry.backupContent).toContain('__2fa_backup_data__');

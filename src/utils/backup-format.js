@@ -12,7 +12,7 @@ import { validateBase32 } from './validation.js';
 export const BACKUP_FILE_FORMATS = ['txt', 'json', 'csv', 'html'];
 export const DOWNLOAD_CONTENT_PROFILES = ['backup'];
 const BACKUP_KEY_EXTENSION_PATTERN = 'txt|json|csv|html';
-const BACKUP_CSV_HEADERS = ['服务名称', '账户信息', '密钥', '类型', '位数', '周期(秒)', '算法', '计数器'];
+const BACKUP_CSV_HEADERS = ['服務名稱', '帳戶資訊', '金鑰', '類型', '位數', '週期(秒)', '演算法', '計數器'];
 const BACKUP_KEY_REGEX = new RegExp(`^backup_\\d{4}-\\d{2}-\\d{2}(?:_[\\w-]+)?\\.(${BACKUP_KEY_EXTENSION_PATTERN})$`);
 const BACKUP_TIME_REGEX = new RegExp(
 	`backup_(\\d{4}-\\d{2}-\\d{2})_(\\d{2}-\\d{2}-\\d{2})(?:-(\\d{3}))?(?:-UTC)?(?:-[a-z0-9]{2,6})?\\.(${BACKUP_KEY_EXTENSION_PATTERN})$`,
@@ -306,19 +306,19 @@ export async function decodeBackupEntry(backupContent, env, options = {}) {
 	const strict = options.strict === true;
 
 	if (!backupContent) {
-		throw new Error('备份内容为空');
+		throw new Error('備份內容為空');
 	}
 
 	if (encrypted) {
 		if (!env?.ENCRYPTION_KEY) {
-			throw new Error('备份文件已加密，但未配置 ENCRYPTION_KEY');
+			throw new Error('備份檔案已加密，但未設定 ENCRYPTION_KEY');
 		}
 
 		let decrypted;
 		try {
 			decrypted = await decryptData(backupContent, env);
 		} catch (error) {
-			throw new Error(`解密失败：${error.message}`);
+			throw new Error(`解密失敗：${error.message}`);
 		}
 
 		if (decrypted?.type === 'formatted-backup' && typeof decrypted.content === 'string') {
@@ -351,7 +351,7 @@ export async function decodeBackupEntry(backupContent, env, options = {}) {
 					onInvalid: (item) => invalidSecrets.push(item),
 				});
 			} catch (error) {
-				throw new Error(`解析失败：${error.message}`);
+				throw new Error(`解析失敗：${error.message}`);
 			}
 
 			return finalizeDecodedBackup(
@@ -369,7 +369,7 @@ export async function decodeBackupEntry(backupContent, env, options = {}) {
 			);
 		}
 
-		throw new Error('解析失败：无法识别的加密备份格式');
+		throw new Error('解析失敗：無法識別的加密備份格式');
 	}
 
 	const format = resolveBackupFormat(metadata.format, getBackupFormatFromKey(backupKey));
@@ -444,10 +444,10 @@ function decodeJsonBackupContent(content, options = {}) {
 	try {
 		jsonData = JSON.parse(content);
 	} catch (error) {
-		throw new Error(`解析失败：${error.message}`);
+		throw new Error(`解析失敗：${error.message}`);
 	}
 	if (!Array.isArray(jsonData?.secrets)) {
-		throw new Error('解析失败：备份 JSON 数据格式不正确');
+		throw new Error('解析失敗：備份 JSON 資料格式不正確');
 	}
 
 	const timestamp = jsonData.timestamp || jsonData.exportDate || options.timestamp || new Date().toISOString();
@@ -459,7 +459,7 @@ function decodeJsonBackupContent(content, options = {}) {
 			onInvalid: (item) => invalidSecrets.push(item),
 		});
 	} catch (error) {
-		throw new Error(`解析失败：${error.message}`);
+		throw new Error(`解析失敗：${error.message}`);
 	}
 
 	return {
@@ -494,7 +494,7 @@ function decodeTextBackupContent(content, options = {}) {
 		.filter(Boolean);
 
 	if (options.strict === true && invalidLines.length > 0) {
-		throw new Error(`解析失败：${buildInvalidBackupRowsError('TXT', invalidLines, '不是有效的 OTPAuth URL')}`);
+		throw new Error(`解析失敗：${buildInvalidBackupRowsError('TXT', invalidLines, '不是有效的 OTPAuth URL')}`);
 	}
 
 	return {
@@ -529,17 +529,17 @@ function decodeCsvBackupContent(content, options = {}) {
 			.replace(/^\uFEFF/, '')
 			.trim(),
 	);
-	const serviceIndex = findHeaderIndex(headers, ['服务名称', 'service', 'name']);
-	const accountIndex = findHeaderIndex(headers, ['账户信息', '账户', 'account']);
-	const secretIndex = findHeaderIndex(headers, ['密钥', 'secret']);
-	const typeIndex = findHeaderIndex(headers, ['类型', 'type']);
-	const digitsIndex = findHeaderIndex(headers, ['位数', 'digits']);
-	const periodIndex = findHeaderIndex(headers, ['周期(秒)', '周期', 'period']);
-	const algorithmIndex = findHeaderIndex(headers, ['算法', 'algorithm']);
-	const counterIndex = findHeaderIndex(headers, ['计数器', 'counter']);
+	const serviceIndex = findHeaderIndex(headers, ['服務名稱', '服务名称', 'service', 'name']);
+	const accountIndex = findHeaderIndex(headers, ['帳戶資訊', '帳戶', '账户信息', '账户', 'account']);
+	const secretIndex = findHeaderIndex(headers, ['金鑰', '密钥', 'secret']);
+	const typeIndex = findHeaderIndex(headers, ['類型', '类型', 'type']);
+	const digitsIndex = findHeaderIndex(headers, ['位數', '位数', 'digits']);
+	const periodIndex = findHeaderIndex(headers, ['週期(秒)', '週期', '周期(秒)', '周期', 'period']);
+	const algorithmIndex = findHeaderIndex(headers, ['演算法', '算法', 'algorithm']);
+	const counterIndex = findHeaderIndex(headers, ['計數器', '计数器', 'counter']);
 
 	if (secretIndex === -1) {
-		throw new Error('解析失败：备份 CSV 数据格式不正确');
+		throw new Error('解析失敗：備份 CSV 資料格式不正確');
 	}
 
 	const timestamp = options.timestamp || new Date().toISOString();
@@ -571,7 +571,7 @@ function decodeCsvBackupContent(content, options = {}) {
 	}
 
 	if (options.strict === true && invalidRows.length > 0) {
-		throw new Error(`解析失败：${buildInvalidBackupRowsError('CSV', invalidRows, '缺少有效密钥')}`);
+		throw new Error(`解析失敗：${buildInvalidBackupRowsError('CSV', invalidRows, '缺少有效金鑰')}`);
 	}
 
 	return {
@@ -628,7 +628,7 @@ function decodeHtmlBackupContent(content, options = {}) {
 		parseErrors.push(error);
 	}
 
-	throw parseErrors[0] || new Error('解析失败：HTML 备份中未找到可恢复的数据块');
+	throw parseErrors[0] || new Error('解析失敗：HTML 備份中未找到可恢復的資料塊');
 }
 
 function decodeHtmlTableBackupContent(content, options = {}) {
@@ -670,11 +670,11 @@ function decodeHtmlTableBackupContent(content, options = {}) {
 	});
 
 	if (options.strict === true && invalidRows.length > 0) {
-		throw new Error(`解析失败：${buildInvalidBackupRowsError('HTML', invalidRows, '缺少有效密钥')}`);
+		throw new Error(`解析失敗：${buildInvalidBackupRowsError('HTML', invalidRows, '缺少有效金鑰')}`);
 	}
 
 	if (secrets.length === 0) {
-		throw new Error('解析失败：HTML 备份中未找到可恢复的数据块');
+		throw new Error('解析失敗：HTML 備份中未找到可恢復的資料塊');
 	}
 
 	return {
@@ -786,7 +786,7 @@ async function buildHTMLContent(payload, options = {}) {
 	const secretRows = shouldEmbedQRCodes
 		? await buildHtmlQrRows(payload.secrets)
 		: payload.secrets.map((secret) => {
-				const qrPlaceholder = qrGenerationSkipped ? '数量过多，未嵌入' : '未嵌入';
+				const qrPlaceholder = qrGenerationSkipped ? '數量過多，未嵌入' : '未嵌入';
 				return `<tr>
   <td>${escapeHtml(secret.name)}</td>
   <td>${escapeHtml(secret.account || '')}</td>
@@ -805,15 +805,15 @@ async function buildHTMLContent(payload, options = {}) {
 		skippedInvalidCount > 0
 			? `Warning: 2FA-BACKUP-PARTIAL skippedInvalidCount=${skippedInvalidCount}. This backup only preserves ${payload.count} recoverable entries.`
 			: '';
-	const formatLabel = shouldEmbedQRCodes ? 'HTML（含二维码）' : 'HTML（未嵌入二维码）';
+	const formatLabel = shouldEmbedQRCodes ? 'HTML（含QR 碼）' : 'HTML（未嵌入QR 碼）';
 	const qrDescription = shouldEmbedQRCodes
-		? '每行二维码可直接扫码导入到支持 OTPAuth 的验证器。'
+		? '每行QR 碼可直接掃碼匯入到支援 OTPAuth 的驗證器。'
 		: qrGenerationSkipped
-			? `当前备份共有 ${payload.count} 条密钥，超过 ${MAX_HTML_QR_EXPORT_SECRETS} 条二维码内嵌上限，已保留完整可恢复数据和密钥表格，但未嵌入二维码。`
-			: '当前文件未嵌入二维码，但已保留完整可恢复数据和密钥表格。';
+			? `當前備份共有 ${payload.count} 條金鑰，超過 ${MAX_HTML_QR_EXPORT_SECRETS} 條QR 碼內嵌上限，已保留完整可恢復資料和金鑰表格，但未嵌入QR 碼。`
+			: '當前檔案未嵌入QR 碼，但已保留完整可恢復資料和金鑰表格。';
 
 	return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -835,24 +835,24 @@ async function buildHTMLContent(payload, options = {}) {
   </style>
 </head>
 <body data-skipped-invalid-count="${skippedInvalidCount}">
-  <h1>2FA 备份</h1>
-  <p>创建时间: ${escapeHtml(payload.timestamp)}</p>
-  <p>备份数量: ${payload.count}</p>
+  <h1>2FA 備份</h1>
+  <p>建立時間: ${escapeHtml(payload.timestamp)}</p>
+  <p>備份數量: ${payload.count}</p>
   <p>格式: ${formatLabel}</p>
   <p>${escapeHtml(qrDescription)}</p>
   ${partialWarning ? `<p class="partial-warning">${escapeHtml(partialWarning)}</p>` : ''}
   <table data-skipped-invalid-count="${skippedInvalidCount}">
     <thead>
       <tr>
-        <th>服务名称</th>
-        <th>账户信息</th>
-        <th>密钥</th>
-        <th>类型</th>
-        <th>位数</th>
-        <th>周期(秒)</th>
-        <th>算法</th>
-        <th>计数器</th>
-        <th>二维码</th>
+        <th>服務名稱</th>
+        <th>帳戶資訊</th>
+        <th>金鑰</th>
+        <th>類型</th>
+        <th>位數</th>
+        <th>週期(秒)</th>
+        <th>演算法</th>
+        <th>計數器</th>
+        <th>QR 碼</th>
       </tr>
     </thead>
     <tbody>
@@ -866,7 +866,7 @@ ${rows}
 
 async function buildHtmlQrRows(secrets) {
 	if (secrets.length > MAX_HTML_QR_EXPORT_SECRETS) {
-		throw new Error(`HTML 导出最多支持 ${MAX_HTML_QR_EXPORT_SECRETS} 条密钥生成二维码，请改用 txt/json/csv 导出，或减少备份内容后再试`);
+		throw new Error(`HTML 匯出最多支援 ${MAX_HTML_QR_EXPORT_SECRETS} 條金鑰生成QR 碼，請改用 txt/json/csv 匯出，或減少備份內容後再試`);
 	}
 
 	const rows = [];
@@ -926,7 +926,7 @@ function toBase64(value) {
 		return btoa(binary);
 	}
 
-	throw new Error('无法生成二维码数据 URL：缺少 Base64 编码能力');
+	throw new Error('無法生成QR 碼資料 URL：缺少 Base64 編碼能力');
 }
 
 function buildOTPAuthUrl(secret) {
@@ -1190,15 +1190,15 @@ function buildInvalidBackupRowsError(formatLabel, invalidRows, reason) {
 		.join('；');
 	const remainingCount = invalidRows.length - Math.min(invalidRows.length, 3);
 
-	return `备份 ${formatLabel} 数据包含无效条目：${preview}${remainingCount > 0 ? `；另有 ${remainingCount} 行` : ''}`;
+	return `備份 ${formatLabel} 資料包含無效條目：${preview}${remainingCount > 0 ? `；另有 ${remainingCount} 行` : ''}`;
 }
 
 function buildInvalidBackupSecretsError(invalidSecrets) {
 	const preview = invalidSecrets
 		.slice(0, 3)
-		.map((item) => `第 ${item.index + 1} 条${item.name ? `（${item.name}）` : ''}缺少有效密钥`)
+		.map((item) => `第 ${item.index + 1} 條${item.name ? `（${item.name}）` : ''}缺少有效金鑰`)
 		.join('；');
 	const remainingCount = invalidSecrets.length - Math.min(invalidSecrets.length, 3);
 
-	return `备份包含无效密钥，已阻止生成：${preview}${remainingCount > 0 ? `；另有 ${remainingCount} 条` : ''}`;
+	return `備份包含無效金鑰，已阻止生成：${preview}${remainingCount > 0 ? `；另有 ${remainingCount} 條` : ''}`;
 }

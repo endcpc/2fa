@@ -1,13 +1,13 @@
 /**
- * 二维码生成工具模块
+ * QR 碼生成工具模組
  */
 
 /**
- * 获取二维码生成工具代码
- * @returns {string} 二维码生成工具 JavaScript 代码
+ * 取得QR 碼生成工具程式碼
+ * @returns {string} QR 碼生成工具 JavaScript 程式碼
  */
 export function getQRGenerateToolCode() {
-	return `    // ==================== 二维码生成工具 ====================
+	return `    // ==================== QR 碼生成工具 ====================
 
     function showQRGenerateModal() {
       showModal('qrGenerateModal', () => {
@@ -23,7 +23,7 @@ export function getQRGenerateToolCode() {
     async function generateQRCode() {
       const content = document.getElementById('qrContentInput').value.trim();
       if (!content) {
-        showCenterToast('❌', '请输入要生成二维码的内容');
+        showCenterToast('❌', '請輸入要生成QR 碼的內容');
         return;
       }
 
@@ -34,7 +34,7 @@ export function getQRGenerateToolCode() {
         let qrDataURL = null;
         let generationMethod = 'unknown';
 
-        // 使用客户端本地生成二维码（隐私安全）
+        // 使用客戶端本地生成QR 碼（隱私安全）
         qrDataURL = await generateQRCodeDataURL(content, {
           width: 300,
           height: 300
@@ -46,12 +46,12 @@ export function getQRGenerateToolCode() {
           resultSection.style.display = 'block';
         };
         qrImage.onerror = function() {
-          showCenterToast('❌', '二维码生成失败，请重试');
+          showCenterToast('❌', 'QR 碼生成失敗，請重試');
         };
 
       } catch (error) {
-        console.error('二维码生成过程发生错误:', error);
-        showCenterToast('❌', '二维码生成失败: ' + error.message);
+        console.error('QR 碼生成過程發生錯誤:', error);
+        showCenterToast('❌', 'QR 碼生成失敗: ' + error.message);
       }
     }
 

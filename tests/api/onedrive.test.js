@@ -221,14 +221,14 @@ describe('OneDrive API', () => {
 		const html = await callbackResponse.text();
 
 		expect(callbackResponse.status).toBe(200);
-		expect(html).toContain('授权成功');
+		expect(html).toContain('授權成功');
 		expect(html).toContain('const targetOrigin = "https://app.example.com"');
 		expect(html).toContain('href="https://app.example.com/"');
 
 		const listResponse = await handleGetOneDriveConfigs(createMockRequest({}, 'GET'), env);
 		const listData = await listResponse.json();
 		expect(listData.destinations[0].authorized).toBe(true);
-		// 首次授权 + 连接测试通过后，目标默认启用，用户无需再手动打开开关。
+		// 首次授權 + 連線測試通過後，目標預設啟用，使用者無需再手動開啟開關。
 		expect(listData.destinations[0].enabled).toBe(true);
 		expect(listData.destinations[0].account.email).toBe('user@example.com');
 		expect(listData.destinations[0].status.lastSuccess).toBeNull();
@@ -324,7 +324,7 @@ describe('OneDrive API', () => {
 		const html = await callbackResponse.text();
 
 		expect(callbackResponse.status).toBe(200);
-		expect(html).toContain('当前目标保持启用');
+		expect(html).toContain('當前目標保持啟用');
 
 		const listResponse = await handleGetOneDriveConfigs(createMockRequest({}, 'GET'), env);
 		const listData = await listResponse.json();
@@ -357,7 +357,7 @@ describe('OneDrive API', () => {
 		const html = await callbackResponse.text();
 
 		expect(callbackResponse.status).toBe(400);
-		expect(html).toContain('OAuth state 无效或已过期');
+		expect(html).toContain('OAuth state 無效或已過期');
 		expect(html).toContain('const targetOrigin = "https://app.example.com"');
 		expect(html).toContain('href="https://app.example.com/"');
 	});

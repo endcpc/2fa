@@ -12,36 +12,36 @@ const SETTINGS_VALIDATORS = {
 	jwtExpiryDays: (value) => {
 		const days = Number(value);
 		if (!Number.isFinite(days) || days < 1 || days > 365) {
-			return '登录有效期必须在 1~365 天之间';
+			return '登入有效期必須在 1~365 天之間';
 		}
 		return null;
 	},
 	maxBackups: (value) => {
 		const type = typeof value;
 		if (type !== 'number' && type !== 'string') {
-			return '备份保留数量必须是数字';
+			return '備份保留數量必須是數字';
 		}
 
 		const trimmed = type === 'string' ? value.trim() : value;
 		if (trimmed === '') {
-			return '备份保留数量不能为空';
+			return '備份保留數量不能為空';
 		}
 
 		const num = Number(trimmed);
 		if (!Number.isInteger(num) || num < 0 || num > 1000) {
-			return '备份保留数量必须在 0~1000 之间的整数（0 表示不限制）';
+			return '備份保留數量必須在 0~1000 之間的整數（0 表示不限制）';
 		}
 
 		return null;
 	},
 	defaultExportFormat: (value) => {
 		if (typeof value !== 'string') {
-			return '默认导出格式必须是字符串';
+			return '預設匯出格式必須是字串';
 		}
 
 		const normalized = value.trim().toLowerCase();
 		if (!VALID_EXPORT_FORMATS.includes(normalized)) {
-			return `默认导出格式仅支持：${VALID_EXPORT_FORMATS.join(', ')}`;
+			return `預設匯出格式僅支援：${VALID_EXPORT_FORMATS.join(', ')}`;
 		}
 
 		return null;
@@ -64,12 +64,12 @@ export async function handleGetSettings(request, env) {
 
 	try {
 		const settings = await getSettings(env, {
-			onInvalid: createSettingsFallbackHandler(logger, '设置数据已损坏，已回退默认配置'),
+			onInvalid: createSettingsFallbackHandler(logger, '設定資料已損壞，已回退預設設定'),
 		});
 		return createJsonResponse(settings, 200, request);
 	} catch (error) {
-		logger.error('获取设置失败', { errorMessage: error.message }, error);
-		return createErrorResponse('获取设置失败', '读取设置时发生错误', 500, request);
+		logger.error('取得設定失敗', { errorMessage: error.message }, error);
+		return createErrorResponse('取得設定失敗', '讀取設定時發生錯誤', 500, request);
 	}
 }
 
@@ -84,7 +84,7 @@ export async function handleSaveSettings(request, env) {
 		const rateLimitInfo = await checkRateLimit(clientIP, env, RATE_LIMIT_PRESETS.sensitive);
 
 		if (!rateLimitInfo.allowed) {
-			logger.warn('保存设置速率限制超出', {
+			logger.warn('儲存設定速率限制超出', {
 				clientIP,
 				limit: rateLimitInfo.limit,
 				resetAt: rateLimitInfo.resetAt,
@@ -94,7 +94,7 @@ export async function handleSaveSettings(request, env) {
 
 		const body = await request.json();
 		const current = await getSettings(env, {
-			onInvalid: createSettingsFallbackHandler(logger, '设置数据已损坏，保存时将使用默认配置覆盖'),
+			onInvalid: createSettingsFallbackHandler(logger, '設定資料已損壞，儲存時將使用預設設定覆蓋'),
 		});
 
 		const updated = { ...current };
@@ -117,12 +117,12 @@ export async function handleSaveSettings(request, env) {
 
 		await env.SECRETS_KV.put(KV_SETTINGS_KEY, JSON.stringify(updated));
 
-		logger.info('设置已更新', { updated: Object.keys(body) });
+		logger.info('設定已更新', { updated: Object.keys(body) });
 
 		return createJsonResponse(
 			{
 				success: true,
-				message: '设置已保存',
+				message: '設定已儲存',
 				settings: { ...DEFAULT_SETTINGS, ...updated },
 			},
 			200,
@@ -134,7 +134,7 @@ export async function handleSaveSettings(request, env) {
 			return errorToResponse(error, request);
 		}
 
-		logger.error('保存设置失败', { errorMessage: error.message }, error);
-		return createErrorResponse('保存设置失败', '保存设置时发生错误', 500, request);
+		logger.error('儲存設定失敗', { errorMessage: error.message }, error);
+		return createErrorResponse('儲存設定失敗', '儲存設定時發生錯誤', 500, request);
 	}
 }

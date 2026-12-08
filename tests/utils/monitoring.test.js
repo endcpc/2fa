@@ -1,6 +1,6 @@
 /**
- * Monitoring 监控系统测试
- * 测试错误追踪、性能监控、Sentry 集成
+ * Monitoring 監控系統測試
+ * 測試錯誤追蹤、效能監控、Sentry 整合
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -15,7 +15,7 @@ import {
   monitoring
 } from '../../src/utils/monitoring.js';
 
-// ==================== Mock 设置 ====================
+// ==================== Mock 設定 ====================
 
 // Mock logger module
 vi.mock('../../src/utils/logger.js', () => ({
@@ -27,10 +27,10 @@ vi.mock('../../src/utils/logger.js', () => ({
   }))
 }));
 
-// ==================== 测试辅助工具 ====================
+// ==================== 測試輔助工具 ====================
 
 /**
- * 创建 Mock Sentry 对象
+ * 建立 Mock Sentry 物件
  */
 function createMockSentry() {
   return {
@@ -43,7 +43,7 @@ function createMockSentry() {
 }
 
 /**
- * 创建 Mock 环境变量
+ * 建立 Mock 環境變數
  */
 function createMockEnv(overrides = {}) {
   return {
@@ -59,7 +59,7 @@ function createMockEnv(overrides = {}) {
 }
 
 /**
- * 创建 Mock Request
+ * 建立 Mock Request
  */
 function createMockRequest(method = 'GET', url = 'https://example.com/api/test') {
   return {
@@ -71,7 +71,7 @@ function createMockRequest(method = 'GET', url = 'https://example.com/api/test')
   };
 }
 
-// ==================== 测试套件 ====================
+// ==================== 測試套件 ====================
 
 describe('Monitoring System', () => {
 
@@ -79,7 +79,7 @@ describe('Monitoring System', () => {
     resetMonitoring();
     vi.clearAllMocks();
     vi.restoreAllMocks();
-    // 清除全局 Sentry
+    // 清除全域性 Sentry
     global.Sentry = undefined;
   });
 
@@ -87,10 +87,10 @@ describe('Monitoring System', () => {
     resetMonitoring();
   });
 
-  // ==================== ErrorSeverity 枚举 ====================
+  // ==================== ErrorSeverity 列舉 ====================
 
-  describe('ErrorSeverity 枚举', () => {
-    it('应该定义所有严重度级别', () => {
+  describe('ErrorSeverity 列舉', () => {
+    it('應該定義所有嚴重度級別', () => {
       expect(ErrorSeverity.DEBUG).toBe('debug');
       expect(ErrorSeverity.INFO).toBe('info');
       expect(ErrorSeverity.WARNING).toBe('warning');
@@ -102,7 +102,7 @@ describe('Monitoring System', () => {
   // ==================== MonitoringConfig ====================
 
   describe('MonitoringConfig', () => {
-    it('应该使用默认配置创建', () => {
+    it('應該使用預設設定建立', () => {
       const config = new MonitoringConfig();
 
       expect(config.sentryDsn).toBeNull();
@@ -118,7 +118,7 @@ describe('Monitoring System', () => {
       expect(config.version).toBe('1.5.0');
     });
 
-    it('应该使用自定义配置创建', () => {
+    it('應該使用自定義設定建立', () => {
       const config = new MonitoringConfig({
         sentryDsn: 'https://example.com/sentry',
         sentryEnabled: true,
@@ -146,7 +146,7 @@ describe('Monitoring System', () => {
       expect(config.version).toBe('3.0.0');
     });
 
-    it('sentryEnabled 应该依赖 sentryDsn', () => {
+    it('sentryEnabled 應該依賴 sentryDsn', () => {
       const config1 = new MonitoringConfig({ sentryEnabled: true });
       expect(config1.sentryEnabled).toBeFalsy(); // No DSN → falsy
 
@@ -157,27 +157,27 @@ describe('Monitoring System', () => {
       expect(config2.sentryEnabled).toBeTruthy(); // Has DSN → truthy
     });
 
-    it('enablePerformanceMonitoring 默认为 true', () => {
+    it('enablePerformanceMonitoring 預設為 true', () => {
       const config = new MonitoringConfig({ enablePerformanceMonitoring: undefined });
       expect(config.enablePerformanceMonitoring).toBe(true);
     });
 
     describe('shouldSample', () => {
-      it('采样率 1.0 应该总是返回 true', () => {
+      it('取樣率 1.0 應該總是返回 true', () => {
         const config = new MonitoringConfig();
         vi.spyOn(Math, 'random').mockReturnValue(0.5);
 
         expect(config.shouldSample(1.0)).toBe(true);
       });
 
-      it('采样率 0.0 应该总是返回 false', () => {
+      it('取樣率 0.0 應該總是返回 false', () => {
         const config = new MonitoringConfig();
         vi.spyOn(Math, 'random').mockReturnValue(0.5);
 
         expect(config.shouldSample(0.0)).toBe(false);
       });
 
-      it('应该根据随机数采样', () => {
+      it('應該根據隨機數取樣', () => {
         const config = new MonitoringConfig();
 
         // random() < 0.5 → true
@@ -202,8 +202,8 @@ describe('Monitoring System', () => {
       monitor = new ErrorMonitor(config);
     });
 
-    describe('构造函数', () => {
-      it('应该创建 ErrorMonitor 实例', () => {
+    describe('建構函式', () => {
+      it('應該建立 ErrorMonitor 例項', () => {
         expect(monitor.config).toBe(config);
         expect(monitor.logger).toBeDefined();
         expect(monitor.sentryInitialized).toBe(false);
@@ -211,7 +211,7 @@ describe('Monitoring System', () => {
     });
 
     describe('initSentry', () => {
-      it('sentryEnabled=false 时应该不初始化', async () => {
+      it('sentryEnabled=false 時應該不初始化', async () => {
         const mockSentry = createMockSentry();
         global.Sentry = mockSentry;
 
@@ -221,7 +221,7 @@ describe('Monitoring System', () => {
         expect(monitor.sentryInitialized).toBe(false);
       });
 
-      it('已初始化时应该不重复初始化', async () => {
+      it('已初始化時應該不重複初始化', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -231,12 +231,12 @@ describe('Monitoring System', () => {
         global.Sentry = mockSentry;
 
         await enabledMonitor.initSentry();
-        await enabledMonitor.initSentry(); // 第二次调用
+        await enabledMonitor.initSentry(); // 第二次呼叫
 
         expect(mockSentry.init).toHaveBeenCalledTimes(1);
       });
 
-      it('Sentry SDK 可用时应该初始化', async () => {
+      it('Sentry SDK 可用時應該初始化', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com/sentry',
           sentryEnabled: true,
@@ -264,13 +264,13 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('Sentry SDK 不可用时应该记录警告', async () => {
+      it('Sentry SDK 不可用時應該記錄警告', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
         });
         const enabledMonitor = new ErrorMonitor(enabledConfig);
-        // 不设置 global.Sentry
+        // 不設定 global.Sentry
 
         await enabledMonitor.initSentry();
 
@@ -280,7 +280,7 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('Sentry 初始化失败应该记录错误', async () => {
+      it('Sentry 初始化失敗應該記錄錯誤', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -303,7 +303,7 @@ describe('Monitoring System', () => {
     });
 
     describe('_beforeSendSentry', () => {
-      it('应该移除敏感请求头', () => {
+      it('應該移除敏感請求頭', () => {
         const event = {
           request: {
             headers: {
@@ -315,7 +315,7 @@ describe('Monitoring System', () => {
           }
         };
 
-        vi.spyOn(Math, 'random').mockReturnValue(0.5); // 采样通过
+        vi.spyOn(Math, 'random').mockReturnValue(0.5); // 取樣通過
         const result = monitor._beforeSendSentry(event);
 
         expect(result.request.headers).not.toHaveProperty('authorization');
@@ -324,7 +324,7 @@ describe('Monitoring System', () => {
         expect(result.request.headers).toHaveProperty('content-type');
       });
 
-      it('应该清空 cookies', () => {
+      it('應該清空 cookies', () => {
         const event = {
           request: {
             cookies: { session: 'abc', auth: 'xyz' }
@@ -337,9 +337,9 @@ describe('Monitoring System', () => {
         expect(result.request.cookies).toEqual({});
       });
 
-      it('采样失败应该返回 null', () => {
+      it('取樣失敗應該返回 null', () => {
         config.errorSampleRate = 0.5;
-        vi.spyOn(Math, 'random').mockReturnValue(0.6); // > 0.5, 采样失败
+        vi.spyOn(Math, 'random').mockReturnValue(0.6); // > 0.5, 取樣失敗
 
         const event = { request: {} };
         const result = monitor._beforeSendSentry(event);
@@ -347,9 +347,9 @@ describe('Monitoring System', () => {
         expect(result).toBeNull();
       });
 
-      it('采样成功应该返回事件', () => {
+      it('取樣成功應該返回事件', () => {
         config.errorSampleRate = 0.5;
-        vi.spyOn(Math, 'random').mockReturnValue(0.3); // < 0.5, 采样成功
+        vi.spyOn(Math, 'random').mockReturnValue(0.3); // < 0.5, 取樣成功
 
         const event = { request: {} };
         const result = monitor._beforeSendSentry(event);
@@ -359,7 +359,7 @@ describe('Monitoring System', () => {
     });
 
     describe('captureError', () => {
-      it('应该记录错误到日志', () => {
+      it('應該記錄錯誤到日誌', () => {
         const error = new Error('Test error');
         const context = { userId: '123', operation: 'test' };
 
@@ -378,7 +378,7 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('应该返回错误信息', () => {
+      it('應該返回錯誤資訊', () => {
         const error = new Error('Test error');
         error.stack = 'Error stack';
         const context = { foo: 'bar' };
@@ -398,7 +398,7 @@ describe('Monitoring System', () => {
         });
       });
 
-      it('Sentry 已启用时应该发送到 Sentry', async () => {
+      it('Sentry 已啟用時應該傳送到 Sentry', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true,
@@ -427,7 +427,7 @@ describe('Monitoring System', () => {
         });
       });
 
-      it('Sentry 未初始化时不应该发送', () => {
+      it('Sentry 未初始化時不應該傳送', () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -436,7 +436,7 @@ describe('Monitoring System', () => {
         const mockSentry = createMockSentry();
         global.Sentry = mockSentry;
 
-        // 不调用 initSentry()
+        // 不呼叫 initSentry()
 
         const error = new Error('Test');
         enabledMonitor.captureError(error, {});
@@ -444,7 +444,7 @@ describe('Monitoring System', () => {
         expect(mockSentry.captureException).not.toHaveBeenCalled();
       });
 
-      it('Sentry 发送失败应该记录警告', async () => {
+      it('Sentry 傳送失敗應該記錄警告', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -470,7 +470,7 @@ describe('Monitoring System', () => {
     });
 
     describe('captureMessage', () => {
-      it('应该记录消息到日志', () => {
+      it('應該記錄訊息到日誌', () => {
         monitor.captureMessage('Test message', ErrorSeverity.INFO, { foo: 'bar' });
 
         expect(monitor.logger.info).toHaveBeenCalledWith(
@@ -483,7 +483,7 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('Sentry 已启用时应该发送到 Sentry', async () => {
+      it('Sentry 已啟用時應該傳送到 Sentry', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true,
@@ -508,7 +508,7 @@ describe('Monitoring System', () => {
         });
       });
 
-      it('Sentry 发送失败应该记录警告', async () => {
+      it('Sentry 傳送失敗應該記錄警告', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -533,7 +533,7 @@ describe('Monitoring System', () => {
     });
 
     describe('_generateErrorId', () => {
-      it('应该生成唯一的错误 ID', () => {
+      it('應該生成唯一的錯誤 ID', () => {
         const id1 = monitor._generateErrorId();
         const id2 = monitor._generateErrorId();
 
@@ -544,7 +544,7 @@ describe('Monitoring System', () => {
     });
 
     describe('addBreadcrumb', () => {
-      it('应该记录面包屑到日志', () => {
+      it('應該記錄麵包屑到日誌', () => {
         monitor.addBreadcrumb('User clicked button', 'user-action', { buttonId: 'add' });
 
         expect(monitor.logger.debug).toHaveBeenCalledWith(
@@ -557,7 +557,7 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('Sentry 已启用时应该添加到 Sentry', async () => {
+      it('Sentry 已啟用時應該新增到 Sentry', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -578,7 +578,7 @@ describe('Monitoring System', () => {
         });
       });
 
-      it('Sentry 失败应该静默处理', async () => {
+      it('Sentry 失敗應該靜默處理', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -592,7 +592,7 @@ describe('Monitoring System', () => {
 
         await enabledMonitor.initSentry();
 
-        // 不应该抛出错误
+        // 不應該丟擲錯誤
         expect(() => {
           enabledMonitor.addBreadcrumb('Test');
         }).not.toThrow();
@@ -600,7 +600,7 @@ describe('Monitoring System', () => {
     });
 
     describe('setUser', () => {
-      it('Sentry 已启用时应该设置用户', async () => {
+      it('Sentry 已啟用時應該設定使用者', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -620,7 +620,7 @@ describe('Monitoring System', () => {
         });
       });
 
-      it('Sentry 失败应该静默处理', async () => {
+      it('Sentry 失敗應該靜默處理', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -641,7 +641,7 @@ describe('Monitoring System', () => {
     });
 
     describe('clearUser', () => {
-      it('Sentry 已启用时应该清除用户', async () => {
+      it('Sentry 已啟用時應該清除使用者', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -657,7 +657,7 @@ describe('Monitoring System', () => {
         expect(mockSentry.setUser).toHaveBeenCalledWith(null);
       });
 
-      it('Sentry 失败应该静默处理', async () => {
+      it('Sentry 失敗應該靜默處理', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -694,8 +694,8 @@ describe('Monitoring System', () => {
       vi.useRealTimers();
     });
 
-    describe('构造函数', () => {
-      it('应该创建 PerformanceMonitor 实例', () => {
+    describe('建構函式', () => {
+      it('應該建立 PerformanceMonitor 例項', () => {
         expect(monitor.config).toBe(config);
         expect(monitor.logger).toBeDefined();
         expect(monitor.metrics).toBeInstanceOf(Map);
@@ -704,7 +704,7 @@ describe('Monitoring System', () => {
     });
 
     describe('startTrace', () => {
-      it('性能监控禁用时应该返回 null', () => {
+      it('效能監控停用時應該返回 null', () => {
         const disabledConfig = new MonitoringConfig({ enablePerformanceMonitoring: false });
         const disabledMonitor = new PerformanceMonitor(disabledConfig);
 
@@ -713,7 +713,7 @@ describe('Monitoring System', () => {
         expect(traceId).toBeNull();
       });
 
-      it('应该创建追踪并返回 traceId', () => {
+      it('應該建立追蹤並返回 traceId', () => {
         const traceId = monitor.startTrace('Test Operation', { userId: '123' });
 
         expect(traceId).toBeDefined();
@@ -730,7 +730,7 @@ describe('Monitoring System', () => {
         });
       });
 
-      it('应该记录调试日志', () => {
+      it('應該記錄除錯日誌', () => {
         monitor.startTrace('Test', { foo: 'bar' });
 
         expect(monitor.logger.debug).toHaveBeenCalledWith(
@@ -745,7 +745,7 @@ describe('Monitoring System', () => {
     });
 
     describe('addSpan', () => {
-      it('应该添加 span 到追踪', () => {
+      it('應該新增 span 到追蹤', () => {
         const traceId = monitor.startTrace('Test');
 
         vi.advanceTimersByTime(100);
@@ -768,13 +768,13 @@ describe('Monitoring System', () => {
         });
       });
 
-      it('追踪不存在时应该静默处理', () => {
+      it('追蹤不存在時應該靜默處理', () => {
         expect(() => {
           monitor.addSpan('invalid-trace-id', 'Test Span');
         }).not.toThrow();
       });
 
-      it('应该记录调试日志', () => {
+      it('應該記錄除錯日誌', () => {
         const traceId = monitor.startTrace('Test');
 
         monitor.addSpan(traceId, 'Test Span', 100);
@@ -791,13 +791,13 @@ describe('Monitoring System', () => {
     });
 
     describe('endTrace', () => {
-      it('追踪不存在时应该返回 null', () => {
+      it('追蹤不存在時應該返回 null', () => {
         const result = monitor.endTrace('invalid-trace-id');
 
         expect(result).toBeNull();
       });
 
-      it('应该结束追踪并返回结果', () => {
+      it('應該結束追蹤並返回結果', () => {
         const traceId = monitor.startTrace('Test');
 
         vi.advanceTimersByTime(200);
@@ -819,7 +819,7 @@ describe('Monitoring System', () => {
         });
       });
 
-      it('应该清理追踪', () => {
+      it('應該清理追蹤', () => {
         const traceId = monitor.startTrace('Test');
 
         monitor.endTrace(traceId);
@@ -827,7 +827,7 @@ describe('Monitoring System', () => {
         expect(monitor.metrics.has(traceId)).toBe(false);
       });
 
-      it('慢请求应该记录警告日志', () => {
+      it('慢請求應該記錄警告日誌', () => {
         const traceId = monitor.startTrace('Slow Operation');
 
         vi.advanceTimersByTime(4000); // > slowRequestThreshold (3000ms)
@@ -845,7 +845,7 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('正常请求应该记录信息日志', () => {
+      it('正常請求應該記錄資訊日誌', () => {
         const traceId = monitor.startTrace('Fast Operation');
 
         vi.advanceTimersByTime(500); // < slowRequestThreshold
@@ -864,7 +864,7 @@ describe('Monitoring System', () => {
     });
 
     describe('recordMetric', () => {
-      it('应该记录指标到日志', () => {
+      it('應該記錄指標到日誌', () => {
         monitor.recordMetric('response_time', 123, 'ms', { endpoint: '/api/test' });
 
         expect(monitor.logger.info).toHaveBeenCalledWith(
@@ -878,7 +878,7 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('默认单位应该为 ms', () => {
+      it('預設單位應該為 ms', () => {
         monitor.recordMetric('count', 10);
 
         expect(monitor.logger.info).toHaveBeenCalledWith(
@@ -891,11 +891,11 @@ describe('Monitoring System', () => {
     });
 
     describe('getActiveTracesCount', () => {
-      it('没有追踪时应该返回 0', () => {
+      it('沒有追蹤時應該返回 0', () => {
         expect(monitor.getActiveTracesCount()).toBe(0);
       });
 
-      it('应该返回活跃追踪数量', () => {
+      it('應該返回活躍追蹤數量', () => {
         monitor.startTrace('Trace 1');
         monitor.startTrace('Trace 2');
         monitor.startTrace('Trace 3');
@@ -903,7 +903,7 @@ describe('Monitoring System', () => {
         expect(monitor.getActiveTracesCount()).toBe(3);
       });
 
-      it('结束追踪后应该减少计数', () => {
+      it('結束追蹤後應該減少計數', () => {
         const traceId1 = monitor.startTrace('Trace 1');
         const traceId2 = monitor.startTrace('Trace 2');
 
@@ -931,8 +931,8 @@ describe('Monitoring System', () => {
       manager = new MonitoringManager(config);
     });
 
-    describe('构造函数', () => {
-      it('应该创建 MonitoringManager 实例', () => {
+    describe('建構函式', () => {
+      it('應該建立 MonitoringManager 例項', () => {
         expect(manager.config).toBe(config);
         expect(manager.errorMonitor).toBeInstanceOf(ErrorMonitor);
         expect(manager.performanceMonitor).toBeInstanceOf(PerformanceMonitor);
@@ -941,7 +941,7 @@ describe('Monitoring System', () => {
     });
 
     describe('initialize', () => {
-      it('应该记录初始化日志', async () => {
+      it('應該記錄初始化日誌', async () => {
         await manager.initialize();
 
         expect(manager.logger.info).toHaveBeenCalledWith(
@@ -954,7 +954,7 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('Sentry 已启用时应该初始化 Sentry', async () => {
+      it('Sentry 已啟用時應該初始化 Sentry', async () => {
         const enabledConfig = new MonitoringConfig({
           sentryDsn: 'https://example.com',
           sentryEnabled: true
@@ -970,7 +970,7 @@ describe('Monitoring System', () => {
     });
 
     describe('getErrorMonitor', () => {
-      it('应该返回错误监控器', () => {
+      it('應該返回錯誤監控器', () => {
         const errorMonitor = manager.getErrorMonitor();
 
         expect(errorMonitor).toBeInstanceOf(ErrorMonitor);
@@ -979,7 +979,7 @@ describe('Monitoring System', () => {
     });
 
     describe('getPerformanceMonitor', () => {
-      it('应该返回性能监控器', () => {
+      it('應該返回效能監控器', () => {
         const perfMonitor = manager.getPerformanceMonitor();
 
         expect(perfMonitor).toBeInstanceOf(PerformanceMonitor);
@@ -996,13 +996,13 @@ describe('Monitoring System', () => {
         vi.useRealTimers();
       });
 
-      it('应该创建中间件函数', () => {
+      it('應該建立中介軟體函式', () => {
         const middleware = manager.createMiddleware();
 
         expect(middleware).toBeInstanceOf(Function);
       });
 
-      it('成功请求应该记录性能', async () => {
+      it('成功請求應該記錄效能', async () => {
         const middleware = manager.createMiddleware();
         const request = createMockRequest('POST', 'https://example.com/api/secrets');
         const mockResponse = { status: 201 };
@@ -1021,7 +1021,7 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('失败请求应该捕获错误并记录', async () => {
+      it('失敗請求應該捕獲錯誤並記錄', async () => {
         const middleware = manager.createMiddleware();
         const request = createMockRequest();
         const error = new Error('Request failed');
@@ -1042,7 +1042,7 @@ describe('Monitoring System', () => {
         );
       });
 
-      it('失败请求应该记录失败的追踪', async () => {
+      it('失敗請求應該記錄失敗的追蹤', async () => {
         const middleware = manager.createMiddleware();
         const request = createMockRequest();
         const mockNext = vi.fn(async () => {
@@ -1051,7 +1051,7 @@ describe('Monitoring System', () => {
 
         await expect(middleware(request, {}, {}, mockNext)).rejects.toThrow();
 
-        // 验证 endTrace 被调用，且 success=false
+        // 驗證 endTrace 被呼叫，且 success=false
         // Check performance monitor's logger (not manager's logger)
         expect(manager.performanceMonitor.logger.info).toHaveBeenCalledWith(
           expect.stringContaining('Trace completed'),
@@ -1064,17 +1064,17 @@ describe('Monitoring System', () => {
     });
   });
 
-  // ==================== 工厂函数 ====================
+  // ==================== 工廠函式 ====================
 
   describe('getMonitoring', () => {
-    it('应该返回单例实例', () => {
+    it('應該返回單例例項', () => {
       const monitoring1 = getMonitoring();
       const monitoring2 = getMonitoring();
 
       expect(monitoring1).toBe(monitoring2);
     });
 
-    it('应该使用环境变量配置', () => {
+    it('應該使用環境變數設定', () => {
       const env = createMockEnv({
         SENTRY_DSN: 'https://sentry.example.com',
         ENVIRONMENT: 'staging',
@@ -1097,7 +1097,7 @@ describe('Monitoring System', () => {
       expect(monitoring.config.slowRequestThreshold).toBe(5000);
     });
 
-    it('应该使用默认配置', () => {
+    it('應該使用預設設定', () => {
       const monitoring = getMonitoring();
 
       expect(monitoring.config.sentryEnabled).toBe(false);
@@ -1112,7 +1112,7 @@ describe('Monitoring System', () => {
   });
 
   describe('resetMonitoring', () => {
-    it('应该重置全局实例', () => {
+    it('應該重置全域性例項', () => {
       const monitoring1 = getMonitoring();
       resetMonitoring();
       const monitoring2 = getMonitoring();
@@ -1121,10 +1121,10 @@ describe('Monitoring System', () => {
     });
   });
 
-  // ==================== 快捷方法对象 ====================
+  // ==================== 快捷方法物件 ====================
 
   describe('monitoring 快捷方法', () => {
-    it('captureError 应该调用 ErrorMonitor.captureError', () => {
+    it('captureError 應該呼叫 ErrorMonitor.captureError', () => {
       const monitoringInstance = getMonitoring();
       vi.spyOn(monitoringInstance.getErrorMonitor(), 'captureError');
 
@@ -1138,7 +1138,7 @@ describe('Monitoring System', () => {
       );
     });
 
-    it('captureMessage 应该调用 ErrorMonitor.captureMessage', () => {
+    it('captureMessage 應該呼叫 ErrorMonitor.captureMessage', () => {
       const monitoringInstance = getMonitoring();
       vi.spyOn(monitoringInstance.getErrorMonitor(), 'captureMessage');
 
@@ -1151,7 +1151,7 @@ describe('Monitoring System', () => {
       );
     });
 
-    it('addBreadcrumb 应该调用 ErrorMonitor.addBreadcrumb', () => {
+    it('addBreadcrumb 應該呼叫 ErrorMonitor.addBreadcrumb', () => {
       const monitoringInstance = getMonitoring();
       vi.spyOn(monitoringInstance.getErrorMonitor(), 'addBreadcrumb');
 
@@ -1164,7 +1164,7 @@ describe('Monitoring System', () => {
       );
     });
 
-    it('startTrace 应该调用 PerformanceMonitor.startTrace', () => {
+    it('startTrace 應該呼叫 PerformanceMonitor.startTrace', () => {
       const monitoringInstance = getMonitoring();
       vi.spyOn(monitoringInstance.getPerformanceMonitor(), 'startTrace');
 
@@ -1176,7 +1176,7 @@ describe('Monitoring System', () => {
       );
     });
 
-    it('endTrace 应该调用 PerformanceMonitor.endTrace', () => {
+    it('endTrace 應該呼叫 PerformanceMonitor.endTrace', () => {
       const monitoringInstance = getMonitoring();
       vi.spyOn(monitoringInstance.getPerformanceMonitor(), 'endTrace');
 
@@ -1188,7 +1188,7 @@ describe('Monitoring System', () => {
       );
     });
 
-    it('recordMetric 应该调用 PerformanceMonitor.recordMetric', () => {
+    it('recordMetric 應該呼叫 PerformanceMonitor.recordMetric', () => {
       const monitoringInstance = getMonitoring();
       vi.spyOn(monitoringInstance.getPerformanceMonitor(), 'recordMetric');
 
@@ -1203,10 +1203,10 @@ describe('Monitoring System', () => {
     });
   });
 
-  // ==================== 集成测试 ====================
+  // ==================== 整合測試 ====================
 
-  describe('集成测试', () => {
-    it('完整的错误监控流程', async () => {
+  describe('整合測試', () => {
+    it('完整的錯誤監控流程', async () => {
       const env = createMockEnv({
         SENTRY_DSN: 'https://sentry.example.com'
       });
@@ -1218,7 +1218,7 @@ describe('Monitoring System', () => {
       await monitoring.initialize();
       expect(mockSentry.init).toHaveBeenCalled();
 
-      // 设置用户
+      // 設定使用者
       monitoring.getErrorMonitor().setUser('user123', 'user@example.com');
       expect(mockSentry.setUser).toHaveBeenCalledWith({
         id: 'user123',
@@ -1226,11 +1226,11 @@ describe('Monitoring System', () => {
         username: null
       });
 
-      // 添加面包屑
+      // 新增麵包屑
       monitoring.getErrorMonitor().addBreadcrumb('User action', 'navigation');
       expect(mockSentry.addBreadcrumb).toHaveBeenCalled();
 
-      // 捕获错误
+      // 捕獲錯誤
       const error = new Error('Test error');
       monitoring.getErrorMonitor().captureError(error);
       expect(mockSentry.captureException).toHaveBeenCalledWith(
@@ -1238,28 +1238,28 @@ describe('Monitoring System', () => {
         expect.any(Object)
       );
 
-      // 清除用户
+      // 清除使用者
       monitoring.getErrorMonitor().clearUser();
       expect(mockSentry.setUser).toHaveBeenCalledWith(null);
     });
 
-    it('完整的性能监控流程', () => {
+    it('完整的效能監控流程', () => {
       vi.useFakeTimers();
       const monitoring = getMonitoring();
       const perfMonitor = monitoring.getPerformanceMonitor();
 
-      // 开始追踪
+      // 開始追蹤
       const traceId = perfMonitor.startTrace('API Request', { endpoint: '/api/test' });
       expect(traceId).toBeDefined();
 
-      // 添加 spans
+      // 新增 spans
       vi.advanceTimersByTime(50);
       perfMonitor.addSpan(traceId, 'Database Query', 45);
 
       vi.advanceTimersByTime(30);
       perfMonitor.addSpan(traceId, 'External API', 25);
 
-      // 结束追踪
+      // 結束追蹤
       vi.advanceTimersByTime(20);
       const result = perfMonitor.endTrace(traceId, { status: 200 });
 
@@ -1275,12 +1275,12 @@ describe('Monitoring System', () => {
       vi.useRealTimers();
     });
 
-    it('中间件应该集成错误和性能监控', async () => {
+    it('中介軟體應該整合錯誤和效能監控', async () => {
       vi.useFakeTimers();
       const monitoring = getMonitoring();
       const middleware = monitoring.createMiddleware();
 
-      // 成功请求
+      // 成功請求
       const request = createMockRequest('POST', 'https://example.com/api/test');
       const mockResponse = { status: 200 };
       const mockNext = vi.fn(async () => mockResponse);
@@ -1301,10 +1301,10 @@ describe('Monitoring System', () => {
     });
   });
 
-  // ==================== 边界条件 ====================
+  // ==================== 邊界條件 ====================
 
-  describe('边界条件', () => {
-    it('应该处理空上下文', () => {
+  describe('邊界條件', () => {
+    it('應該處理空上下文', () => {
       const config = new MonitoringConfig();
       const monitor = new ErrorMonitor(config);
 
@@ -1314,7 +1314,7 @@ describe('Monitoring System', () => {
       expect(result.context).toEqual({});
     });
 
-    it('应该处理极长的错误消息', () => {
+    it('應該處理極長的錯誤訊息', () => {
       const config = new MonitoringConfig();
       const monitor = new ErrorMonitor(config);
 
@@ -1326,18 +1326,18 @@ describe('Monitoring System', () => {
       expect(result.error.message).toHaveLength(10000);
     });
 
-    it('应该处理特殊字符', () => {
+    it('應該處理特殊字元', () => {
       const config = new MonitoringConfig();
       const monitor = new ErrorMonitor(config);
 
-      const error = new Error('测试错误 🎉 <script>alert(1)</script>');
+      const error = new Error('測試錯誤 🎉 <script>alert(1)</script>');
       const result = monitor.captureError(error);
 
-      expect(result.error.message).toContain('测试错误');
+      expect(result.error.message).toContain('測試錯誤');
       expect(result.error.message).toContain('🎉');
     });
 
-    it('应该处理循环引用（captureError context）', () => {
+    it('應該處理迴圈引用（captureError context）', () => {
       const config = new MonitoringConfig();
       const monitor = new ErrorMonitor(config);
 
@@ -1345,13 +1345,13 @@ describe('Monitoring System', () => {
       context.self = context;
 
       const error = new Error('Test');
-      // 不应该崩溃
+      // 不應該崩潰
       expect(() => {
         monitor.captureError(error, context);
       }).not.toThrow();
     });
 
-    it('性能监控禁用时不应该创建追踪', () => {
+    it('效能監控停用時不應該建立追蹤', () => {
       const config = new MonitoringConfig({ enablePerformanceMonitoring: false });
       const monitor = new PerformanceMonitor(config);
 
@@ -1361,7 +1361,7 @@ describe('Monitoring System', () => {
       expect(monitor.metrics.size).toBe(0);
     });
 
-    it('应该处理极大数量的活跃追踪', () => {
+    it('應該處理極大數量的活躍追蹤', () => {
       vi.useFakeTimers();
       const config = new MonitoringConfig();
       const monitor = new PerformanceMonitor(config);
@@ -1375,22 +1375,22 @@ describe('Monitoring System', () => {
       vi.useRealTimers();
     });
 
-    it('无效采样率应该处理', () => {
+    it('無效取樣率應該處理', () => {
       const config = new MonitoringConfig();
 
-      // 负数采样率
+      // 負數取樣率
       expect(config.shouldSample(-0.5)).toBe(false);
 
-      // 超过 1.0 的采样率
+      // 超過 1.0 的取樣率
       vi.spyOn(Math, 'random').mockReturnValue(0.5);
       expect(config.shouldSample(1.5)).toBe(true);
     });
   });
 
-  // ==================== 性能测试 ====================
+  // ==================== 效能測試 ====================
 
-  describe('性能测试', () => {
-    it('捕获 1000 个错误应该很快', () => {
+  describe('效能測試', () => {
+    it('捕獲 1000 個錯誤應該很快', () => {
       vi.useRealTimers();
       const config = new MonitoringConfig();
       const monitor = new ErrorMonitor(config);
@@ -1407,7 +1407,7 @@ describe('Monitoring System', () => {
       vi.useFakeTimers();
     });
 
-    it('创建 100 个追踪应该很快', () => {
+    it('建立 100 個追蹤應該很快', () => {
       vi.useRealTimers();
       const config = new MonitoringConfig();
       const monitor = new PerformanceMonitor(config);

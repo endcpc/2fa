@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 
 /**
- * 自动化部署脚本
+ * 自動化部署指令碼
  *
  * 功能：
- * 1. 自动生成 Service Worker 版本号
- * 2. 注入版本到环境变量
- * 3. 执行 wrangler 部署
+ * 1. 自動生成 Service Worker 版本號
+ * 2. 注入版本到環境變數
+ * 3. 執行 wrangler 部署
  *
  * 使用方式：
- *   node scripts/deploy.js                  # 使用时间戳版本
+ *   node scripts/deploy.js                  # 使用時間戳版本
  *   node scripts/deploy.js --git            # 使用 git commit 版本
  *   node scripts/deploy.js --package        # 使用 package.json 版本
- *   node scripts/deploy.js --env production # 部署到生产环境
+ *   node scripts/deploy.js --env production # 部署到生產環境
  */
 
 import { execSync } from 'child_process';
@@ -35,7 +35,7 @@ const envArg = envIndex !== -1 && args[envIndex + 1] ? `--env ${args[envIndex + 
 
 console.log('');
 console.log('🚀 ========================================');
-console.log('   2FA Manager 自动化部署');
+console.log('   2FA Manager 自動化部署');
 console.log('========================================');
 console.log('');
 
@@ -44,24 +44,24 @@ try {
   const wranglerPath = join(__dirname, '..', 'wrangler.toml');
   const originalConfig = readFileSync(wranglerPath, 'utf-8');
 
-  console.log(`   ✅ 版本号: ${version}`);
+  console.log(`   ✅ 版本號: ${version}`);
   console.log('');
 
-  console.log('📝 Step 2: 注入版本到配置...');
+  console.log('📝 Step 2: 注入版本到設定...');
 
   let modifiedConfig = injectWorkerVersion(originalConfig, version);
 
   console.log(`   ✅ 已注入版本: ${version}`);
   console.log('');
 
-  // Step 2.5: 自动检测并绑定已有 KV namespace，防止重复创建
-  console.log('🔍 Step 2.5: 检测已有 KV namespace...');
+  // Step 2.5: 自動檢測並繫結已有 KV namespace，防止重複建立
+  console.log('🔍 Step 2.5: 檢測已有 KV namespace...');
   const existingKv = findExistingKvId(extractWorkerName(modifiedConfig));
   if (existingKv) {
     modifiedConfig = injectKvNamespaceId(modifiedConfig, existingKv.id);
-    console.log(`   ✅ 复用已有 KV: ${existingKv.title} (${existingKv.id})`);
+    console.log(`   ✅ 複用已有 KV: ${existingKv.title} (${existingKv.id})`);
   } else {
-    console.log('   ℹ️ 未检测到已有 KV，将由 Wrangler 自动创建');
+    console.log('   ℹ️ 未檢測到已有 KV，將由 Wrangler 自動建立');
   }
   console.log('');
 
@@ -83,31 +83,31 @@ try {
     console.log('========================================');
     console.log('');
     console.log(`📦 版本: ${version}`);
-    console.log(`🌐 环境: ${envArg || '生产环境 (production)'}`);
+    console.log(`🌐 環境: ${envArg || '生產環境 (production)'}`);
     console.log('');
   } catch (deployError) {
     console.error('');
     console.error('❌ ========================================');
-    console.error('   部署失败');
+    console.error('   部署失敗');
     console.error('========================================');
     console.error('');
     throw deployError;
   } finally {
-    console.log('🔄 Step 4: 恢复配置文件...');
+    console.log('🔄 Step 4: 恢復設定檔案...');
     writeFileSync(wranglerPath, originalConfig, 'utf-8');
-    console.log('   ✅ 配置已恢复');
+    console.log('   ✅ 設定已恢復');
     console.log('');
   }
 } catch (error) {
   console.error('');
-  console.error('❌ 部署流程失败:');
+  console.error('❌ 部署流程失敗:');
   console.error('   ', error.message);
   console.error('');
   process.exit(1);
 }
 
 function generateVersion(versionStrategyArg) {
-  console.log('📦 Step 1: 生成 Service Worker 版本号...');
+  console.log('📦 Step 1: 生成 Service Worker 版本號...');
   const versionCmd = `node ${join(__dirname, 'generate-version.js')} ${versionStrategyArg} --verbose`;
   return execSync(versionCmd, { encoding: 'utf-8' }).trim().split('\n')[0];
 }
@@ -121,7 +121,7 @@ function findExistingKvId(workerName) {
     const namespaces = JSON.parse(output);
     if (!namespaces.length) return null;
 
-    // 按优先级匹配，覆盖 wrangler auto-provision、Dashboard 创建、老版本等命名格式
+    // 按優先順序匹配，覆蓋 wrangler auto-provision、Dashboard 建立、老版本等命名格式
     const match =
       namespaces.find(ns => ns.title === `${workerName}-SECRETS_KV`) ||
       namespaces.find(ns => ns.title === `${workerName}-secrets-kv`) ||
