@@ -14,10 +14,10 @@
  */
 
 import { handleRequest, handleCORS } from './router/handler.js';
-import { decryptSecrets } from './utils/encryption.js';
+import { cleanupHOTPCounterStates, readSecretsSnapshot } from './storage/secrets-store.js';
+import { runThemeAutoUpdate } from './api/themes.js';
 import { getLogger, createRequestLogger, PerformanceTimer } from './utils/logger.js';
 import { getMonitoring, ErrorSeverity } from './utils/monitoring.js';
-import { KV_KEYS } from './utils/constants.js';
 import { pushToAllWebDAV } from './utils/webdav.js';
 import { pushToAllS3 } from './utils/s3.js';
 import { pushToAllOneDrive } from './utils/onedrive.js';
@@ -28,42 +28,8 @@ import { createBackupEntry, isValidBackupKey, parseBackupTimeFromKey } from './u
 import { generateDataHash, getPendingDataHash, isPendingDataHashFresh, saveDataHash } from './utils/data-hash.js';
 
 export { generateDataHash, saveDataHash } from './utils/data-hash.js';
-
-/**
- * 取得所有金鑰
- * 🔒 自動解密資料
- * @param {Object} env - 環境變數物件
- * @returns {Array} 金鑰列表
- */
-async function getAllSecrets(env) {
-	const logger = getLogger(env);
-
-	try {
-		// 從 KV_KEYS.SECRETS 鍵取得所有金鑰（可能是加密的）
-		const secretsData = await env.SECRETS_KV.get(KV_KEYS.SECRETS, 'text');
-
-		if (!secretsData) {
-			logger.info('沒有找到金鑰資料');
-			return [];
-		}
-
-		// 🔒 解密資料（自動檢測是否加密）
-		const secrets = await decryptSecrets(secretsData, env);
-
-		// 確保返回的是陣列
-		if (Array.isArray(secrets)) {
-			return secrets;
-		} else {
-			logger.warn('金鑰資料格式不正確，期望陣列', {
-				actualType: typeof secrets,
-			});
-			return [];
-		}
-	} catch (error) {
-		logger.error('取得金鑰列表失敗', {}, error);
-		return [];
-	}
-}
+// Durable Object class bound as SECRETS_STORE in wrangler.toml.
+export { SecretsStore } from './storage/secrets-store.js';
 
 /**
  * 檢查資料是否發生變化
@@ -81,7 +47,7 @@ async function _hasDataChanged(env, currentSecrets) {
 		// 取得上次備份時的資料雜湊值
 		const lastHash = await env.SECRETS_KV.get('last_backup_hash');
 
-		logger.info('資料變化檢測開始', {
+		logger.info('数据变化检测开始', {
 			currentHashPreview: currentHash.substring(0, 16) + '...',
 			lastHashPreview: lastHash ? lastHash.substring(0, 16) + '...' : 'null',
 			currentSecretCount: currentSecrets.length,
@@ -89,8 +55,8 @@ async function _hasDataChanged(env, currentSecrets) {
 
 		// 如果沒有上次的雜湊值，說明是第一次備份，應該執行備份
 		if (!lastHash) {
-			logger.info('首次備份檢測', {
-				reason: '沒有找到上次備份的雜湊值',
+			logger.info('首次备份检测', {
+				reason: '没有找到上次备份的哈希值',
 			});
 			return true;
 		}
@@ -98,7 +64,7 @@ async function _hasDataChanged(env, currentSecrets) {
 		// 比較雜湊值
 		const hasChanged = currentHash !== lastHash;
 
-		logger.info('雜湊值比較完成', {
+		logger.info('哈希值比较完成', {
 			hasChanged,
 			currentHash: currentHash.substring(0, 16) + '...',
 			lastHash: lastHash.substring(0, 16) + '...',
@@ -116,34 +82,34 @@ async function _hasDataChanged(env, currentSecrets) {
 					const latestBackupCount = Number.parseInt(latestBackup.metadata?.count, 10);
 
 					if (Number.isInteger(latestBackupCount) && latestBackupCount !== currentSecrets.length) {
-						logger.info('金鑰數量發生變化', {
+						logger.info('密钥数量发生变化', {
 							currentCount: currentSecrets.length,
 							lastBackupCount: latestBackupCount,
 							difference: currentSecrets.length - latestBackupCount,
 						});
 						return true;
 					} else if (Number.isInteger(latestBackupCount)) {
-						logger.debug('金鑰數量未變化', {
+						logger.debug('密钥数量未变化', {
 							currentCount: currentSecrets.length,
 							lastBackupCount: latestBackupCount,
 						});
 					}
 				}
 			} catch (error) {
-				logger.warn('檢查金鑰數量變化失敗', {}, error);
+				logger.warn('检查密钥数量变化失败', {}, error);
 			}
 		}
 
 		const finalResult = hasChanged;
-		logger.info('資料變化檢測完成', {
-			result: finalResult ? '需要備份' : '跳過備份',
+		logger.info('数据变化检测完成', {
+			result: finalResult ? '需要备份' : '跳过备份',
 			hasChanged,
 			secretCount: currentSecrets.length,
 		});
 
 		return finalResult;
 	} catch (error) {
-		logger.error('檢查資料變化失敗', {}, error);
+		logger.error('检查数据变化失败', {}, error);
 		// 如果檢查失敗，預設認為資料已變化，執行備份
 		return true;
 	}
@@ -156,7 +122,7 @@ async function _hasDataChanged(env, currentSecrets) {
 async function cleanupOldBackups(env) {
 	const logger = getLogger(env);
 
-	// 讀取使用者設定的 maxBackups
+	// 讀取使用者配置的 maxBackups
 	let maxBackups = 100;
 	try {
 		const raw = await env.SECRETS_KV.get('settings');
@@ -172,33 +138,33 @@ async function cleanupOldBackups(env) {
 
 	// 0 表示不限制
 	if (maxBackups === 0) {
-		logger.debug('備份數量不限制（maxBackups=0），跳過清理');
+		logger.debug('备份数量不限制（maxBackups=0），跳过清理');
 		return;
 	}
 
 	try {
 		const backupKeys = (await listAllBackupKeys(env)).sort((a, b) => b.name.localeCompare(a.name));
 
-		logger.info('檢查備份檔案', {
+		logger.info('检查备份文件', {
 			totalBackups: backupKeys.length,
 		});
 
 		if (backupKeys.length <= maxBackups) {
-			logger.debug('備份檔案數量正常', {
+			logger.debug('备份文件数量正常', {
 				current: backupKeys.length,
 				max: maxBackups,
 			});
 			return;
 		}
 
-		// 按檔名排序（檔名包含日期，最新的在前）
+		// 按文件名排序（文件名包含日期，最新的在前）
 		backupKeys.sort((a, b) => b.name.localeCompare(a.name));
 
 		// 保留最新的備份，刪除其餘的
 		const keysToKeep = backupKeys.slice(0, maxBackups);
 		const keysToDelete = backupKeys.slice(maxBackups);
 
-		logger.info('開始清理舊備份', {
+		logger.info('开始清理旧备份', {
 			toKeep: keysToKeep.length,
 			toDelete: keysToDelete.length,
 		});
@@ -206,7 +172,7 @@ async function cleanupOldBackups(env) {
 		for (const key of keysToDelete) {
 			const deleteResult = await deleteBackupRecord(env, key.name, key.metadata);
 			if (!deleteResult?.success) {
-				logger.warn('刪除舊備份失敗', {
+				logger.warn('删除旧备份失败', {
 					backupKey: key.name,
 					deletedBackup: deleteResult?.deletedBackup === true,
 					deletedIndex: deleteResult?.deletedIndex === true,
@@ -214,17 +180,17 @@ async function cleanupOldBackups(env) {
 				continue;
 			}
 
-			logger.debug('刪除舊備份', {
+			logger.debug('删除旧备份', {
 				backupKey: key.name,
 			});
 		}
 
-		logger.info('清理舊備份完成', {
+		logger.info('清理旧备份完成', {
 			deleted: keysToDelete.length,
 			remaining: keysToKeep.length,
 		});
 	} catch (error) {
-		logger.error('清理舊備份失敗', {}, error);
+		logger.error('清理旧备份失败', {}, error);
 	}
 }
 
@@ -250,7 +216,7 @@ async function hasCommittedBackupSince(env, updatedAt) {
 		const latestBackupCreatedAtMs = Date.parse(latestBackupCreatedAt);
 		return Number.isFinite(latestBackupCreatedAtMs) && latestBackupCreatedAtMs >= updatedAtMs && skippedInvalidCount === 0;
 	} catch (error) {
-		getLogger(env).warn('檢查待完成備份是否已落盤失敗', { errorMessage: error.message }, error);
+		getLogger(env).warn('检查待完成备份是否已落盘失败', { errorMessage: error.message }, error);
 		return false;
 	}
 }
@@ -260,7 +226,7 @@ async function hasCommittedBackupSince(env, updatedAt) {
  * @param {Request} request - HTTP請求物件
  * @param {Object} env - 環境變數物件，包含KV儲存等
  * @param {Object} ctx - 執行上下文
- * @returns {Response} HTTP回應
+ * @returns {Response} HTTP響應
  */
 export default {
 	async fetch(request, env, ctx) {
@@ -300,7 +266,7 @@ export default {
 			// 處理實際請求
 			const response = await handleRequest(request, env, ctx);
 
-			// 記錄回應
+			// 記錄響應
 			requestLogger.logResponse(timer, response);
 			monitoring.getPerformanceMonitor().endTrace(traceId, {
 				status: response.status,
@@ -339,11 +305,11 @@ export default {
 				errorId: errorInfo.errorId,
 			});
 
-			// 返回錯誤回應
+			// 返回錯誤響應
 			return new Response(
 				JSON.stringify({
-					error: '伺服器錯誤',
-					message: '請求處理失敗，請稍後重試',
+					error: '服务器错误',
+					message: '请求处理失败，请稍后重试',
 					errorId: errorInfo.errorId,
 					timestamp: new Date().toISOString(),
 				}),
@@ -373,15 +339,35 @@ export default {
 		// 傳給 saveDataHash 以便清理分片匯入等場景下殘留的 pending。
 		const backupStartedAt = Date.now();
 
+		// Independent of the backup below, which may end early when nothing changed.
+		ctx.waitUntil(
+			cleanupHOTPCounterStates(env)
+				.then((deleted) => {
+					if (deleted) {
+						logger.info('已清理不再使用的HOTP计数器记录', { deleted });
+					}
+				})
+				.catch((error) => logger.warn('清理HOTP计数器记录失败', { errorMessage: error.message }, error)),
+		);
+		ctx.waitUntil(
+			runThemeAutoUpdate(env)
+				.then((result) => {
+					if (result?.results?.length) {
+						logger.info('主题自动更新完成', { results: result.results.map(({ id, to, status, reason }) => ({ id, to, status, reason })) });
+					}
+				})
+				.catch((error) => logger.warn('主题自动更新失败', { errorMessage: error.message }, error)),
+		);
+
 		try {
-			logger.info('定時備份任務開始', {
+			logger.info('定时备份任务开始', {
 				scheduledTime: new Date().toISOString(),
 				cron: event.cron || 'manual',
 			});
 
 			// 取得所有金鑰
-			const secrets = await getAllSecrets(env);
-			logger.info('取得金鑰完成', {
+			const secrets = await readSecretsSnapshot(env);
+			logger.info('获取密钥完成', {
 				secretCount: secrets ? secrets.length : 0,
 			});
 
@@ -394,24 +380,24 @@ export default {
 					type: s.type,
 					hasUpdatedAt: !!s.updatedAt,
 				}));
-				logger.debug('金鑰樣本資訊', { sampleSecrets });
+				logger.debug('密钥样本信息', { sampleSecrets });
 			}
 
 			if (!secrets || secrets.length === 0) {
-				logger.info('沒有金鑰需要備份，任務結束');
+				logger.info('没有密钥需要备份，任务结束');
 				return;
 			}
 
 			// 強制檢查資料變化（增強除錯）
-			logger.info('開始資料變化檢測');
-			timer.checkpoint('檢測開始');
+			logger.info('开始数据变化检测');
+			timer.checkpoint('检测开始');
 
 			const currentHash = await generateDataHash(secrets, env);
 			const [lastHash, pendingHashEntry] = await Promise.all([env.SECRETS_KV.get('last_backup_hash'), getPendingDataHash(env)]);
 			const hasFreshPendingHash = isPendingDataHashFresh(pendingHashEntry) && pendingHashEntry.hash === currentHash;
 			const pendingHashHasCommittedBackup = hasFreshPendingHash ? await hasCommittedBackupSince(env, pendingHashEntry.updatedAt) : false;
 
-			logger.info('詳細資料變化檢測', {
+			logger.info('详细数据变化检测', {
 				currentHashPreview: currentHash.substring(0, 16) + '...',
 				lastHashPreview: lastHash ? lastHash.substring(0, 16) + '...' : 'null',
 				pendingHashPreview: pendingHashEntry?.hash ? pendingHashEntry.hash.substring(0, 16) + '...' : 'null',
@@ -423,27 +409,27 @@ export default {
 
 			// 如果雜湊值不存在或不匹配，強制執行備份
 			const dataChanged = !lastHash || currentHash !== lastHash;
-			logger.info('資料變化檢測結果', {
+			logger.info('数据变化检测结果', {
 				changed: dataChangedState,
-				reason: !lastHash ? '首次備份' : dataChanged ? '資料已變化' : '資料未變化',
+				reason: !lastHash ? '首次备份' : dataChanged ? '数据已变化' : '数据未变化',
 			});
 
 			if (!dataChanged || pendingHashHasCommittedBackup) {
-				logger.info('資料未變化，跳過備份', {
+				logger.info('数据未变化，跳过备份', {
 					tip: pendingHashHasCommittedBackup
-						? '檢測到已有同一批資料的備份記錄，跳過本次定時補償'
-						: '如果修改了金鑰但未觸發備份，請檢查 saveDataHash 呼叫',
+						? '检测到已有同一批数据的备份记录，跳过本次定时补偿'
+						: '如果修改了密钥但未触发备份，请检查 saveDataHash 调用',
 				});
 				timer.end({ skipped: true });
 				return;
 			}
 
 			if (hasFreshPendingHash) {
-				logger.info('發現待完成備份雜湊，但尚未確認已有備份落盤，繼續執行定時備份兜底');
+				logger.info('发现待完成备份哈希，但尚未确认已有备份落盘，继续执行定时备份兜底');
 			}
 
-			logger.info('檢測到資料變化，開始建立備份');
-			timer.checkpoint('開始備份');
+			logger.info('检测到数据变化，开始创建备份');
+			timer.checkpoint('开始备份');
 			const backupFormat = await resolveConfiguredBackupFormat(env, logger);
 			const backupEntry = await createBackupEntry(secrets, env, {
 				format: backupFormat,
@@ -453,20 +439,20 @@ export default {
 			const { backupKey, backupContent, encrypted: isEncrypted, format: storedFormat, count: storedCount, metadata } = backupEntry;
 
 			if (isEncrypted) {
-				logger.info('備份資料已加密', {
+				logger.info('备份数据已加密', {
 					backupKey,
 					encrypted: true,
 					format: storedFormat,
 				});
 			} else {
-				logger.warn('備份資料以明文儲存', {
+				logger.warn('备份数据以明文保存', {
 					backupKey,
-					reason: '未設定 ENCRYPTION_KEY',
+					reason: '未配置 ENCRYPTION_KEY',
 					format: storedFormat,
 				});
 			}
 			if (backupEntry.skippedInvalidCount > 0) {
-				logger.warn('自動備份已跳過無效金鑰', {
+				logger.warn('自动备份已跳过无效密钥', {
 					backupKey,
 					skippedInvalidCount: backupEntry.skippedInvalidCount,
 				});
@@ -474,7 +460,7 @@ export default {
 
 			// 儲存備份到KV
 			await putBackupRecord(env, backupKey, backupContent, metadata);
-			timer.checkpoint('備份已儲存');
+			timer.checkpoint('备份已保存');
 
 			// WebDAV 自動推送（使用 waitUntil 確保 Worker 不會在推送完成前退出）
 			ctx.waitUntil(pushToAllWebDAV(backupKey, backupContent, env));
@@ -488,7 +474,7 @@ export default {
 			// Google Drive 自動推送
 			ctx.waitUntil(pushToAllGoogleDrive(backupKey, backupContent, env));
 
-			logger.info('自動備份完成', {
+			logger.info('自动备份完成', {
 				backupKey,
 				secretCount: storedCount,
 				encrypted: isEncrypted,
@@ -496,16 +482,16 @@ export default {
 			});
 
 			// 儲存當前資料的雜湊值
-			logger.debug('更新資料雜湊值');
+			logger.debug('更新数据哈希值');
 			await saveDataHash(env, secrets, {
 				reason: 'scheduled',
 				skippedInvalidCount: backupEntry.skippedInvalidCount,
 				backupStartedAt,
 			});
-			timer.checkpoint('雜湊已更新');
+			timer.checkpoint('哈希已更新');
 
 			// 清理舊備份（根據使用者設定保留數量）
-			logger.debug('清理舊備份檔案');
+			logger.debug('清理旧备份文件');
 			await cleanupOldBackups(env);
 			timer.checkpoint('清理完成');
 
@@ -515,13 +501,13 @@ export default {
 				secretCount: storedCount,
 			});
 
-			logger.info('定時備份任務執行完成', {
+			logger.info('定时备份任务执行完成', {
 				duration,
 				backupKey,
 			});
 		} catch (error) {
 			logger.error(
-				'定時備份任務執行失敗',
+				'定时备份任务执行失败',
 				{
 					duration: timer.getDuration(),
 				},

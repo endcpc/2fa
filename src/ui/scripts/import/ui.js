@@ -1,6 +1,6 @@
 /**
  * 匯入UI互動模組
- * 包含對話框、拖拽、檔案處理等UI相關功能
+ * 包含模態框、拖拽、檔案處理等UI相關功能
  */
 
 /**
@@ -13,12 +13,30 @@ export function getImportUICode() {
 
     // 匯入預覽資料
     let importPreviewData = [];
+    let lastImportStats = [0, 0, 0];
+    let importPreviewRenderers = [];
+    function formatImportPreviewName(name, type = 'totp', digits = 6, period = 30, algorithm = 'SHA1') {
+      let label = name || t('transferUnknownService');
+      if (String(type).toLowerCase() !== 'totp') label += ' [' + String(type).toUpperCase() + ']';
+      if (digits !== 6) label += t('transferDigitBadge', { digits });
+      if (period !== 30 && String(type).toLowerCase() === 'totp') label += ' [' + period + 's]';
+      if (algorithm !== 'SHA1') label += ' [' + algorithm + ']';
+      return label;
+    }
+    function setImportPreviewRenderer(element, render) {
+      const refresh = () => { element.innerHTML = render(); };
+      importPreviewRenderers.push(refresh);
+      refresh();
+    }
+    let lastImportProgress = null;
     let pendingImportRetryItems = null;
     // 續傳累計狀態：上一次分片匯入中已完成部分的成功/失敗計數及失敗明細，
     // 讓使用者在多輪續傳後仍能看到整批匯入的真實彙總（含早先分片裡服務端返回的失敗項）
     let pendingImportPriorSuccessCount = 0;
     let pendingImportPriorFailCount = 0;
     let pendingImportPriorFailures = [];
+    // 之前各輪離線時只進了本機佇列的條數，續傳完成後仍要提示它們待同步
+    let pendingImportPriorQueuedCount = 0;
     // 進度面板用：首輪進入時記錄整批原始總數 + 每輪結束時累加的"已處理"計數，
     // 這樣續傳時 totalItems/processedItems 與 successCount/failCount 同處一個座標系，
     // 不再出現 "20 / 20 成功 120 失敗 3" 這種本輪分母 + 累計計數的混顯
@@ -133,18 +151,18 @@ export function getImportUICode() {
     function processImportFile(file) {
       if (!file) return;
 
-      // 檢查檔案類型
+      // 檢查檔案型別
       // 支援 .html.txt (Ente Auth 匯出格式)
       const validExtensions = ['.txt', '.csv', '.json', '.html', '.htm', '.2fas', '.xml', '.html.txt', '.authpro', '.encrypt'];
       const fileName = file.name.toLowerCase();
       const isValidType = validExtensions.some(ext => fileName.endsWith(ext));
 
       if (!isValidType) {
-        showCenterToast('❌', '不支援的檔案格式');
+        showCenterToast('❌', t('transferUnsupportedFile'));
         return;
       }
 
-      // 更新檔案資訊徽章
+      // 更新文件信息徽章
       updateFileInfo(file);
 
       const reader = new FileReader();
@@ -158,22 +176,23 @@ export function getImportUICode() {
         }, 100);
       };
       reader.onerror = function() {
-        showCenterToast('❌', '讀取檔案失敗');
+        showCenterToast('❌', t('transferReadFileFailed'));
       };
       reader.readAsArrayBuffer(file);
     }
 
     // 更新匯入統計資訊（新的內聯統計）
     function updateImportStats(validCount, invalidCount, skippedCount) {
+      lastImportStats = [validCount, invalidCount, skippedCount];
       const statValid = document.getElementById('statValid');
       const statInvalid = document.getElementById('statInvalid');
       const statTotal = document.getElementById('statTotal');
 
-      if (statValid) statValid.textContent = validCount + ' 有效';
-      if (statInvalid) statInvalid.textContent = invalidCount + ' 無效';
+      if (statValid) setTranslatedText(statValid, 'transferValidCount', { count: validCount });
+      if (statInvalid) setTranslatedText(statInvalid, 'transferInvalidCount', { count: invalidCount });
       if (statTotal) {
         const total = validCount + invalidCount + (skippedCount || 0);
-        statTotal.textContent = '共 ' + total + ' 條';
+        setTranslatedText(statTotal, 'transferTotalCount', { count: total });
       }
     }
 
@@ -183,11 +202,12 @@ export function getImportUICode() {
       pendingImportPriorSuccessCount = 0;
       pendingImportPriorFailCount = 0;
       pendingImportPriorFailures = [];
+      pendingImportPriorQueuedCount = 0;
       pendingImportOriginalTotalItems = 0;
       pendingImportPriorProcessedItems = 0;
     }
 
-    // 顯示匯入對話框
+    // 顯示匯入模態框
     function setImportProgressVisible(visible) {
       const progressPanel = document.getElementById('importProgress');
       if (progressPanel) {
@@ -196,16 +216,17 @@ export function getImportUICode() {
     }
 
     function resetImportProgress() {
+      lastImportProgress = null;
       setImportProgressVisible(false);
 
       const defaults = {
-        importProgressTitle: '匯入進度',
+        importProgressTitle: t('transferImportProgress'),
         importProgressPercent: '0%',
-        importProgressStatus: '準備開始...',
+        importProgressStatus: t('transferPreparing'),
         importProgressDetail: '0 / 0',
-        importProgressChunk: '分片 0 / 0',
-        importProgressSuccess: '成功 0',
-        importProgressFail: '失敗 0'
+        importProgressChunk: t('transferChunk', { index: 0, count: 0 }),
+        importProgressSuccess: t('transferSuccessCount', { count: 0 }),
+        importProgressFail: t('transferFailCount', { count: 0 })
       };
 
       Object.keys(defaults).forEach(function(id) {
@@ -227,6 +248,7 @@ export function getImportUICode() {
     }
 
     function updateImportProgress(state) {
+      lastImportProgress = state;
       const totalItems = Math.max(Number(state && state.totalItems) || 0, 0);
       const processedItems = Math.min(Math.max(Number(state && state.processedItems) || 0, 0), totalItems || 0);
       const successCount = Math.max(Number(state && state.successCount) || 0, 0);
@@ -246,14 +268,21 @@ export function getImportUICode() {
       const fail = document.getElementById('importProgressFail');
       const progressFill = document.getElementById('importProgressFill');
 
-      if (title) title.textContent = (state && state.title) || '匯入進度';
+      if (title) setTranslatedText(title, state?.titleKey || 'transferImportProgress');
       if (percentEl) percentEl.textContent = percent + '%';
-      if (status) status.textContent = (state && state.message) || '正在匯入...';
+      if (status) setTranslatedText(status, state?.messageKey || 'transferImporting', state?.messageParams || {});
       if (detail) detail.textContent = processedItems + ' / ' + totalItems;
-      if (chunk) chunk.textContent = '分片 ' + chunkIndex + ' / ' + chunkCount;
-      if (success) success.textContent = '成功 ' + successCount;
-      if (fail) fail.textContent = '失敗 ' + failCount;
+      if (chunk) setTranslatedText(chunk, 'transferChunk', { index: chunkIndex, count: chunkCount });
+      if (success) setTranslatedText(success, 'transferSuccessCount', { count: successCount });
+      if (fail) setTranslatedText(fail, 'transferFailCount', { count: failCount });
       if (progressFill) progressFill.style.width = percent + '%';
+    }
+
+    function refreshImportTranslations() {
+      importPreviewRenderers.forEach(render => render());
+      updateImportStats(...lastImportStats);
+      if (lastImportProgress) updateImportProgress(lastImportProgress);
+      else resetImportProgress();
     }
 
     function showImportModal() {
@@ -269,7 +298,7 @@ export function getImportUICode() {
         // 重置匯入按鈕
         const executeBtn = document.getElementById('executeImportBtn');
         executeBtn.disabled = true;
-        executeBtn.textContent = '📥 匯入';
+        setTranslatedText(executeBtn, 'transferImport');
         // 隱藏檔案資訊徽章
         const badge = document.getElementById('fileInfoBadge');
         if (badge) badge.style.display = 'none';
@@ -285,7 +314,7 @@ export function getImportUICode() {
       });
     }
 
-    // 隱藏匯入對話框
+    // 隱藏匯入模態框
     function hideImportModal() {
       // 清除自動預覽計時器
       if (autoPreviewTimer) {
@@ -310,7 +339,7 @@ export function getImportUICode() {
         // 重置匯入按鈕
         const executeBtn = document.getElementById('executeImportBtn');
         executeBtn.disabled = true;
-        executeBtn.textContent = '📥 匯入';
+        setTranslatedText(executeBtn, 'transferImport');
         // 清空預覽資料陣列
         importPreviewData = [];
         resetImportRetryState();

@@ -13,7 +13,7 @@ import { getLogger } from '../utils/logger.js';
  * @param {number} options.digits - OTP位數，預設6
  * @param {number} options.period - 時間步長（秒），預設30
  * @param {string} options.algorithm - 演算法，預設SHA1
- * @param {string} options.type - OTP類型：TOTP、HOTP，預設TOTP
+ * @param {string} options.type - OTP型別：TOTP、HOTP，預設TOTP
  * @param {number} options.counter - HOTP計數器（僅HOTP需要）
  * @param {Object} options.env - 環境變數物件（可選，用於日誌）
  * @returns {Promise<string>} OTP驗證碼
@@ -29,7 +29,7 @@ export async function generateOTP(secret, loadTime, options = {}) {
 
 		let counter;
 
-		// 根據類型計算 counter
+		// 根據型別計算 counter
 		switch (type.toUpperCase()) {
 			case 'HOTP':
 				counter = options.counter || 0;
@@ -78,7 +78,7 @@ export async function generateOTP(secret, loadTime, options = {}) {
 	} catch (error) {
 		if (logger) {
 			logger.error(
-				'OTP 生成失敗',
+				'OTP 生成失败',
 				{
 					errorMessage: error.message,
 					type: options.type || 'TOTP',
@@ -147,13 +147,13 @@ export function base32toByteArray(base32) {
 }
 
 /**
- * 客戶端OTP生成函式（用於預覽下一個程式碼，支援所有類型）
+ * 客戶端OTP生成函式（用於預覽下一個程式碼，支援所有型別）
  * @param {string} secret - Base32編碼的金鑰
  * @param {number} counter - 時間計數器或HOTP計數器
  * @param {Object} options - 可選引數
  * @param {number} options.digits - OTP位數，預設6
  * @param {string} options.algorithm - 演算法，預設SHA1
- * @param {string} options.type - OTP類型：TOTP、HOTP，預設TOTP
+ * @param {string} options.type - OTP型別：TOTP、HOTP，預設TOTP
  * @returns {Promise<string>} OTP驗證碼
  */
 export async function generateTOTP(secret, counter, options = {}) {
@@ -168,7 +168,10 @@ export async function generateTOTP(secret, counter, options = {}) {
 		// 將counter轉換為8位元組陣列
 		const counterBytes = new ArrayBuffer(8);
 		const counterView = new DataView(counterBytes);
-		counterView.setUint32(4, counter, false); // 大端序
+		const highBits = Math.floor(counter / 0x100000000);
+		const lowBits = counter % 0x100000000;
+		counterView.setUint32(0, highBits, false);
+		counterView.setUint32(4, lowBits, false);
 
 		// 支援多種雜湊演算法
 		const hashAlgorithm = getHashAlgorithm(algorithm);
@@ -203,7 +206,7 @@ export async function generateTOTP(secret, counter, options = {}) {
  * @param {number} options.digits - OTP位數，預設6
  * @param {number} options.period - 時間步長（秒），預設30
  * @param {string} options.algorithm - 演算法，預設SHA1
- * @param {string} options.type - OTP類型：TOTP、HOTP，預設TOTP
+ * @param {string} options.type - OTP型別：TOTP、HOTP，預設TOTP
  * @param {number} options.counter - HOTP計數器（僅HOTP需要）
  * @returns {string} otpauth:// URL
  */
@@ -214,10 +217,10 @@ export function generateOTPAuthURL(serviceName, accountName, secret, options = {
 	const type = options.type || 'TOTP';
 	const counter = options.counter || 0;
 
-	// 建置標籤，格式：服務名:帳戶名
+	// 構建標籤，格式：服務名:帳戶名
 	const label = serviceName + (accountName ? ':' + encodeURIComponent(accountName) : '');
 
-	// 根據類型建置不同的 URL
+	// 根據型別構建不同的 URL
 	let scheme, params;
 
 	switch (type.toUpperCase()) {

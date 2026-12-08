@@ -18,7 +18,7 @@ export function getImportCode() {
 	// 組合所有子模組的程式碼
 	// 注意順序：工具函式 -> 解析器 -> 加密解密 -> UI -> 核心邏輯
 	return [
-		'// ========== 匯入功能模組 ==========',
+		'// ========== 导入功能模块 ==========',
 		getImportUtilsCode(),
 		getCSVParserCode(),
 		getJSONParserCode(),

@@ -31,7 +31,7 @@ export function getOneDriveDefaultFolderPath() {
 
 export function buildOneDriveAuthorizeUrl(env, { redirectUri, state }) {
 	if (!isOneDriveOAuthConfigured(env)) {
-		throw new Error('未設定 OneDrive OAuth 憑據');
+		throw new Error('未配置 OneDrive OAuth 凭据');
 	}
 
 	const params = new URLSearchParams({
@@ -70,7 +70,7 @@ export async function fetchOneDriveProfile(accessToken) {
 
 	const data = await parseJsonResponse(response);
 	if (!response.ok) {
-		throw new Error(extractProviderError(data, '取得 OneDrive 帳戶資訊失敗'));
+		throw new Error(extractProviderError(data, '获取 OneDrive 账户信息失败'));
 	}
 
 	return {
@@ -94,7 +94,7 @@ export async function getOneDriveConfigs(env) {
 
 		return JSON.parse(raw);
 	} catch (error) {
-		logger.error('讀取 OneDrive 設定失敗', { error: error.message }, error);
+		logger.error('读取 OneDrive 配置失败', { error: error.message }, error);
 		throw error;
 	}
 }
@@ -109,7 +109,7 @@ export async function saveOneDriveSingleConfig(env, config) {
 	if (config.id) {
 		const index = configs.findIndex((item) => item.id === config.id);
 		if (index === -1) {
-			return { success: false, error: '未找到指定的 OneDrive 目標' };
+			return { success: false, error: '未找到指定的 OneDrive 目标' };
 		}
 
 		configs[index] = {
@@ -136,7 +136,7 @@ export async function deleteOneDriveSingleConfig(env, id) {
 	const index = configs.findIndex((item) => item.id === id);
 
 	if (index === -1) {
-		return { success: false, error: '未找到指定的 OneDrive 目標' };
+		return { success: false, error: '未找到指定的 OneDrive 目标' };
 	}
 
 	configs.splice(index, 1);
@@ -162,11 +162,11 @@ export async function pushToAllOneDrive(backupKey, backupContent, env) {
 		const enabledConfigs = configs.filter((config) => config.enabled);
 
 		if (enabledConfigs.length === 0) {
-			logger.debug('OneDrive 無已啟用目標，跳過推送');
+			logger.debug('OneDrive 无已启用目标，跳过推送');
 			return null;
 		}
 
-		logger.info('開始推送備份到所有 OneDrive 目標', {
+		logger.info('开始推送备份到所有 OneDrive 目标', {
 			backupKey,
 			totalTargets: enabledConfigs.length,
 		});
@@ -183,7 +183,7 @@ export async function pushToAllOneDrive(backupKey, backupContent, env) {
 
 		return { results, successCount, failCount };
 	} catch (error) {
-		logger.warn('OneDrive 推送過程異常', { backupKey, error: error.message });
+		logger.warn('OneDrive 推送过程异常', { backupKey, error: error.message });
 		return null;
 	}
 }
@@ -192,12 +192,12 @@ export async function completeOneDriveAuthorization(env, { id, tokenData, profil
 	const configs = await getOneDriveConfigs(env);
 	const existing = configs.find((config) => config.id === id);
 	if (!existing) {
-		throw new Error('未找到指定的 OneDrive 目標');
+		throw new Error('未找到指定的 OneDrive 目标');
 	}
 
 	const refreshToken = tokenData.refreshToken || existing.refreshToken;
 	if (!refreshToken) {
-		throw new Error('OneDrive 未返回 refresh token，請刪除舊授權後重試');
+		throw new Error('OneDrive 未返回 refresh token，请删除旧授权后重试');
 	}
 
 	// First-time authorization → enable by default so the user doesn't need to
@@ -220,7 +220,7 @@ export async function completeOneDriveAuthorization(env, { id, tokenData, profil
 	});
 
 	if (!result.success) {
-		throw new Error(result.error || '儲存 OneDrive 授權資訊失敗');
+		throw new Error(result.error || '保存 OneDrive 授权信息失败');
 	}
 
 	return result;
@@ -230,18 +230,18 @@ export async function testOneDriveConnectionById(env, id) {
 	const configs = await getOneDriveConfigs(env);
 	const config = configs.find((item) => item.id === id);
 	if (!config) {
-		throw new Error('未找到指定的 OneDrive 目標');
+		throw new Error('未找到指定的 OneDrive 目标');
 	}
 
 	if (!config.authorized || !config.refreshToken) {
-		throw new Error('OneDrive 目標尚未授權，請重新授權');
+		throw new Error('OneDrive 目标尚未授权，请重新授权');
 	}
 
 	const testContent = JSON.stringify({
 		test: true,
 		provider: 'onedrive',
 		timestamp: new Date().toISOString(),
-		message: '2FA Manager OneDrive 連線測試檔案，可安全刪除。',
+		message: '2FA Manager OneDrive 连接测试文件，可安全删除。',
 	});
 
 	const result = await uploadOneDriveFile(ONEDRIVE_TEST_FILE_NAME, testContent, config, env, {
@@ -255,15 +255,15 @@ export async function testOneDriveConnectionById(env, id) {
 		return {
 			success: true,
 			message: config.enabled
-				? 'OneDrive 授權成功，已完成自動連線測試，當前目標保持啟用，後續備份會自動推送。'
-				: 'OneDrive 授權成功，已完成自動連線測試。當前目標仍為關閉狀態，你可以按需手動啟用同步。',
+				? 'OneDrive 授权成功，已完成自动连接测试，当前目标保持启用，后续备份会自动推送。'
+				: 'OneDrive 授权成功，已完成自动连接测试。当前目标仍为关闭状态，你可以按需手动启用同步。',
 		};
 	}
 
 	await saveOneDriveSingleConfig(env, { id, enabled: false });
 	return {
 		success: false,
-		message: `OneDrive 授權已儲存，但自動連線測試失敗：${result.error}`,
+		message: `OneDrive 授权已保存，但自动连接测试失败：${result.error}`,
 	};
 }
 
@@ -272,7 +272,7 @@ async function pushToSingleOneDrive(backupKey, backupContent, config, env) {
 
 	const result = await uploadOneDriveFile(backupKey, backupContent, config, env);
 	if (!result.success) {
-		logger.warn('OneDrive 推送失敗', { backupKey, targetName: config.name, error: result.error });
+		logger.warn('OneDrive 推送失败', { backupKey, targetName: config.name, error: result.error });
 	}
 	return result;
 }
@@ -282,7 +282,7 @@ async function uploadOneDriveFile(fileName, fileContent, config, env, options = 
 
 	try {
 		if (!config.authorized || !config.refreshToken) {
-			throw new Error('OneDrive 目標尚未授權，請重新授權');
+			throw new Error('OneDrive 目标尚未授权，请重新授权');
 		}
 
 		const { accessToken } = await ensureOneDriveAccessToken(env, config);
@@ -300,7 +300,7 @@ async function uploadOneDriveFile(fileName, fileContent, config, env, options = 
 
 		if (!response.ok) {
 			const data = await parseJsonResponse(response);
-			throw new Error(extractProviderError(data, `OneDrive 上傳失敗 (${response.status})`));
+			throw new Error(extractProviderError(data, `OneDrive 上传失败 (${response.status})`));
 		}
 
 		if (recordSuccessStatus) {
@@ -311,6 +311,8 @@ async function uploadOneDriveFile(fileName, fileContent, config, env, options = 
 				},
 				lastError: null,
 			});
+		} else {
+			await recordOneDriveStatus(env, config.id, { lastError: null });
 		}
 
 		return {
@@ -342,7 +344,7 @@ async function ensureOneDriveAccessToken(env, config) {
 	}
 
 	if (!config.refreshToken) {
-		throw new Error('OneDrive refresh token 不存在，請重新授權');
+		throw new Error('OneDrive refresh token 不存在，请重新授权');
 	}
 
 	const refreshed = await refreshOneDriveToken(env, config.refreshToken);
@@ -369,7 +371,7 @@ async function ensureOneDriveFolder(env, accessToken, folderPath) {
 	});
 	const appRootData = await parseJsonResponse(appRootResponse);
 	if (!appRootResponse.ok) {
-		throw new Error(extractProviderError(appRootData, '取得 OneDrive 應用目錄失敗'));
+		throw new Error(extractProviderError(appRootData, '获取 OneDrive 应用目录失败'));
 	}
 
 	let parentId = appRootData.id;
@@ -403,7 +405,7 @@ async function ensureOneDriveFolder(env, accessToken, folderPath) {
 					continue;
 				}
 			}
-			throw new Error(extractProviderError(createData, `建立 OneDrive 目錄失敗: ${segment}`));
+			throw new Error(extractProviderError(createData, `创建 OneDrive 目录失败: ${segment}`));
 		}
 
 		parentId = createData.id;
@@ -420,7 +422,7 @@ async function findOneDriveChildFolder(accessToken, parentId, folderName) {
 	});
 	const data = await parseJsonResponse(response);
 	if (!response.ok) {
-		throw new Error(extractProviderError(data, `讀取 OneDrive 目錄失敗: ${folderName}`));
+		throw new Error(extractProviderError(data, `读取 OneDrive 目录失败: ${folderName}`));
 	}
 
 	return (data.value || []).find((item) => item.folder && item.name === folderName) || null;
@@ -428,7 +430,7 @@ async function findOneDriveChildFolder(accessToken, parentId, folderName) {
 
 async function exchangeOneDriveToken(env, params) {
 	if (!isOneDriveOAuthConfigured(env)) {
-		throw new Error('未設定 OneDrive OAuth 憑據');
+		throw new Error('未配置 OneDrive OAuth 凭据');
 	}
 
 	const body = new URLSearchParams({
@@ -448,7 +450,7 @@ async function exchangeOneDriveToken(env, params) {
 
 	const data = await parseJsonResponse(response);
 	if (!response.ok) {
-		throw new Error(extractProviderError(data, 'OneDrive token 交換失敗'));
+		throw new Error(extractProviderError(data, 'OneDrive token 交换失败'));
 	}
 
 	return normalizeOneDriveTokenData(data);

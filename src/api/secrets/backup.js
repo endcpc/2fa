@@ -4,8 +4,15 @@
 
 import { getAllSecrets } from './shared.js';
 import { getLogger } from '../../utils/logger.js';
-import { checkRateLimit, getClientIdentifier, createRateLimitResponse, RATE_LIMIT_PRESETS } from '../../utils/rateLimit.js';
+import {
+	checkRateLimit,
+	scopedRateLimitKey,
+	getClientIdentifier,
+	createRateLimitResponse,
+	RATE_LIMIT_PRESETS,
+} from '../../utils/rateLimit.js';
 import { createJsonResponse, createErrorResponse } from '../../utils/response.js';
+import { getRequestLanguage } from '../../utils/i18n.js';
 import { ValidationError, StorageError, CryptoError, BusinessLogicError, errorToResponse, logError } from '../../utils/errors.js';
 import { resolveConfiguredBackupFormat } from '../../utils/backup.js';
 import { pushToWebDAV } from '../../utils/webdav.js';
@@ -41,18 +48,18 @@ export async function handleBackupSecrets(request, env, ctx) {
 
 	try {
 		const clientIP = getClientIdentifier(request, 'ip');
-		const rateLimitInfo = await checkRateLimit(clientIP, env, RATE_LIMIT_PRESETS.sensitive);
+		const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('backup', clientIP), env, RATE_LIMIT_PRESETS.sensitive);
 
 		if (!rateLimitInfo.allowed) {
-			logger.warn('備份操作速率限制超出', {
+			logger.warn('备份操作速率限制超出', {
 				clientIP,
 				limit: rateLimitInfo.limit,
 				resetAt: rateLimitInfo.resetAt,
 			});
-			return createRateLimitResponse(rateLimitInfo);
+			return createRateLimitResponse(rateLimitInfo, request);
 		}
 
-		logger.info('開始執行手動備份任務', {
+		logger.info('开始执行手动备份任务', {
 			clientIP,
 			timestamp: new Date().toISOString(),
 		});
@@ -62,6 +69,7 @@ export async function handleBackupSecrets(request, env, ctx) {
 		if (secrets && secrets.length > 0) {
 			const backupFormat = await resolveConfiguredBackupFormat(env, logger);
 			const backupEntry = await createBackupEntry(secrets, env, {
+				language: getRequestLanguage(request),
 				format: backupFormat,
 				reason: 'manual',
 				strict: true,
@@ -77,15 +85,15 @@ export async function handleBackupSecrets(request, env, ctx) {
 			} = backupEntry;
 
 			if (isEncrypted) {
-				logger.info('備份資料已加密', {
+				logger.info('备份数据已加密', {
 					backupKey,
 					encrypted: true,
 					format: storedFormat,
 				});
 			} else {
-				logger.warn('備份資料以明文儲存', {
+				logger.warn('备份数据以明文保存', {
 					backupKey,
-					reason: '未設定 ENCRYPTION_KEY',
+					reason: '未配置 ENCRYPTION_KEY',
 					format: storedFormat,
 				});
 			}
@@ -93,34 +101,34 @@ export async function handleBackupSecrets(request, env, ctx) {
 			await putBackupRecord(env, backupKey, backupContent, metadata);
 
 			const webdavPromise = pushToWebDAV(backupKey, backupContent, env).catch((err) => {
-				logger.warn('WebDAV 推送異常（不影響備份）', {}, err);
+				logger.warn('WebDAV 推送异常（不影响备份）', {}, err);
 			});
 			if (ctx) {
 				ctx.waitUntil(webdavPromise);
 			}
 
 			const s3Promise = pushToS3(backupKey, backupContent, env).catch((err) => {
-				logger.warn('S3 推送異常（不影響備份）', {}, err);
+				logger.warn('S3 推送异常（不影响备份）', {}, err);
 			});
 			if (ctx) {
 				ctx.waitUntil(s3Promise);
 			}
 
 			const oneDrivePromise = pushToOneDrive(backupKey, backupContent, env).catch((err) => {
-				logger.warn('OneDrive 推送異常（不影響備份）', {}, err);
+				logger.warn('OneDrive 推送异常（不影响备份）', {}, err);
 			});
 			if (ctx) {
 				ctx.waitUntil(oneDrivePromise);
 			}
 
 			const googleDrivePromise = pushToGoogleDrive(backupKey, backupContent, env).catch((err) => {
-				logger.warn('Google Drive 推送異常（不影響備份）', {}, err);
+				logger.warn('Google Drive 推送异常（不影响备份）', {}, err);
 			});
 			if (ctx) {
 				ctx.waitUntil(googleDrivePromise);
 			}
 
-			logger.info('手動備份完成', {
+			logger.info('手动备份完成', {
 				backupKey,
 				secretCount: storedCount,
 				encrypted: isEncrypted,
@@ -132,39 +140,43 @@ export async function handleBackupSecrets(request, env, ctx) {
 				skippedInvalidCount: backupEntry.skippedInvalidCount,
 			});
 
-			return createJsonResponse({
-				success: true,
-				message: `備份完成，共備份 ${storedCount} 個金鑰`,
-				backupKey,
-				count: storedCount,
-				timestamp,
-				encrypted: isEncrypted,
-				format: storedFormat,
-			});
+			return createJsonResponse(
+				{
+					success: true,
+					message: `备份完成，共备份 ${storedCount} 个密钥`,
+					backupKey,
+					count: storedCount,
+					timestamp,
+					encrypted: isEncrypted,
+					format: storedFormat,
+				},
+				200,
+				request,
+			);
 		}
 
-		throw new BusinessLogicError('沒有金鑰需要備份', {
+		throw new BusinessLogicError('没有密钥需要备份', {
 			operation: 'backup',
 			secretsCount: 0,
 		});
 	} catch (error) {
-		if (error.message?.startsWith('備份包含無效金鑰')) {
-			return createErrorResponse('備份資料無效', error.message, 400, request);
+		if (error.message?.startsWith('备份包含无效密钥')) {
+			return createErrorResponse('备份数据无效', error.message, 400, request);
 		}
 
 		if (error instanceof BusinessLogicError || error instanceof StorageError || error instanceof CryptoError) {
 			logError(error, logger, { operation: 'handleBackupSecrets' });
-			return errorToResponse(error);
+			return errorToResponse(error, request);
 		}
 
 		logger.error(
-			'手動備份任務執行失敗',
+			'手动备份任务执行失败',
 			{
 				errorMessage: error.message,
 			},
 			error,
 		);
-		return createErrorResponse('備份失敗', `備份過程中發生錯誤：${error.message}`, 500);
+		return createErrorResponse('备份失败', `备份过程中发生错误：${error.message}`, 500, request);
 	}
 }
 
@@ -390,7 +402,7 @@ export async function handleGetBackups(request, env, ctx) {
 			limit = Number.isInteger(parsedLimit) ? Math.min(parsedLimit, 1000) : 50;
 		}
 
-		logger.debug('取得備份列表', { limit, loadAll, cursor, includeDetails });
+		logger.debug('获取备份列表', { limit, loadAll, cursor, includeDetails });
 
 		const indexState = await getBackupIndexState(env);
 		const parsedIndexedCursor = parseIndexedCursor(cursor);
@@ -411,7 +423,7 @@ export async function handleGetBackups(request, env, ctx) {
 			if (ctx?.waitUntil) {
 				ctx.waitUntil(
 					ensureBackupIndexes(env, { force: true }).catch((error) => {
-						logger.warn('備份索引缺失，後臺重建失敗', { errorMessage: error.message }, error);
+						logger.warn('备份索引缺失，后台重建失败', { errorMessage: error.message }, error);
 					}),
 				);
 			}
@@ -440,7 +452,7 @@ export async function handleGetBackups(request, env, ctx) {
 					nextCursor = keyListing.nextCursor;
 					usedKeyListing = true;
 
-					logger.warn('備份索引不完整，已回退到真實備份鍵列表', {
+					logger.warn('备份索引不完整，已回退到真实备份键列表', {
 						expectedCount: stateCount,
 						actualIndexCount: backupIndexEntries.length,
 						missingIndexedBackupKeys: missingIndexedBackupKeys.slice(0, 3),
@@ -482,7 +494,7 @@ export async function handleGetBackups(request, env, ctx) {
 					nextCursor = keyListing.nextCursor;
 					usedKeyListing = true;
 
-					logger.warn('備份索引不完整，已回退到真實備份鍵列表', {
+					logger.warn('备份索引不完整，已回退到真实备份键列表', {
 						expectedPageSize,
 						remainingCountFromState,
 						actualPageSize: pageResult.keys.length,
@@ -491,7 +503,7 @@ export async function handleGetBackups(request, env, ctx) {
 					});
 					scheduleIndexRebuild();
 				} else if (indexPageDisagreesWithState) {
-					logger.warn('備份索引不完整，但當前游標缺少可回退錨點，保留索引分頁結果並安排重建', {
+					logger.warn('备份索引不完整，但当前游标缺少可回退锚点，保留索引分页结果并安排重建', {
 						offset: currentOffset,
 						remainingCountFromState,
 						actualPageSize: pageResult.keys.length,
@@ -510,7 +522,7 @@ export async function handleGetBackups(request, env, ctx) {
 			if (ctx?.waitUntil && indexState?.version !== 2 && !useBackupAnchorCursor) {
 				ctx.waitUntil(
 					ensureBackupIndexes(env).catch((error) => {
-						logger.warn('備份索引後臺回填失敗', { errorMessage: error.message }, error);
+						logger.warn('备份索引后台回填失败', { errorMessage: error.message }, error);
 					}),
 				);
 			}
@@ -562,7 +574,7 @@ export async function handleGetBackups(request, env, ctx) {
 								skippedInvalidCount = Number.isInteger(decoded.skippedInvalidCount) ? decoded.skippedInvalidCount : skippedInvalidCount;
 							} catch (error) {
 								logger.error(
-									'讀取備份詳情失敗',
+									'读取备份详情失败',
 									{
 										backupKey,
 										errorMessage: error.message,
@@ -588,7 +600,7 @@ export async function handleGetBackups(request, env, ctx) {
 						};
 					} catch (error) {
 						logger.error(
-							'取得備份詳情失敗',
+							'获取备份详情失败',
 							{
 								backupKey: indexEntry.metadata?.backupKey || getBackupKeyFromIndexKey(indexEntry.name),
 								errorMessage: error.message,
@@ -639,7 +651,7 @@ export async function handleGetBackups(request, env, ctx) {
 			},
 		};
 
-		logger.info('備份列表取得成功', {
+		logger.info('备份列表获取成功', {
 			count: backupDetails.length,
 			includeDetails,
 			loadAll,
@@ -655,12 +667,12 @@ export async function handleGetBackups(request, env, ctx) {
 		}
 
 		logger.error(
-			'取得備份列表失敗',
+			'获取备份列表失败',
 			{
 				errorMessage: error.message,
 			},
 			error,
 		);
-		return createErrorResponse('取得備份列表失敗', `取得備份列表時發生錯誤：${error.message}`, 500, request);
+		return createErrorResponse('获取备份列表失败', `获取备份列表时发生错误：${error.message}`, 500, request);
 	}
 }

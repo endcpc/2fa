@@ -1,7 +1,9 @@
 /**
  * 統一錯誤分類系統
- * 提供一致的錯誤處理和回應格式
+ * 提供一致的錯誤處理和響應格式
  */
+
+import { createJsonResponse } from './response.js';
 
 /**
  * 應用基礎錯誤類
@@ -28,7 +30,7 @@ export class AppError extends Error {
 	}
 
 	/**
-	 * 轉換為 HTTP 回應格式
+	 * 轉換為 HTTP 響應格式
 	 */
 	toJSON() {
 		return {
@@ -46,7 +48,7 @@ export class AppError extends Error {
  * 用於：未認證、Token失效、密碼錯誤等
  */
 export class AuthenticationError extends AppError {
-	constructor(message = '認證失敗', details = {}) {
+	constructor(message = '认证失败', details = {}) {
 		super(message, 401, details);
 	}
 }
@@ -56,7 +58,7 @@ export class AuthenticationError extends AppError {
  * 用於：許可權不足、禁止訪問等
  */
 export class AuthorizationError extends AppError {
-	constructor(message = '許可權不足', details = {}) {
+	constructor(message = '权限不足', details = {}) {
 		super(message, 403, details);
 	}
 }
@@ -66,7 +68,7 @@ export class AuthorizationError extends AppError {
  * 用於：輸入驗證失敗、格式錯誤、引數缺失等
  */
 export class ValidationError extends AppError {
-	constructor(message = '資料驗證失敗', details = {}) {
+	constructor(message = '数据验证失败', details = {}) {
 		super(message, 400, details);
 	}
 }
@@ -76,7 +78,7 @@ export class ValidationError extends AppError {
  * 用於：請求的資源不存在
  */
 export class NotFoundError extends AppError {
-	constructor(resource = '資源', details = {}) {
+	constructor(resource = '资源', details = {}) {
 		super(`${resource}不存在`, 404, details);
 	}
 }
@@ -86,7 +88,7 @@ export class NotFoundError extends AppError {
  * 用於：資源已存在、狀態衝突等
  */
 export class ConflictError extends AppError {
-	constructor(message = '資源衝突', details = {}) {
+	constructor(message = '资源冲突', details = {}) {
 		super(message, 409, details);
 	}
 }
@@ -96,7 +98,7 @@ export class ConflictError extends AppError {
  * 用於：請求頻率超限
  */
 export class RateLimitError extends AppError {
-	constructor(message = '請求過於頻繁', details = {}) {
+	constructor(message = '请求过于频繁', details = {}) {
 		super(message, 429, details);
 	}
 }
@@ -106,7 +108,7 @@ export class RateLimitError extends AppError {
  * 用於：加密、解密、簽名等操作失敗
  */
 export class CryptoError extends AppError {
-	constructor(message = '加密操作失敗', details = {}) {
+	constructor(message = '加密操作失败', details = {}) {
 		super(message, 500, details);
 	}
 }
@@ -116,18 +118,18 @@ export class CryptoError extends AppError {
  * 用於：KV儲存、資料庫操作失敗
  */
 export class StorageError extends AppError {
-	constructor(message = '儲存操作失敗', details = {}) {
+	constructor(message = '存储操作失败', details = {}) {
 		super(message, 500, details);
 	}
 }
 
 /**
- * 設定錯誤 (500 Internal Server Error)
- * 用於：缺少必需的設定、設定格式錯誤
+ * 配置錯誤 (500 Internal Server Error)
+ * 用於：缺少必需的配置、配置格式錯誤
  * 注意：這是程式錯誤，不是操作錯誤
  */
 export class ConfigurationError extends AppError {
-	constructor(message = '設定錯誤', details = {}) {
+	constructor(message = '配置错误', details = {}) {
 		super(message, 500, details, false); // isOperational = false
 	}
 }
@@ -137,7 +139,7 @@ export class ConfigurationError extends AppError {
  * 用於：第三方API呼叫失敗、外部服務不可用
  */
 export class ExternalServiceError extends AppError {
-	constructor(message = '外部服務錯誤', statusCode = 502, details = {}) {
+	constructor(message = '外部服务错误', statusCode = 502, details = {}) {
 		super(message, statusCode, details);
 	}
 }
@@ -147,7 +149,7 @@ export class ExternalServiceError extends AppError {
  * 用於：不符合業務規則的操作
  */
 export class BusinessLogicError extends AppError {
-	constructor(message = '操作不符合業務規則', details = {}) {
+	constructor(message = '操作不符合业务规则', details = {}) {
 		super(message, 400, details);
 	}
 }
@@ -165,43 +167,35 @@ export function isOperationalError(error) {
 }
 
 /**
- * 從錯誤物件建立標準回應
+ * 從錯誤物件建立標準響應
  * @param {Error} error - 錯誤物件
  * @param {Request} request - 請求物件（可選）
- * @returns {Response} HTTP回應
+ * @returns {Response} HTTP響應
  */
-export function errorToResponse(error, _request = null) {
-	// 匯入 response 工具
-	// 注意：為避免迴圈依賴，這裡內聯實現
-	const getSecurityHeaders = () => {
-		return {
-			'Content-Type': 'application/json',
-			'X-Content-Type-Options': 'nosniff',
-			'Access-Control-Allow-Origin': '*',
-			'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-			'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-		};
-	};
-
+export function errorToResponse(error, request = null) {
+	// Preserve the legacy fallback headers for callers that do not have a Request.
+	const fallbackHeaders = request
+		? {}
+		: {
+				'X-Content-Type-Options': 'nosniff',
+				'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+				'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Language',
+			};
 	if (error instanceof AppError) {
-		return new Response(JSON.stringify(error.toJSON()), {
-			status: error.statusCode,
-			headers: getSecurityHeaders(),
-		});
+		return createJsonResponse(error.toJSON(), error.statusCode, request, fallbackHeaders);
 	}
 
 	// 未知錯誤 - 不暴露內部細節
-	return new Response(
-		JSON.stringify({
+	return createJsonResponse(
+		{
 			error: 'InternalServerError',
-			message: '伺服器內部錯誤',
+			message: '服务器内部错误',
 			statusCode: 500,
 			timestamp: new Date().toISOString(),
-		}),
-		{
-			status: 500,
-			headers: getSecurityHeaders(),
 		},
+		500,
+		request,
+		fallbackHeaders,
 	);
 }
 
@@ -209,7 +203,7 @@ export function errorToResponse(error, _request = null) {
  * 錯誤日誌記錄輔助函式
  * @param {Error} error
  * @param {Object} logger - 日誌記錄器
- * @param {Object} context - 上下文資訊
+ * @param {Object} context - 上下文信息
  */
 export function logError(error, logger, context = {}) {
 	const errorInfo = {
@@ -233,7 +227,7 @@ export function logError(error, logger, context = {}) {
 		}
 	} else {
 		// 未知錯誤 - 使用 error 級別
-		logger.error('未捕獲的錯誤', errorInfo, error);
+		logger.error('未捕获的错误', errorInfo, error);
 	}
 }
 
@@ -244,52 +238,52 @@ export const ErrorFactory = {
 	/**
 	 * JWT相關錯誤
 	 */
-	jwtExpired: (details = {}) => new AuthenticationError('JWT已過期，請重新登入', details),
+	jwtExpired: (details = {}) => new AuthenticationError('JWT已过期，请重新登录', details),
 
-	jwtInvalid: (details = {}) => new AuthenticationError('JWT無效', details),
+	jwtInvalid: (details = {}) => new AuthenticationError('JWT无效', details),
 
-	jwtMissing: (details = {}) => new AuthenticationError('未提供認證憑證', details),
+	jwtMissing: (details = {}) => new AuthenticationError('未提供认证凭证', details),
 
 	/**
 	 * 密碼相關錯誤
 	 */
 	passwordWeak: (message, details = {}) => new ValidationError(message, details),
 
-	passwordIncorrect: (details = {}) => new AuthenticationError('密碼錯誤', details),
+	passwordIncorrect: (details = {}) => new AuthenticationError('密码错误', details),
 
 	/**
 	 * 資源相關錯誤
 	 */
-	secretNotFound: (id, details = {}) => new NotFoundError('金鑰', { secretId: id, ...details }),
+	secretNotFound: (id, details = {}) => new NotFoundError('密钥', { secretId: id, ...details }),
 
-	backupNotFound: (key, details = {}) => new NotFoundError('備份檔案', { backupKey: key, ...details }),
+	backupNotFound: (key, details = {}) => new NotFoundError('备份文件', { backupKey: key, ...details }),
 
 	/**
 	 * 加密相關錯誤
 	 */
-	encryptionFailed: (details = {}) => new CryptoError('資料加密失敗', details),
+	encryptionFailed: (details = {}) => new CryptoError('数据加密失败', details),
 
-	decryptionFailed: (details = {}) => new CryptoError('資料解密失敗', details),
+	decryptionFailed: (details = {}) => new CryptoError('数据解密失败', details),
 
 	/**
 	 * 速率限制錯誤
 	 */
 	rateLimitExceeded: (limit, resetAt, details = {}) =>
-		new RateLimitError('請求過於頻繁，請稍後再試', {
+		new RateLimitError('请求过于频繁，请稍后再试', {
 			limit,
 			resetAt,
 			...details,
 		}),
 
 	/**
-	 * 設定錯誤
+	 * 配置錯誤
 	 */
-	missingConfig: (configName, details = {}) => new ConfigurationError(`缺少必需的設定: ${configName}`, details),
+	missingConfig: (configName, details = {}) => new ConfigurationError(`缺少必需的配置: ${configName}`, details),
 
 	/**
 	 * 儲存錯誤
 	 */
-	storageFailed: (operation, details = {}) => new StorageError(`儲存操作失敗: ${operation}`, details),
+	storageFailed: (operation, details = {}) => new StorageError(`存储操作失败: ${operation}`, details),
 };
 
 /**

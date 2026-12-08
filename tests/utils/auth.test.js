@@ -1,24 +1,24 @@
 /**
- * JWT 認證功能測試
- * 測試密碼雜湊、JWT 生成/驗證、Cookie 處理
+ * JWT 认证功能测试
+ * 测试密码哈希、JWT 生成/验证、Cookie 处理
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { requiresAuth } from '../../src/utils/auth.js';
 
 /**
- * 由於 auth.js 中的關鍵函式未匯出，我們需要複製它們用於測試
- * 這些是實際生產程式碼的副本，用於單元測試
+ * 由于 auth.js 中的关键函数未导出，我们需要复制它们用于测试
+ * 这些是实际生产代码的副本，用于单元测试
  */
 
-// ==================== 密碼強度驗證 ====================
+// ==================== 密码强度验证 ====================
 const PASSWORD_MIN_LENGTH = 8;
 
 function validatePasswordStrength(password) {
   if (!password || password.length < PASSWORD_MIN_LENGTH) {
     return {
       valid: false,
-      message: `密碼長度至少為 ${PASSWORD_MIN_LENGTH} 位`
+      message: `密码长度至少为 ${PASSWORD_MIN_LENGTH} 位`
     };
   }
 
@@ -28,29 +28,29 @@ function validatePasswordStrength(password) {
   const hasSymbol = /[^A-Za-z0-9]/.test(password);
 
   if (!hasUpperCase) {
-    return { valid: false, message: '密碼必須包含至少一個大寫字母' };
+    return { valid: false, message: '密码必须包含至少一个大写字母' };
   }
   if (!hasLowerCase) {
-    return { valid: false, message: '密碼必須包含至少一個小寫字母' };
+    return { valid: false, message: '密码必须包含至少一个小写字母' };
   }
   if (!hasNumber) {
-    return { valid: false, message: '密碼必須包含至少一個數字' };
+    return { valid: false, message: '密码必须包含至少一个数字' };
   }
   if (!hasSymbol) {
-    return { valid: false, message: '密碼必須包含至少一個特殊字元' };
+    return { valid: false, message: '密码必须包含至少一个特殊字符' };
   }
 
-  return { valid: true, message: '密碼強度符合要求' };
+  return { valid: true, message: '密码强度符合要求' };
 }
 
-// ==================== PBKDF2 密碼雜湊 ====================
+// ==================== PBKDF2 密码哈希 ====================
 const PBKDF2_ITERATIONS = 100000;
 
 async function hashPassword(password) {
-  // 🔒 強制驗證密碼強度（防禦性程式設計）
+  // 🔒 强制验证密码强度（防御性编程）
   const validation = validatePasswordStrength(password);
   if (!validation.valid) {
-    throw new Error(`密碼強度不足: ${validation.message}`);
+    throw new Error(`密码强度不足: ${validation.message}`);
   }
 
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -114,12 +114,12 @@ async function verifyPassword(password, storedHash) {
 
     const calculatedHashB64 = btoa(String.fromCharCode(...new Uint8Array(hashBuffer)));
     return calculatedHashB64 === hashB64;
-  } catch (error) {
+  } catch {
     return false;
   }
 }
 
-// ==================== JWT 生成和驗證 ====================
+// ==================== JWT 生成和验证 ====================
 const JWT_ALGORITHM = 'HS256';
 const JWT_EXPIRY_DAYS = 1;
 
@@ -219,12 +219,12 @@ async function verifyJWT(token, secret) {
     }
 
     return payload;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
 
-// ==================== Cookie 處理 ====================
+// ==================== Cookie 处理 ====================
 const COOKIE_NAME = 'auth_token';
 const COOKIE_MAX_AGE = JWT_EXPIRY_DAYS * 24 * 60 * 60;
 
@@ -243,7 +243,9 @@ function createSetCookieHeader(token, maxAge = COOKIE_MAX_AGE) {
 
 function getTokenFromCookie(request) {
   const cookieHeader = request.headers.get('Cookie');
-  if (!cookieHeader) return null;
+  if (!cookieHeader) {
+    return null;
+  }
 
   const cookies = cookieHeader.split(';').reduce((acc, cookie) => {
     const [name, value] = cookie.trim().split('=');
@@ -254,48 +256,48 @@ function getTokenFromCookie(request) {
   return cookies[COOKIE_NAME] || null;
 }
 
-// ==================== 測試套件 ====================
+// ==================== 测试套件 ====================
 
 describe('JWT Authentication Utils', () => {
 
   describe('validatePasswordStrength', () => {
-    it('應該拒絕過短的密碼', () => {
+    it('应该拒绝过短的密码', () => {
       const result = validatePasswordStrength('Short1!');
       expect(result.valid).toBe(false);
-      expect(result.message).toContain('至少為 8 位');
+      expect(result.message).toContain('至少为 8 位');
     });
 
-    it('應該拒絕缺少大寫字母的密碼', () => {
+    it('应该拒绝缺少大写字母的密码', () => {
       const result = validatePasswordStrength('password123!');
       expect(result.valid).toBe(false);
-      expect(result.message).toContain('大寫字母');
+      expect(result.message).toContain('大写字母');
     });
 
-    it('應該拒絕缺少小寫字母的密碼', () => {
+    it('应该拒绝缺少小写字母的密码', () => {
       const result = validatePasswordStrength('PASSWORD123!');
       expect(result.valid).toBe(false);
-      expect(result.message).toContain('小寫字母');
+      expect(result.message).toContain('小写字母');
     });
 
-    it('應該拒絕缺少數字的密碼', () => {
+    it('应该拒绝缺少数字的密码', () => {
       const result = validatePasswordStrength('Password!@#');
       expect(result.valid).toBe(false);
-      expect(result.message).toContain('數字');
+      expect(result.message).toContain('数字');
     });
 
-    it('應該拒絕缺少特殊字元的密碼', () => {
+    it('应该拒绝缺少特殊字符的密码', () => {
       const result = validatePasswordStrength('Password123');
       expect(result.valid).toBe(false);
-      expect(result.message).toContain('特殊字元');
+      expect(result.message).toContain('特殊字符');
     });
 
-    it('應該接受強密碼', () => {
+    it('应该接受强密码', () => {
       const result = validatePasswordStrength('StrongPass123!');
       expect(result.valid).toBe(true);
       expect(result.message).toContain('符合要求');
     });
 
-    it('應該接受包含多種特殊字元的密碼', () => {
+    it('应该接受包含多种特殊字符的密码', () => {
       const passwords = [
         'Valid123!@#',
         'Valid123$%^',
@@ -309,7 +311,7 @@ describe('JWT Authentication Utils', () => {
       });
     });
 
-    it('應該處理 null 和 undefined', () => {
+    it('应该处理 null 和 undefined', () => {
       expect(validatePasswordStrength(null).valid).toBe(false);
       expect(validatePasswordStrength(undefined).valid).toBe(false);
       expect(validatePasswordStrength('').valid).toBe(false);
@@ -317,7 +319,7 @@ describe('JWT Authentication Utils', () => {
   });
 
   describe('hashPassword / verifyPassword', () => {
-    it('應該成功雜湊密碼', async () => {
+    it('应该成功哈希密码', async () => {
       const password = 'TestPass123!';
       const hash = await hashPassword(password);
 
@@ -326,7 +328,7 @@ describe('JWT Authentication Utils', () => {
       expect(hash.split('$').length).toBe(2);
     });
 
-    it('應該驗證正確的密碼', async () => {
+    it('应该验证正确的密码', async () => {
       const password = 'CorrectPass123!';
       const hash = await hashPassword(password);
       const isValid = await verifyPassword(password, hash);
@@ -334,7 +336,7 @@ describe('JWT Authentication Utils', () => {
       expect(isValid).toBe(true);
     });
 
-    it('應該拒絕錯誤的密碼', async () => {
+    it('应该拒绝错误的密码', async () => {
       const correctPassword = 'CorrectPass123!';
       const wrongPassword = 'WrongPass456!';
       const hash = await hashPassword(correctPassword);
@@ -343,36 +345,36 @@ describe('JWT Authentication Utils', () => {
       expect(isValid).toBe(false);
     });
 
-    it('每次雜湊應該產生不同的結果（鹽值隨機）', async () => {
+    it('每次哈希应该产生不同的结果（盐值随机）', async () => {
       const password = 'SamePass123!';
       const hash1 = await hashPassword(password);
       const hash2 = await hashPassword(password);
 
-      // 不同的鹽值導致不同的雜湊
+      // 不同的盐值导致不同的哈希
       expect(hash1).not.toBe(hash2);
 
-      // 但都能驗證相同的密碼
+      // 但都能验证相同的密码
       expect(await verifyPassword(password, hash1)).toBe(true);
       expect(await verifyPassword(password, hash2)).toBe(true);
     });
 
-    it('應該拒絕無效的雜湊格式', async () => {
+    it('应该拒绝无效的哈希格式', async () => {
       const password = 'TestPass123!';
 
-      // 無 $ 分隔符
+      // 无 $ 分隔符
       expect(await verifyPassword(password, 'invalidhash')).toBe(false);
 
-      // 只有鹽值沒有雜湊
+      // 只有盐值没有哈希
       expect(await verifyPassword(password, 'salt$')).toBe(false);
 
-      // 只有雜湊沒有鹽值
+      // 只有哈希没有盐值
       expect(await verifyPassword(password, '$hash')).toBe(false);
 
-      // 空字串
+      // 空字符串
       expect(await verifyPassword(password, '')).toBe(false);
     });
 
-    it('應該處理中文和特殊字元密碼', async () => {
+    it('应该处理中文和特殊字符密码', async () => {
       const passwords = [
         '你好世界123!Aa',
         'Пароль123!Aa',
@@ -387,64 +389,64 @@ describe('JWT Authentication Utils', () => {
       }
     });
 
-    // ==================== 強制密碼驗證測試 ====================
-    it('應該強制驗證密碼長度（防禦性程式設計）', async () => {
+    // ==================== 强制密码验证测试 ====================
+    it('应该强制验证密码长度（防御性编程）', async () => {
       const weakPassword = 'short';
 
       await expect(async () => {
         await hashPassword(weakPassword);
-      }).rejects.toThrow('密碼強度不足');
+      }).rejects.toThrow('密码强度不足');
     });
 
-    it('應該強制驗證密碼包含大寫字母', async () => {
+    it('应该强制验证密码包含大写字母', async () => {
       const weakPassword = 'noupperca$e123';
 
       await expect(async () => {
         await hashPassword(weakPassword);
-      }).rejects.toThrow('密碼必須包含至少一個大寫字母');
+      }).rejects.toThrow('密码必须包含至少一个大写字母');
     });
 
-    it('應該強制驗證密碼包含小寫字母', async () => {
+    it('应该强制验证密码包含小写字母', async () => {
       const weakPassword = 'NOLOWERCASE123!';
 
       await expect(async () => {
         await hashPassword(weakPassword);
-      }).rejects.toThrow('密碼必須包含至少一個小寫字母');
+      }).rejects.toThrow('密码必须包含至少一个小写字母');
     });
 
-    it('應該強制驗證密碼包含數字', async () => {
+    it('应该强制验证密码包含数字', async () => {
       const weakPassword = 'NoNumbers!Aa';
 
       await expect(async () => {
         await hashPassword(weakPassword);
-      }).rejects.toThrow('密碼必須包含至少一個數字');
+      }).rejects.toThrow('密码必须包含至少一个数字');
     });
 
-    it('應該強制驗證密碼包含特殊字元', async () => {
+    it('应该强制验证密码包含特殊字符', async () => {
       const weakPassword = 'NoSymbols123Aa';
 
       await expect(async () => {
         await hashPassword(weakPassword);
-      }).rejects.toThrow('密碼必須包含至少一個特殊字元');
+      }).rejects.toThrow('密码必须包含至少一个特殊字符');
     });
 
-    it('強密碼應該通過強制驗證', async () => {
+    it('强密码应该通过强制验证', async () => {
       const strongPassword = 'StrongPass123!';
 
-      // 不應該丟擲錯誤
+      // 不应该抛出错误
       const hash = await hashPassword(strongPassword);
       expect(hash).toBeDefined();
       expect(hash).toContain('$');
     });
 
-    it('空密碼應該被拒絕', async () => {
+    it('空密码应该被拒绝', async () => {
       await expect(async () => {
         await hashPassword('');
-      }).rejects.toThrow('密碼強度不足');
+      }).rejects.toThrow('密码强度不足');
 
       await expect(async () => {
         await hashPassword(null);
-      }).rejects.toThrow('密碼強度不足');
+      }).rejects.toThrow('密码强度不足');
     });
   });
 
@@ -452,17 +454,17 @@ describe('JWT Authentication Utils', () => {
     const testSecret = 'test-secret-key';
     const testPayload = { userId: 123, auth: true };
 
-    it('應該生成有效的 JWT token', async () => {
+    it('应该生成有效的 JWT token', async () => {
       const token = await generateJWT(testPayload, testSecret);
 
       expect(token).toBeDefined();
       expect(token.split('.').length).toBe(3); // header.payload.signature
 
-      // 驗證 Base64URL 格式（不應包含 +, /, =）
+      // 验证 Base64URL 格式（不应包含 +, /, =）
       expect(token).not.toMatch(/[+/=]/);
     });
 
-    it('應該在 payload 中包含 iat 和 exp', async () => {
+    it('应该在 payload 中包含 iat 和 exp', async () => {
       const token = await generateJWT(testPayload, testSecret);
       const payload = await verifyJWT(token, testSecret);
 
@@ -472,7 +474,7 @@ describe('JWT Authentication Utils', () => {
       expect(payload.exp).toBeGreaterThan(payload.iat);
     });
 
-    it('應該正確設定過期時間', async () => {
+    it('应该正确设置过期时间', async () => {
       const expiryDays = 2;
       const token = await generateJWT(testPayload, testSecret, expiryDays);
       const payload = await verifyJWT(token, testSecret);
@@ -481,7 +483,7 @@ describe('JWT Authentication Utils', () => {
       expect(payload.exp).toBe(expectedExpiry);
     });
 
-    it('應該成功驗證有效的 token', async () => {
+    it('应该成功验证有效的 token', async () => {
       const token = await generateJWT(testPayload, testSecret);
       const payload = await verifyJWT(token, testSecret);
 
@@ -490,7 +492,7 @@ describe('JWT Authentication Utils', () => {
       expect(payload.auth).toBe(testPayload.auth);
     });
 
-    it('應該拒絕錯誤金鑰簽名的 token', async () => {
+    it('应该拒绝错误密钥签名的 token', async () => {
       const token = await generateJWT(testPayload, testSecret);
       const wrongSecret = 'wrong-secret-key';
       const payload = await verifyJWT(token, wrongSecret);
@@ -498,7 +500,7 @@ describe('JWT Authentication Utils', () => {
       expect(payload).toBeNull();
     });
 
-    it('應該拒絕篡改的 token', async () => {
+    it('应该拒绝篡改的 token', async () => {
       const token = await generateJWT(testPayload, testSecret);
 
       // 篡改 payload 部分
@@ -510,13 +512,13 @@ describe('JWT Authentication Utils', () => {
       expect(payload).toBeNull();
     });
 
-    it('應該拒絕格式錯誤的 token', async () => {
+    it('应该拒绝格式错误的 token', async () => {
       const invalidTokens = [
-        'invalid.token',           // 只有兩部分
+        'invalid.token',           // 只有两部分
         'invalid',                  // 只有一部分
         'a.b.c.d',                 // 四部分
-        '',                        // 空字串
-        'header.payload.'          // 缺少簽名
+        '',                        // 空字符串
+        'header.payload.'          // 缺少签名
       ];
 
       for (const invalidToken of invalidTokens) {
@@ -525,17 +527,17 @@ describe('JWT Authentication Utils', () => {
       }
     });
 
-    it('應該拒絕過期的 token', async () => {
-      // 建立一個已過期的 token（過期時間為 -1 天）
+    it('应该拒绝过期的 token', async () => {
+      // 创建一个已过期的 token（过期时间为 -1 天）
       const expiredToken = await generateJWT(testPayload, testSecret, -1);
       const payload = await verifyJWT(expiredToken, testSecret);
 
       expect(payload).toBeNull();
     });
 
-    it('應該處理包含特殊字元的 payload', async () => {
+    it('应该处理包含特殊字符的 payload', async () => {
       const specialPayload = {
-        name: '使用者名稱123',
+        name: '用户名123',
         emoji: '🔐🔑',
         symbols: '!@#$%^&*()',
         nested: {
@@ -557,7 +559,7 @@ describe('JWT Authentication Utils', () => {
   });
 
   describe('createSetCookieHeader', () => {
-    it('應該建立包含所有安全屬性的 Cookie header', () => {
+    it('应该创建包含所有安全属性的 Cookie header', () => {
       const token = 'test-jwt-token';
       const cookieHeader = createSetCookieHeader(token);
 
@@ -569,15 +571,15 @@ describe('JWT Authentication Utils', () => {
       expect(cookieHeader).toContain('Secure');
     });
 
-    it('應該支援自定義 maxAge', () => {
+    it('应该支持自定义 maxAge', () => {
       const token = 'test-jwt-token';
-      const customMaxAge = 3600; // 1小時
+      const customMaxAge = 3600; // 1小时
       const cookieHeader = createSetCookieHeader(token, customMaxAge);
 
       expect(cookieHeader).toContain('Max-Age=3600');
     });
 
-    it('應該使用分號和空格分隔屬性', () => {
+    it('应该使用分号和空格分隔属性', () => {
       const token = 'test-jwt-token';
       const cookieHeader = createSetCookieHeader(token);
 
@@ -588,7 +590,7 @@ describe('JWT Authentication Utils', () => {
   });
 
   describe('getTokenFromCookie', () => {
-    it('應該從 Cookie header 中提取 token', () => {
+    it('应该从 Cookie header 中提取 token', () => {
       const mockRequest = {
         headers: new Headers({
           'Cookie': 'auth_token=my-jwt-token; other_cookie=value'
@@ -599,7 +601,7 @@ describe('JWT Authentication Utils', () => {
       expect(token).toBe('my-jwt-token');
     });
 
-    it('應該處理單個 Cookie', () => {
+    it('应该处理单个 Cookie', () => {
       const mockRequest = {
         headers: new Headers({
           'Cookie': 'auth_token=single-token'
@@ -610,7 +612,7 @@ describe('JWT Authentication Utils', () => {
       expect(token).toBe('single-token');
     });
 
-    it('應該處理多個 Cookie', () => {
+    it('应该处理多个 Cookie', () => {
       const mockRequest = {
         headers: new Headers({
           'Cookie': 'first=value1; auth_token=my-token; last=value2'
@@ -621,7 +623,7 @@ describe('JWT Authentication Utils', () => {
       expect(token).toBe('my-token');
     });
 
-    it('應該處理帶空格的 Cookie header', () => {
+    it('应该处理带空格的 Cookie header', () => {
       const mockRequest = {
         headers: new Headers({
           'Cookie': '  auth_token=my-token  ;  other=value  '
@@ -632,7 +634,7 @@ describe('JWT Authentication Utils', () => {
       expect(token).toBe('my-token');
     });
 
-    it('應該在缺少 Cookie header 時返回 null', () => {
+    it('应该在缺少 Cookie header 时返回 null', () => {
       const mockRequest = {
         headers: new Headers({})
       };
@@ -641,7 +643,7 @@ describe('JWT Authentication Utils', () => {
       expect(token).toBeNull();
     });
 
-    it('應該在找不到目標 Cookie 時返回 null', () => {
+    it('应该在找不到目标 Cookie 时返回 null', () => {
       const mockRequest = {
         headers: new Headers({
           'Cookie': 'other_cookie=value; another=value2'
@@ -654,54 +656,58 @@ describe('JWT Authentication Utils', () => {
   });
 
   describe('requiresAuth', () => {
-    it('主頁不需要認證', () => {
+    it('主页不需要认证', () => {
       expect(requiresAuth('/')).toBe(false);
     });
 
-    it('登入介面不需要認證', () => {
+    it('登录接口不需要认证', () => {
       expect(requiresAuth('/api/login')).toBe(false);
     });
 
-    it('退出登入介面不需要認證', () => {
+    it('退出登录接口不需要认证', () => {
       expect(requiresAuth('/api/logout')).toBe(false);
     });
 
-    it('重新整理 token 介面不需要認證', () => {
+    it('刷新 token 接口不需要认证', () => {
       expect(requiresAuth('/api/refresh-token')).toBe(false);
     });
 
-    it('OTP 生成路徑不需要認證', () => {
+    it('时间校准接口不需要认证', () => {
+      expect(requiresAuth('/api/time')).toBe(false);
+    });
+
+    it('OTP 生成路径不需要认证', () => {
       expect(requiresAuth('/otp/JBSWY3DPEHPK3PXP')).toBe(false);
       expect(requiresAuth('/otp/any-secret-key')).toBe(false);
     });
 
-    it('API 端點需要認證', () => {
+    it('API 端点需要认证', () => {
       expect(requiresAuth('/api/secrets')).toBe(true);
       expect(requiresAuth('/api/secrets/123')).toBe(true);
       expect(requiresAuth('/api/backup')).toBe(true);
       expect(requiresAuth('/api/import')).toBe(true);
     });
 
-    it('其他路徑不需要認證', () => {
+    it('其他路径不需要认证', () => {
       expect(requiresAuth('/manifest.json')).toBe(false);
       expect(requiresAuth('/favicon.ico')).toBe(false);
       expect(requiresAuth('/sw.js')).toBe(false);
     });
   });
 
-  describe('效能測試', () => {
-    it('密碼雜湊應該在合理時間內完成', async () => {
+  describe('性能测试', () => {
+    it('密码哈希应该在合理时间内完成', async () => {
       const password = 'TestPass123!';
 
       const start = performance.now();
       await hashPassword(password);
       const end = performance.now();
 
-      // PBKDF2 with 100,000 iterations - 應該在 500ms 內完成
+      // PBKDF2 with 100,000 iterations - 应该在 500ms 内完成
       expect(end - start).toBeLessThan(500);
     });
 
-    it('密碼驗證應該在合理時間內完成', async () => {
+    it('密码验证应该在合理时间内完成', async () => {
       const password = 'TestPass123!';
       const hash = await hashPassword(password);
 
@@ -709,11 +715,11 @@ describe('JWT Authentication Utils', () => {
       await verifyPassword(password, hash);
       const end = performance.now();
 
-      // 應該在 500ms 內完成
+      // 应该在 500ms 内完成
       expect(end - start).toBeLessThan(500);
     });
 
-    it('JWT 生成應該快速', async () => {
+    it('JWT 生成应该快速', async () => {
       const payload = { userId: 123, auth: true };
       const secret = 'test-secret';
 
@@ -721,11 +727,11 @@ describe('JWT Authentication Utils', () => {
       await generateJWT(payload, secret);
       const end = performance.now();
 
-      // 應該在 50ms 內完成
+      // 应该在 50ms 内完成
       expect(end - start).toBeLessThan(50);
     });
 
-    it('JWT 驗證應該快速', async () => {
+    it('JWT 验证应该快速', async () => {
       const payload = { userId: 123, auth: true };
       const secret = 'test-secret';
       const token = await generateJWT(payload, secret);
@@ -734,11 +740,11 @@ describe('JWT Authentication Utils', () => {
       await verifyJWT(token, secret);
       const end = performance.now();
 
-      // 應該在 50ms 內完成
+      // 应该在 50ms 内完成
       expect(end - start).toBeLessThan(50);
     });
 
-    it('應該能夠併發處理多個 JWT 操作', async () => {
+    it('应该能够并发处理多个 JWT 操作', async () => {
       const secret = 'test-secret';
 
       const start = performance.now();
@@ -753,12 +759,12 @@ describe('JWT Authentication Utils', () => {
       const end = performance.now();
 
       expect(tokens.length).toBe(50);
-      expect(end - start).toBeLessThan(1000); // 50 次生成應該在 1 秒內完成
+      expect(end - start).toBeLessThan(1000); // 50 次生成应该在 1 秒内完成
     });
   });
 
-  describe('邊界條件', () => {
-    it('應該處理空 payload 的 JWT', async () => {
+  describe('边界条件', () => {
+    it('应该处理空 payload 的 JWT', async () => {
       const secret = 'test-secret';
       const token = await generateJWT({}, secret);
       const payload = await verifyJWT(token, secret);
@@ -768,7 +774,7 @@ describe('JWT Authentication Utils', () => {
       expect(payload.exp).toBeDefined();
     });
 
-    it('應該處理極長的密碼', async () => {
+    it('应该处理极长的密码', async () => {
       const longPassword = 'A1!' + 'a'.repeat(1000);
       const hash = await hashPassword(longPassword);
       const isValid = await verifyPassword(longPassword, hash);
@@ -776,7 +782,7 @@ describe('JWT Authentication Utils', () => {
       expect(isValid).toBe(true);
     });
 
-    it('應該處理極長的 JWT payload', async () => {
+    it('应该处理极长的 JWT payload', async () => {
       const secret = 'test-secret';
       const largePayload = {
         data: 'x'.repeat(10000),
@@ -791,7 +797,7 @@ describe('JWT Authentication Utils', () => {
       expect(payload.array.length).toBe(100);
     });
 
-    it('應該處理包含換行符的密碼', async () => {
+    it('应该处理包含换行符的密码', async () => {
       const passwordWithNewlines = 'Test\nPass\r\n123!Aa';
       const hash = await hashPassword(passwordWithNewlines);
       const isValid = await verifyPassword(passwordWithNewlines, hash);
@@ -800,8 +806,8 @@ describe('JWT Authentication Utils', () => {
     });
   });
 
-  describe('安全特性驗證', () => {
-    it('相同密碼的雜湊值應該不同（隨機鹽）', async () => {
+  describe('安全特性验证', () => {
+    it('相同密码的哈希值应该不同（随机盐）', async () => {
       const password = 'SamePass123!';
       const hashes = [];
 
@@ -809,52 +815,52 @@ describe('JWT Authentication Utils', () => {
         hashes.push(await hashPassword(password));
       }
 
-      // 所有雜湊應該不同
+      // 所有哈希应该不同
       const uniqueHashes = new Set(hashes);
       expect(uniqueHashes.size).toBe(10);
 
-      // 但都能驗證相同的密碼
+      // 但都能验证相同的密码
       for (const hash of hashes) {
         expect(await verifyPassword(password, hash)).toBe(true);
       }
     });
 
-    it('相同 payload 的 JWT 應該不同（時間戳）', async () => {
+    it('相同 payload 的 JWT 应该不同（时间戳）', async () => {
       const secret = 'test-secret';
       const payload = { userId: 123 };
 
       const token1 = await generateJWT(payload, secret);
 
-      // 等待 1100ms 確保時間戳不同（秒級精度）
+      // 等待 1100ms 确保时间戳不同（秒级精度）
       await new Promise(resolve => setTimeout(resolve, 1100));
 
       const token2 = await generateJWT(payload, secret);
 
-      // Token 應該不同（因為 iat 不同）
+      // Token 应该不同（因为 iat 不同）
       expect(token1).not.toBe(token2);
 
-      // 但都能驗證
+      // 但都能验证
       expect(await verifyJWT(token1, secret)).toBeDefined();
       expect(await verifyJWT(token2, secret)).toBeDefined();
     });
 
-    it('Cookie 應該包含所有安全屬性', () => {
+    it('Cookie 应该包含所有安全属性', () => {
       const cookieHeader = createSetCookieHeader('test-token');
 
-      // HttpOnly: 防止 XSS 攻擊
+      // HttpOnly: 防止 XSS 攻击
       expect(cookieHeader).toContain('HttpOnly');
 
-      // Secure: 僅在 HTTPS 下傳輸
+      // Secure: 仅在 HTTPS 下传输
       expect(cookieHeader).toContain('Secure');
 
-      // SameSite=Strict: 防止 CSRF 攻擊
+      // SameSite=Strict: 防止 CSRF 攻击
       expect(cookieHeader).toContain('SameSite=Strict');
 
-      // Path=/: Cookie 作用於整個域
+      // Path=/: Cookie 作用于整个域
       expect(cookieHeader).toContain('Path=/');
     });
 
-    it('JWT 簽名應該使用 HMAC-SHA256', async () => {
+    it('JWT 签名应该使用 HMAC-SHA256', async () => {
       const secret = 'test-secret';
       const token = await generateJWT({ test: true }, secret);
 
@@ -869,20 +875,20 @@ describe('JWT Authentication Utils', () => {
       expect(header.typ).toBe('JWT');
     });
 
-    it('密碼雜湊應該使用 PBKDF2-SHA256', async () => {
-      // 這是一個整合測試，驗證 PBKDF2 的行為
+    it('密码哈希应该使用 PBKDF2-SHA256', async () => {
+      // 这是一个集成测试，验证 PBKDF2 的行为
       const password = 'TestPass123!';
       const hash = await hashPassword(password);
 
-      // 雜湊格式正確
+      // 哈希格式正确
       expect(hash).toMatch(/^[A-Za-z0-9+/]+=*\$[A-Za-z0-9+/]+=*$/);
 
-      // 鹽值應該是 16 位元組 base64（24 個字元）
+      // 盐值应该是 16 字节 base64（24 个字符）
       const [saltB64] = hash.split('$');
       const saltBytes = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
       expect(saltBytes.length).toBe(16);
 
-      // 雜湊值應該是 32 位元組 base64（256 位 = 32 位元組 = 44 個 base64 字元）
+      // 哈希值应该是 32 字节 base64（256 位 = 32 字节 = 44 个 base64 字符）
       const [, hashB64] = hash.split('$');
       const hashBytes = Uint8Array.from(atob(hashB64), c => c.charCodeAt(0));
       expect(hashBytes.length).toBe(32);

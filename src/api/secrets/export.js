@@ -5,7 +5,14 @@
 import { buildDownloadContent, normalizeBackupSecrets } from '../../utils/backup-format.js';
 import { getLogger } from '../../utils/logger.js';
 import { createErrorResponse } from '../../utils/response.js';
-import { checkRateLimit, createRateLimitResponse, getClientIdentifier, RATE_LIMIT_PRESETS } from '../../utils/rateLimit.js';
+import { getRequestLanguage, normalizeLanguage } from '../../utils/i18n.js';
+import {
+	checkRateLimit,
+	scopedRateLimitKey,
+	createRateLimitResponse,
+	getClientIdentifier,
+	RATE_LIMIT_PRESETS,
+} from '../../utils/rateLimit.js';
 
 const EXPORT_FORMATS = ['txt', 'json', 'csv', 'html'];
 export const MAX_EXPORT_REQUEST_BYTES = 2 * 1024 * 1024;
@@ -51,8 +58,8 @@ function formatByteSize(bytes) {
 
 function createRequestTooLargeResponse(request, byteLength) {
 	return createErrorResponse(
-		'匯出請求過大',
-		`單次匯出請求體不能超過 ${MAX_EXPORT_REQUEST_SIZE_LABEL}（當前約 ${formatByteSize(byteLength)}）`,
+		'导出请求过大',
+		`单次导出请求体不能超过 ${MAX_EXPORT_REQUEST_SIZE_LABEL}（当前约 ${formatByteSize(byteLength)}）`,
 		413,
 		request,
 	);
@@ -136,10 +143,14 @@ export async function handleExportSecrets(request, env) {
 
 	try {
 		const clientIP = getClientIdentifier(request, 'ip');
-		const rateLimitInfo = await checkRateLimit(`${EXPORT_RATE_LIMIT_KEY_PREFIX}:${clientIP}`, env, RATE_LIMIT_PRESETS.sensitive);
+		const rateLimitInfo = await checkRateLimit(
+			scopedRateLimitKey(EXPORT_RATE_LIMIT_KEY_PREFIX, clientIP),
+			env,
+			RATE_LIMIT_PRESETS.sensitive,
+		);
 
 		if (!rateLimitInfo.allowed) {
-			logger.warn('批次匯出操作速率限制超出', {
+			logger.warn('批量导出操作速率限制超出', {
 				clientIP,
 				limit: rateLimitInfo.limit,
 				resetAt: rateLimitInfo.resetAt,
@@ -149,7 +160,7 @@ export async function handleExportSecrets(request, env) {
 
 		const requestTextResult = await readRequestTextWithLimit(request, MAX_EXPORT_REQUEST_BYTES);
 		if (requestTextResult.tooLarge) {
-			logger.warn('批次匯出請求體過大', {
+			logger.warn('批量导出请求体过大', {
 				clientIP,
 				byteLength: requestTextResult.byteLength,
 				maxBytes: MAX_EXPORT_REQUEST_BYTES,
@@ -158,40 +169,41 @@ export async function handleExportSecrets(request, env) {
 		}
 
 		if (requestTextResult.error) {
-			logger.warn('批次匯出請求體讀取失敗', {
+			logger.warn('批量导出请求体读取失败', {
 				clientIP,
 				errorMessage: requestTextResult.error.message,
 			});
-			return createErrorResponse('請求格式錯誤', '無法讀取請求體', 400, request);
+			return createErrorResponse('请求格式错误', '无法读取请求体', 400, request);
 		}
 
 		let body;
 		try {
 			body = JSON.parse(requestTextResult.text || '');
 		} catch {
-			return createErrorResponse('請求格式錯誤', '無效的 JSON 格式', 400, request);
+			return createErrorResponse('请求格式错误', '无效的 JSON 格式', 400, request);
 		}
 
 		const format = String(body?.format || '')
 			.trim()
 			.toLowerCase();
 		if (!EXPORT_FORMATS.includes(format)) {
-			return createErrorResponse('無效的匯出格式', `支援的格式：${EXPORT_FORMATS.join(', ')}`, 400, request);
+			return createErrorResponse('无效的导出格式', `支持的格式：${EXPORT_FORMATS.join(', ')}`, 400, request);
 		}
 
 		const requestedProfile = parseRequestedProfile(body?.profile);
 		if (!requestedProfile.valid) {
-			return createErrorResponse('無效的匯出設定', '不支援的匯出 profile', 400, request);
+			return createErrorResponse('无效的导出配置', '不支持的导出 profile', 400, request);
 		}
 
 		if (!Array.isArray(body?.secrets)) {
-			return createErrorResponse('請求驗證失敗', '請提供金鑰陣列', 400, request);
+			return createErrorResponse('请求验证失败', '请提供密钥数组', 400, request);
 		}
 		if (body.secrets.length === 0) {
-			return createErrorResponse('沒有金鑰可以匯出', '當前沒有可匯出的金鑰', 400, request);
+			return createErrorResponse('没有密钥可以导出', '当前没有可导出的密钥', 400, request);
 		}
 
 		const timestamp = new Date().toISOString();
+		const language = body?.language === undefined ? getRequestLanguage(request) : normalizeLanguage(body.language) || 'en';
 		const secrets = normalizeBackupSecrets(body.secrets, timestamp, {
 			strict: true,
 		});
@@ -201,9 +213,10 @@ export async function handleExportSecrets(request, env) {
 			reason: 'export',
 			filenamePrefix: body?.filenamePrefix,
 			metadata: body?.metadata,
+			language,
 		});
 
-		logger.info('批次匯出成功', {
+		logger.info('批量导出成功', {
 			format,
 			profile: requestedProfile.profile,
 			count: secrets.length,
@@ -215,29 +228,30 @@ export async function handleExportSecrets(request, env) {
 			status: 200,
 			headers: {
 				'Content-Type': download.contentType,
+				'Content-Language': language,
 				'Content-Disposition': `attachment; filename="${download.filename}"`,
 				'Access-Control-Allow-Origin': '*',
 				'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-				'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+				'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Language',
 			},
 		});
 	} catch (error) {
 		logger.error(
-			'批次匯出失敗',
+			'批量导出失败',
 			{
 				errorMessage: error.message,
 			},
 			error,
 		);
 
-		if (error.message?.startsWith('備份包含無效金鑰')) {
-			return createErrorResponse('匯出資料無效', error.message, 400, request);
+		if (error.message?.startsWith('备份包含无效密钥')) {
+			return createErrorResponse('导出数据无效', error.message, 400, request);
 		}
 
-		if (error.message?.startsWith('HTML 匯出最多支援')) {
-			return createErrorResponse('匯出內容過大', error.message, 400, request);
+		if (error.message?.startsWith('HTML 导出最多支持')) {
+			return createErrorResponse('导出内容过大', error.message, 400, request);
 		}
 
-		return createErrorResponse('匯出失敗', `匯出時發生錯誤：${error.message}`, 500, request);
+		return createErrorResponse('导出失败', `导出时发生错误：${error.message}`, 500, request);
 	}
 }

@@ -7,7 +7,7 @@
  * @returns {string} QR 碼生成工具 JavaScript 程式碼
  */
 export function getQRGenerateToolCode() {
-	return `    // ==================== QR 碼生成工具 ====================
+	return `    // ==================== 二维码生成工具 ====================
 
     function showQRGenerateModal() {
       showModal('qrGenerateModal', () => {
@@ -23,7 +23,7 @@ export function getQRGenerateToolCode() {
     async function generateQRCode() {
       const content = document.getElementById('qrContentInput').value.trim();
       if (!content) {
-        showCenterToast('❌', '請輸入要生成QR 碼的內容');
+        showCenterToast('❌', t('toolQrInput'));
         return;
       }
 
@@ -46,12 +46,12 @@ export function getQRGenerateToolCode() {
           resultSection.style.display = 'block';
         };
         qrImage.onerror = function() {
-          showCenterToast('❌', 'QR 碼生成失敗，請重試');
+          showCenterToast('❌', t('toolQrGenerateRetry'));
         };
 
       } catch (error) {
-        console.error('QR 碼生成過程發生錯誤:', error);
-        showCenterToast('❌', 'QR 碼生成失敗: ' + error.message);
+        console.error('二维码生成过程发生错误:', error);
+        showCenterToast('❌', t('toolQrGenerateError', { message: error.message }));
       }
     }
 

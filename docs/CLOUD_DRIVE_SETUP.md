@@ -1,6 +1,6 @@
-# ☁️ 網盤備份設定指南
+# ☁️ 網盤備份配置指南
 
-本文件用於設定：
+本文件用於配置：
 
 - `OneDrive` 遠端備份
 - `Google Drive` 遠端備份
@@ -11,7 +11,7 @@
 
 目標是兩件事：
 
-1. 讓你一步一步完成一次性的 OAuth 平臺設定
+1. 讓你一步一步完成一次性的 OAuth 平臺配置
 2. 讓你後續只需要點“儲存並授權”，授權成功後目標會自動啟用，立即開始同步
 
 > 📷 **關於文中截圖**
@@ -29,14 +29,14 @@
 > 1. 先完成一次性的 OAuth 應用初始化；
 > 2. 再回到站內點選“儲存並授權”繫結你自己的網盤帳號。授權成功後目標會自動啟用，後續備份自動同步。
 >
-> 也就是說，這份文件裡的平臺設定步驟仍然需要做一次，不能直接跳到授權按鈕。
+> 也就是說，這份文件裡的平臺配置步驟仍然需要做一次，不能直接跳到授權按鈕。
 
-### 1. 首次做一次設定
+### 1. 首次做一次配置
 
 你需要：
 
 - 去 Google / Microsoft 控制台建立授權應用
-- 拿到 `客戶端 ID` 和 `客戶端金鑰`
+- 拿到 `客户端 ID` 和 `客户端密钥`
 - 填回 Cloudflare Worker
 
 這一步只做一次。
@@ -48,12 +48,12 @@
 
 ### 2. 後續日常使用
 
-完成上面的一次性設定後，你平時只需要：
+完成上面的一次性配置後，你平時只需要：
 
-1. 開啟 `設定 -> 同步設定`
+1. 開啟 `设置 -> 同步设置`
 2. 進入 `OneDrive 同步` 或 `Google Drive 同步`
 3. 填一個目標名稱
-4. 點選 `儲存並授權`
+4. 點選 `保存并授权`
 5. 登入自己的網盤並同意授權
 6. 授權成功後目標會自動啟用並立即開始同步（如需暫停，在列表裡把開關關掉即可）
 
@@ -83,13 +83,13 @@ https://2fa.example.com
 後面會用到兩個回撥地址：
 
 ```text
-https://你的應用地址/api/gdrive/oauth/callback
-https://你的應用地址/api/onedrive/oauth/callback
+https://你的应用地址/api/gdrive/oauth/callback
+https://你的应用地址/api/onedrive/oauth/callback
 ```
 
-### 2. Cloudflare 中要設定的變數名
+### 2. Cloudflare 中要配置的變數名
 
-你最終需要設定這 4 個 Secret：
+你最終需要配置這 4 個 Secret：
 
 ```text
 ONEDRIVE_CLIENT_ID
@@ -117,7 +117,7 @@ https://2fa.example.com
 
 ---
 
-## 三、Google Drive 設定步驟
+## 三、Google Drive 配置步驟
 
 下面這部分完全按中英文對照寫。
 
@@ -136,7 +136,7 @@ https://console.cloud.google.com/
 點選頁面頂部的專案選擇框（標註位置 1），在彈出的對話方塊中點選右上角：
 
 ```text
-新建專案 / New project
+新建项目 / New project
 ```
 
 ![專案選擇器 - 新建專案](./images/cloud-drive-setup/gdrive-02-project-picker.png)
@@ -154,13 +154,13 @@ https://console.cloud.google.com/
 左上角開啟選單，進入：
 
 ```text
-API 和服務 -> 庫 / APIs & Services -> Library
+API 和服务 -> 库 / APIs & Services -> Library
 ```
 
 搜尋 `Google Drive API`，開啟產品詳情頁後點擊藍色的：
 
 ```text
-啟用 / Enable
+启用 / Enable
 ```
 
 按鈕。
@@ -178,7 +178,7 @@ API 和服務 -> 庫 / APIs & Services -> Library
 
 ![Drive API 已啟用成功](./images/cloud-drive-setup/gdrive-03b-drive-api-enabled.png)
 
-### 第 4 步：進入 OAuth 設定區域（Google Auth Platform）
+### 第 4 步：進入 OAuth 配置區域（Google Auth Platform）
 
 左側選單進入：
 
@@ -186,23 +186,23 @@ API 和服務 -> 庫 / APIs & Services -> Library
 Google Auth Platform
 ```
 
-> 最新版控制台把 `品牌塑造`、`目標物件`、`資料訪問` 等步驟整合成一個名叫 **Project configuration** 的一次性向導，實質上還是同一件事，只是步驟被串成了連續的 4 步（App Information → Audience → Contact Information → Finish）。
+> 最新版控制台把 `品牌塑造`、`目标对象`、`数据访问` 等步驟整合成一個名叫 **Project configuration** 的一次性向導，實質上還是同一件事，只是步驟被串成了連續的 4 步（App Information → Audience → Contact Information → Finish）。
 
-如果還沒有初始化過，你會看到一個醒目的提示 `Google Auth Platform not configured yet`，點選 `Get started` 開始設定。
+如果還沒有初始化過，你會看到一個醒目的提示 `Google Auth Platform not configured yet`，點選 `Get started` 開始配置。
 
 ![Google Auth Platform 概覽頁](./images/cloud-drive-setup/gdrive-04-auth-platform-overview.png)
 
 左側的選單項依次是：
 
-- `概覽 / Overview`
+- `概览 / Overview`
 - `品牌塑造 / Branding`
-- `目標物件 / Audience`
-- `客戶端 / Clients`
-- `資料訪問 / Data Access`
+- `目标对象 / Audience`
+- `客户端 / Clients`
+- `数据访问 / Data Access`
 
 這些就是後面需要輪流開啟的頁面。
 
-### 第 5 步：設定“品牌塑造”（App Information）
+### 第 5 步：配置“品牌塑造”（App Information）
 
 在嚮導第 1 步裡按頁面提示填寫：
 
@@ -213,7 +213,7 @@ Google Auth Platform
 
 ![嚮導第 1 步：App Information](./images/cloud-drive-setup/gdrive-05-branding-app-info.png)
 
-### 第 6 步：設定“目標物件”（Audience）
+### 第 6 步：配置“目標物件”（Audience）
 
 進入嚮導第 2 步。選擇：
 
@@ -224,7 +224,7 @@ Google Auth Platform
 原因：
 
 - 個人 Gmail 帳號可以使用
-- 這是個人自部署、自用場景下最合適的使用者類型
+- 這是個人自部署、自用場景下最合適的使用者型別
 
 ![嚮導第 2 步：Audience 選 External](./images/cloud-drive-setup/gdrive-06-audience.png)
 
@@ -237,14 +237,14 @@ Google Auth Platform
 > Error 403: access_denied
 > ```
 
-wizard 關閉後，回到左側選單點選 `Audience / 目標物件` 開啟它本身的頁面（這是獨立頁面，不是 wizard 裡的那一步）。你會看到：
+wizard 關閉後，回到左側選單點選 `Audience / 目标对象` 開啟它本身的頁面（這是獨立頁面，不是 wizard 裡的那一步）。你會看到：
 
-- `Publishing status / 釋出狀態` ＝ `Testing`
-- 右側一個藍色的 `Publish app / 釋出應用` 按鈕
+- `Publishing status / 发布状态` ＝ `Testing`
+- 右側一個藍色的 `Publish app / 发布应用` 按鈕
 
 ![Audience 頁面：Publishing status = Testing](./images/cloud-drive-setup/gdrive-06b-audience-publishing-testing.png)
 
-點選 `Publish app`，彈出 `Push to production? / 推送到正式版？` 確認框，直接點 `Confirm / 確認`：
+點選 `Publish app`，彈出 `Push to production? / 推送到正式版？` 確認框，直接點 `Confirm / 确认`：
 
 ![Push to production 確認彈窗](./images/cloud-drive-setup/gdrive-06c-publish-confirm.png)
 
@@ -255,33 +255,33 @@ wizard 關閉後，回到左側選單點選 `Audience / 目標物件` 開啟它�
 > **個人自用 + 只請求 `drive.file` / `userinfo.email` / `userinfo.profile` 這 3 個範圍時：**
 >
 > - 不需要提交 Google 官方驗證（verification）。
-> - 第一次授權時可能會看到“未驗證應用 / App not verified”的中間頁；點左下角 `高階 / Advanced → 前往 <你的應用名>（不安全）/ Go to <app name> (unsafe)` 繼續即可。
+> - 第一次授權時可能會看到“未驗證應用 / App not verified”的中間頁；點左下角 `高级 / Advanced → 前往 <你的应用名>（不安全）/ Go to <app name> (unsafe)` 繼續即可。
 > - 該路徑完全夠用於自部署、自己給自己授權的場景，不會影響 refresh token 的長期有效性。
 
 > **如果你出於特殊原因必須停留在 `Testing`：** 需要手動把自己的 Google 郵箱加入 `Test users`：
 >
-> 1. 在 `Audience` 頁面找到 `測試使用者 / Test users`
-> 2. 點選 `新增使用者 / Add users`
+> 1. 在 `Audience` 頁面找到 `测试用户 / Test users`
+> 2. 點選 `添加用户 / Add users`
 > 3. 輸入你自己的 Google 郵箱後儲存
 >
 > 否則授權就會拋 `access_denied`。但自用場景下首選仍是 `Publish app → In production`，不必留在 Testing。
 
-### 第 7 步：設定“資料訪問”（Data Access / Scopes）
+### 第 7 步：配置“資料訪問”（Data Access / Scopes）
 
 嚮導結束後左側進入：
 
 ```text
-資料訪問 / Data Access
+数据访问 / Data Access
 ```
 
-頁面主表格分成 `非敏感範圍`、`敏感範圍`、`受限範圍` 三塊，預設為空：
+頁面主表格分成 `非敏感范围`、`敏感范围`、`受限范围` 三塊，預設為空：
 
 ![Data Access 主頁面](./images/cloud-drive-setup/gdrive-07-data-access.png)
 
 點選右上角的：
 
 ```text
-新增或移除範圍 / Add or remove scopes
+添加或移除范围 / Add or remove scopes
 ```
 
 在彈出的 `Update selected scopes` 對話方塊裡把這 3 個範圍加進去：
@@ -304,7 +304,7 @@ https://www.googleapis.com/auth/userinfo.profile
 
 額外說明：
 
-- 頁面裡填寫的 `備份目錄`，應理解為應用會在自己的可管理範圍內自動建立並維護的目錄路徑。
+- 頁面裡填寫的 `备份目录`，應理解為應用會在自己的可管理範圍內自動建立並維護的目錄路徑。
 - 不要把它理解成“可直接複用你網盤裡任意一個現有目錄”；為了避免許可權和可見性問題，建議為本應用單獨使用一個專用目錄。
 
 加完後點擊：
@@ -316,7 +316,7 @@ https://www.googleapis.com/auth/userinfo.profile
 然後再點選頁面裡的：
 
 ```text
-儲存 / Save
+保存 / Save
 ```
 
 ### 第 8 步：建立客戶端（Create OAuth client）
@@ -324,22 +324,22 @@ https://www.googleapis.com/auth/userinfo.profile
 點選左側：
 
 ```text
-客戶端 / Clients
+客户端 / Clients
 ```
 
 然後點選：
 
 ```text
-建立 OAuth 客戶端 / Create OAuth client
+创建 OAuth 客户端 / Create OAuth client
 ```
 
 在 `Application type` 下拉里選擇：
 
 ```text
-Web 應用 / Web application
+Web 应用 / Web application
 ```
 
-![選擇 Web application 類型](./images/cloud-drive-setup/gdrive-08-client-type.png)
+![選擇 Web application 型別](./images/cloud-drive-setup/gdrive-08-client-type.png)
 
 名稱建議填寫：
 
@@ -349,10 +349,10 @@ Web 應用 / Web application
 
 ### 第 9 步：填寫 Google Drive 回撥地址
 
-在 `已獲授權的重定向 URI / Authorized redirect URIs` 區域點選 `Add URI` 並填入：
+在 `已获授权的重定向 URI / Authorized redirect URIs` 區域點選 `Add URI` 並填入：
 
 ```text
-https://你的應用地址/api/gdrive/oauth/callback
+https://你的应用地址/api/gdrive/oauth/callback
 ```
 
 例如：
@@ -390,7 +390,7 @@ GOOGLE_DRIVE_CLIENT_SECRET
 
 ---
 
-## 四、OneDrive 設定步驟
+## 四、OneDrive 配置步驟
 
 下面這部分是給 Microsoft / OneDrive 用的。
 
@@ -418,13 +418,13 @@ https://entra.microsoft.com/
 左側進入：
 
 ```text
-Microsoft Entra ID -> 應用註冊 / App registrations
+Microsoft Entra ID -> 应用注册 / App registrations
 ```
 
 點選頂部的：
 
 ```text
-新註冊 / New registration
+新注册 / New registration
 ```
 
 ![App registrations 列表頁](./images/cloud-drive-setup/onedrive-02-app-registrations.png)
@@ -435,10 +435,10 @@ Microsoft Entra ID -> 應用註冊 / App registrations
 
 - 名稱 / Name：`2FA Backup OneDrive`
 
-支援的帳戶類型建議選擇：
+支援的帳戶型別建議選擇：
 
 ```text
-任何組織目錄中的帳戶以及個人 Microsoft 帳戶
+任何组织目录中的帐户以及个人 Microsoft 帐户
 / Accounts in any organizational directory (Any Microsoft Entra ID tenant - Multitenant) and personal Microsoft accounts
 ```
 
@@ -456,7 +456,7 @@ Microsoft Entra ID -> 應用註冊 / App registrations
 建立完成後，在概覽頁找到：
 
 ```text
-應用程式(客戶端) ID / Application (client) ID
+应用程序(客户端) ID / Application (client) ID
 ```
 
 頁面結構：`Essentials` 卡片裡會依次顯示 `Display name`、`Application (client) ID`、`Object ID`、`Directory (tenant) ID` 等欄位，每個欄位右側有一鍵複製按鈕。把 `Application (client) ID` 那一行的值複製下來。
@@ -469,7 +469,7 @@ ONEDRIVE_CLIENT_ID
 
 > 此步截圖會直接暴露 `client/tenant ID` 與個人帳號郵箱，文件裡不再附圖，防止誤推到倉庫。按頁面上的位置找 `Application (client) ID` 一欄即可。
 
-### 第 5 步：設定身份驗證（Authentication）
+### 第 5 步：配置身份驗證（Authentication）
 
 左側進入：
 
@@ -477,18 +477,18 @@ ONEDRIVE_CLIENT_ID
 Authentication (Preview)
 ```
 
-在新版 Entra 介面中，保持停留在：
+在新版 Entra 界面中，保持停留在：
 
 ```text
-重定向 URI 設定 / Redirect URI configuration
+重定向 URI 配置 / Redirect URI configuration
 ```
 
-![Authentication 頁面 - 尚未設定 Redirect URI](./images/cloud-drive-setup/onedrive-05-authentication.png)
+![Authentication 頁面 - 尚未配置 Redirect URI](./images/cloud-drive-setup/onedrive-05-authentication.png)
 
 然後點選：
 
 ```text
-新增重定向 URI / Add Redirect URI
+添加重定向 URI / Add Redirect URI
 ```
 
 ### 第 6 步：填寫 OneDrive 回撥地址
@@ -501,14 +501,14 @@ Authentication (Preview)
 Web
 ```
 
-> 不要選擇 `單頁應用程式 / Single-page application`（SPA）。
+> 不要選擇 `单页应用程序 / Single-page application`（SPA）。
 
 ![Select a platform 側欄，選擇 Web](./images/cloud-drive-setup/onedrive-06-select-platform.png)
 
 在重定向 URI 輸入框中填寫：
 
 ```text
-https://你的應用地址/api/onedrive/oauth/callback
+https://你的应用地址/api/onedrive/oauth/callback
 ```
 
 例如：
@@ -527,17 +527,17 @@ https://2fa.example.com/api/onedrive/oauth/callback
 
 填寫後點擊 `Configure` 儲存。
 
-> 如果你看到的是舊版介面，也可以按舊流程操作：`身份驗證 -> 新增平臺 -> Web`。
+> 如果你看到的是舊版介面，也可以按舊流程操作：`身份验证 -> 添加平台 -> Web`。
 
-### 第 7 步：設定 API 許可權（API permissions）
+### 第 7 步：配置 API 許可權（API permissions）
 
 左側進入：
 
 ```text
-API 許可權 / API permissions
+API 权限 / API permissions
 ```
 
-點選 `Add a permission`，選擇 `Microsoft Graph`，然後選擇 `委託的許可權 / Delegated permissions`。
+點選 `Add a permission`，選擇 `Microsoft Graph`，然後選擇 `委托的权限 / Delegated permissions`。
 
 頁面預設會已經帶有一個 `User.Read`，再額外新增：
 
@@ -558,10 +558,10 @@ Files.ReadWrite.AppFolder
 
 如果你使用的是公司或學校帳號，後面授權時可能提示需要管理員批准。
 
-這種情況可以回到 `API 許可權 / API permissions`，點選：
+這種情況可以回到 `API 权限 / API permissions`，點選：
 
 ```text
-授予管理員同意 / Grant admin consent
+授予管理员同意 / Grant admin consent
 ```
 
 > 個人 Microsoft 帳號（`outlook.com` / `hotmail.com`）或自建的個人租戶一般不會觸發這一步，可以直接跳過。
@@ -573,13 +573,13 @@ Files.ReadWrite.AppFolder
 左側進入：
 
 ```text
-證書和密碼 / Certificates & secrets
+证书和密码 / Certificates & secrets
 ```
 
-切換到 `客戶端密碼 / Client secrets` 選項卡，點選：
+切換到 `客户端密码 / Client secrets` 選項卡，點選：
 
 ```text
-新建客戶端密碼 / New client secret
+新建客户端密码 / New client secret
 ```
 
 ![Certificates & secrets 頁面](./images/cloud-drive-setup/onedrive-09-certificates-secrets.png)
@@ -598,9 +598,9 @@ Files.ReadWrite.AppFolder
 建立後表格裡會多出一條記錄，兩個列分別是：
 
 - `值 / Value`
-- `機密 ID / Secret ID`
+- `机密 ID / Secret ID`
 
-請複製 **`值 / Value`** 這一列（頁面會提示 `Value` 只在剛建立時可見，重新整理或離開頁面後就再也查不到），不是 `機密 ID / Secret ID`。
+請複製 **`值 / Value`** 這一列（頁面會提示 `Value` 只在剛建立時可見，重新整理或離開頁面後就再也查不到），不是 `机密 ID / Secret ID`。
 
 > 此步頁面會完整顯示剛建立的 secret 值，文件裡不再附圖，防止誤推到倉庫。按頁面上的位置找到剛新建的那一行，複製 `Value` 列即可。
 
@@ -614,7 +614,7 @@ ONEDRIVE_CLIENT_SECRET
 
 ## 五、把憑據填回 Cloudflare
 
-### 方式一：命令列
+### 方式一：命令行
 
 在專案目錄下執行：
 
@@ -625,23 +625,26 @@ npx wrangler secret put GOOGLE_DRIVE_CLIENT_ID
 npx wrangler secret put GOOGLE_DRIVE_CLIENT_SECRET
 ```
 
-**強烈建議再加一條 `ENCRYPTION_KEY`**（否則 OAuth 的 `refresh_token / access_token` 會以**明文**寫入 KV，授權頁會彈警告 `ENCRYPTION_KEY 未設定，... 憑據將以明文儲存`）：
+**強烈建議再加一條 `ENCRYPTION_KEY`**（否則 OAuth 的 `refresh_token / access_token` 會以**明文**寫入 KV，授權頁會彈警告 `ENCRYPTION_KEY 未配置，... 凭据将以明文存储`）：
 
 ```bash
-# 1. 生成一個 32 位元組的 AES-GCM-256 金鑰（Base64 格式）
+# 1. 生成一个 32 字节的 AES-GCM-256 密钥（Base64 格式）
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
-# 2. 把上一步輸出的字串貼上給 Wrangler
+# 2. 把上一步输出的字符串粘贴给 Wrangler
 npx wrangler secret put ENCRYPTION_KEY
 ```
 
-> ⚠️ **設定完記得把生成的金鑰妥善備份到密碼管理器裡。** 如果之後 `ENCRYPTION_KEY` 丟了，已經加密儲存過的 OAuth 憑據、WebDAV 設定、備份檔案全部無法解密；程式在這種情況下會直接報錯拒絕讀取，不會嘗試亂猜。
+> ⚠️ **配置完記得把生成的金鑰妥善備份到密碼管理器裡。** 如果之後 `ENCRYPTION_KEY` 丟了，已經加密儲存過的 OAuth 憑據、WebDAV 配置、備份檔案全部無法解密；程式在這種情況下會直接報錯拒絕讀取，不會嘗試亂猜。
 
-如果你使用自定義域名，建議再設定：
+如果你使用自定義域名，建議在 `wrangler.toml` 已有的 `[vars]` 塊裡再加一行（開發環境寫在 `[env.development.vars]`），然後重新部署：
 
-```text
-OAUTH_REDIRECT_BASE_URL = https://你的應用地址
+```toml
+[vars]
+OAUTH_REDIRECT_BASE_URL = "https://你的应用地址"
 ```
+
+Sync Upstream 和本地合併指令碼會保留 `[vars]` 裡自己加的變數。也可以執行 `npx wrangler secret put OAUTH_REDIRECT_BASE_URL`，把它存成 Secret。
 
 ### 方式二：Cloudflare Dashboard
 
@@ -651,13 +654,13 @@ OAUTH_REDIRECT_BASE_URL = https://你的應用地址
 Workers & Pages -> 你的 Worker -> Settings -> Variables and Secrets
 ```
 
-找到 **Variables and Secrets / 變數和機密** 區塊，點選右側的 `Add / 新增` 按鈕。
+找到 **Variables and Secrets / 變數和機密** 區塊，點選右側的 `Add / 添加` 按鈕。
 
 ![Worker Settings 中的 Variables and Secrets 區塊](./images/cloud-drive-setup/cloudflare-01-variables-secrets.png)
 
 在彈出的側欄中：
 
-- 把 **Type / 類型** 切到 `Secret`
+- 把 **Type / 型別** 切到 `Secret`
 - **Variable name / 變數名** 填入下面 4 個名字之一
 - **Value / 值** 填入對應的 ID 或 Secret
 - 點選 `Add variable` → 最後 `Deploy` 部署
@@ -679,15 +682,13 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 > ⚠️ 生成的 `ENCRYPTION_KEY` 請立刻備份到密碼管理器。丟失金鑰 = 現有加密資料無法恢復。
 
-如果用了自定義域名，再新增普通變數（Type = `Text`）：
-
-- `OAUTH_REDIRECT_BASE_URL`
-
-例如：
+如果用了自定義域名，再新增 `OAUTH_REDIRECT_BASE_URL`，Value 例如：
 
 ```text
 https://2fa.example.com
 ```
+
+在 Dashboard 裡新增時請把 Type 選為 `Secret`。專案沒有啟用 `keep_vars`，Type = `Text` 的變數只存在於 Dashboard，下一次部署（包括 Git 自動構建和 Sync Upstream 之後的部署）會把它移除。也可以按[方式一](#方式一命令行)寫進 `wrangler.toml` 的 `[vars]`。
 
 ### 最後一步
 
@@ -695,33 +696,33 @@ https://2fa.example.com
 
 ---
 
-## 六、如何驗證自己設定成功
+## 六、如何驗證自己配置成功
 
 部署完成後，開啟你的 2FA 應用，依次檢查：
 
-1. 進入 `設定 -> 同步設定`
-2. 檢視 `OneDrive 同步` 和 `Google Drive 同步`
-3. 如果頁面不再提示“服務端未設定 OAuth 憑據”，說明 Cloudflare 變數大機率已經生效
+1. 進入 `设置 -> 同步设置`
+2. 查看 `OneDrive 同步` 和 `Google Drive 同步`
+3. 如果頁面不再提示“服務端未配置 OAuth 憑據”，說明 Cloudflare 變數大機率已經生效
 4. 分別新增一個測試目標
-5. 點選 `儲存並授權`
+5. 點選 `保存并授权`
 6. 在彈出的視窗中完成登入和授權
 7. 首次授權成功 + 連線測試通過後，目標會自動啟用（若只想暫停同步，可隨時在列表裡把開關關掉）
 8. 手動觸發一次備份，檢視網盤裡是否出現 `backup_*.(txt|json|csv|html)` 檔案
    副檔名取決於「設定 → 預設匯出格式」
 
-如果 Cloudflare KV 中的備份丟失，但遠端儲存裡仍有 `backup_*` 檔案，可以先從 WebDAV/S3/OneDrive/Google Drive 下載該檔案，再到站內 **還原設定 → 上傳備份檔案** 進行預覽和恢復。加密備份必須使用建立時同一個 `ENCRYPTION_KEY`，否則無法解密。
+如果 Cloudflare KV 中的備份丟失，但遠端儲存裡仍有 `backup_*` 檔案，可以先從 WebDAV/S3/OneDrive/Google Drive 下載該檔案，再到站內 **還原配置 → 上傳備份檔案** 進行預覽和恢復。加密備份必須使用建立時同一個 `ENCRYPTION_KEY`，否則無法解密。
 
 ---
 
 ## 七、後續如何使用
 
-完成設定後，你後續應當只需要：
+完成配置後，你後續應當只需要：
 
-1. 開啟 `設定 -> 同步設定`
+1. 開啟 `设置 -> 同步设置`
 2. 進入 `OneDrive 同步` 或 `Google Drive 同步`
 3. 新增目標
 4. 填一個名稱
-5. 點選 `儲存並授權`
+5. 點選 `保存并授权`
 6. 登入自己的網盤並同意授權
 7. 首次授權成功 + 連線測試通過後，目標會自動啟用（若只想暫停同步，可隨時在列表裡把開關關掉）
 
@@ -765,7 +766,7 @@ Error 403: access_denied
 2. 看 `Publishing status`：
    - 如果是 `Testing`：點 `Publish app`，在彈出的 `Push to production?` 對話方塊裡點 `Confirm`，確認變成 `In production` 後重新授權（見本文件「第 6.5 步」）。
    - 如果必須留在 `Testing`：找到 `Test users` → `Add users`，把你當前授權的 Google 郵箱加進去後再授權。
-3. 切到 `正式版` 後，如果個人自用且只請求 `drive.file` / `userinfo.email` / `userinfo.profile` 三個範圍，**不需要**提交 Google 驗證；第一次授權看到“未驗證應用”中間頁時點 `高階 / Advanced → 前往 <你的應用名>（不安全）/ Go to <app name> (unsafe)` 繼續即可。
+3. 切到 `正式版` 後，如果個人自用且只請求 `drive.file` / `userinfo.email` / `userinfo.profile` 三個範圍，**不需要**提交 Google 驗證；第一次授權看到“未驗證應用”中間頁時點 `高级 / Advanced → 前往 <你的应用名>（不安全）/ Go to <app name> (unsafe)` 繼續即可。
 
 ### 3. 開啟 `entra.microsoft.com` 就報 `AADSTS16000`
 
@@ -791,8 +792,8 @@ Error 403: access_denied
 
 處理辦法：
 
-- 回到 `API 許可權`
-- 讓管理員點選 `授予管理員同意`
+- 回到 `API 权限`
+- 讓管理員點選 `授予管理员同意`
 
 ### 5. 頁面裡能看到入口，但點選授權失敗
 
@@ -803,25 +804,25 @@ Error 403: access_denied
 - `GOOGLE_DRIVE_CLIENT_ID`
 - `GOOGLE_DRIVE_CLIENT_SECRET`
 
-是否真的已經設定到 Cloudflare，並且已經重新部署。
+是否真的已經配置到 Cloudflare，並且已經重新部署。
 
-### 6. Google 授權成功，但立刻提示 `Google Drive API 尚未啟用`
+### 6. Google 授權成功，但立刻提示 `Google Drive API 尚未启用`
 
 典型報錯：
 
 ```text
-Google Drive 授權已儲存，但自動連線測試失敗：Google Drive API 尚未啟用。
-請到 Google Cloud Console 中啟用 Google Drive API 後再重試。
+Google Drive 授权已保存，但自动连接测试失败：Google Drive API 尚未启用。
+请到 Google Cloud Console 中启用 Google Drive API 后再重试。
 ```
 
-原因：你只設定了 OAuth 憑據（Client ID / Secret），但沒有在 Google Cloud 專案裡啟用 `Google Drive API`。授權流程只檢驗憑據合法性，不會檢查 Drive API 是否開通。
+原因：你只配置了 OAuth 憑據（Client ID / Secret），但沒有在 Google Cloud 專案裡啟用 `Google Drive API`。授權流程只檢驗憑據合法性，不會檢查 Drive API 是否開通。
 
-處理辦法：**回去執行「第 3 步：啟用 Google Drive API」**。開啟 `https://console.cloud.google.com/apis/library/drive.googleapis.com`（記得在右上角確認是你 OAuth 客戶端所在的那個專案），點藍色的 `Enable`，等頁面跳到 `API/Service Details` 並顯示 `Status: Enabled` 後，回到應用重新點「儲存並授權」即可（不需要再跑一遍 OAuth 流程，應用會自動重試連線測試）。
+處理辦法：**回去執行「第 3 步：啟用 Google Drive API」**。開啟 `https://console.cloud.google.com/apis/library/drive.googleapis.com`（記得在右上角確認是你 OAuth 客戶端所在的那個專案），點藍色的 `Enable`，等頁面跳到 `API/Service Details` 並顯示 `Status: Enabled` 後，回到應用重新點「儲存並授權」，再完成一次授權即可；授權完成後應用會自動重新測試連線。
 
-### 7. 授權頁彈出 `ENCRYPTION_KEY 未設定，... 憑據將以明文儲存`
+### 7. 授權頁彈出 `ENCRYPTION_KEY 未配置，... 凭据将以明文存储`
 
-原因：Cloudflare 裡沒設定 `ENCRYPTION_KEY`。此時 OAuth 的 `access_token / refresh_token` 會以 **明文** 寫入 KV——雖然 KV 自身有訪問控制，但在自部署場景下仍然建議加密。
+原因：Cloudflare 裡沒配置 `ENCRYPTION_KEY`。此時 OAuth 的 `access_token / refresh_token` 會以 **明文** 寫入 KV——雖然 KV 自身有訪問控制，但在自部署場景下仍然建議加密。
 
-處理辦法：按「第五節 · 把憑據填回 Cloudflare」裡的 `ENCRYPTION_KEY` 子步驟生成一個 32 位元組 Base64 字串並設定為 Secret。重新部署後，後續所有新授權會自動加密；之前已存的明文憑據不會被自動遷移，但程式會正確讀取（向後相容），下一次重新授權就會覆蓋成密文。
+處理辦法：按「第五節 · 把憑據填回 Cloudflare」裡的 `ENCRYPTION_KEY` 子步驟生成一個 32 位元組 Base64 字串並配置為 Secret。重新部署後，後續所有新授權會自動加密；之前已存的明文憑據不會被自動遷移，但程式會正確讀取（向後相容），下一次重新授權就會覆蓋成密文。
 
 > `ENCRYPTION_KEY` 同時也會被備份、WebDAV/S3 憑據加密複用，不只是 OAuth 場景需要。

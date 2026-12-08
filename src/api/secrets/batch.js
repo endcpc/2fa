@@ -5,14 +5,19 @@
  * - handleBatchAddSecrets: 批次匯入金鑰（帶 Rate Limiting）
  */
 
-import { saveSecretsToKV } from './shared.js';
-import { decryptSecrets } from '../../utils/encryption.js';
+import { saveSecretsToKV, getAllSecrets } from './shared.js';
 import { getLogger } from '../../utils/logger.js';
 import { validateRequest, batchImportSchema, addSecretSchema, checkDuplicateSecret } from '../../utils/validation.js';
 import { createJsonResponse, createErrorResponse } from '../../utils/response.js';
-import { checkRateLimit, getClientIdentifier, createRateLimitResponse, RATE_LIMIT_PRESETS } from '../../utils/rateLimit.js';
+import {
+	checkRateLimit,
+	scopedRateLimitKey,
+	getClientIdentifier,
+	createRateLimitResponse,
+	RATE_LIMIT_PRESETS,
+} from '../../utils/rateLimit.js';
 import { ValidationError, StorageError, CryptoError, ConfigurationError, errorToResponse, logError } from '../../utils/errors.js';
-import { KV_KEYS, LIMITS } from '../../utils/constants.js';
+import { LIMITS } from '../../utils/constants.js';
 
 /**
  * 批次新增金鑰 (帶 Rate Limiting)
@@ -28,7 +33,7 @@ import { KV_KEYS, LIMITS } from '../../utils/constants.js';
  * @param {Request} request - HTTP 請求物件
  * @param {Object} env - Cloudflare Workers 環境物件
  * @param {Object} [ctx] - Cloudflare Workers 執行上下文
- * @returns {Response} 批次匯入結果回應
+ * @returns {Response} 批次匯入結果響應
  */
 export async function handleBatchAddSecrets(request, env, ctx) {
 	const logger = getLogger(env);
@@ -36,22 +41,22 @@ export async function handleBatchAddSecrets(request, env, ctx) {
 	try {
 		// 🛡️ Rate Limiting: 防止批次操作濫用
 		const clientIP = getClientIdentifier(request, 'ip');
-		const rateLimitInfo = await checkRateLimit(clientIP, env, RATE_LIMIT_PRESETS.bulk);
+		const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('batch-import', clientIP), env, RATE_LIMIT_PRESETS.bulk);
 
 		if (!rateLimitInfo.allowed) {
-			logger.warn('批次新增速率限制超出', {
+			logger.warn('批量添加速率限制超出', {
 				clientIP,
 				limit: rateLimitInfo.limit,
 				resetAt: rateLimitInfo.resetAt,
 			});
-			return createRateLimitResponse(rateLimitInfo);
+			return createRateLimitResponse(rateLimitInfo, request);
 		}
 
 		// 🔍 使用驗證中介軟體解析和驗證請求（僅驗證頂層結構）
 		const data = await validateRequest(batchImportSchema)(request);
 		if (data instanceof Response) {
 			return data;
-		} // 驗證失敗
+		} // 验证失败
 
 		const { secrets, immediateBackup, chunkIndex, chunkCount } = data;
 		// 只有"滿片 + 非末片 + 存在後續片"才被承認為中間片，用來跳過即時備份。
@@ -65,9 +70,8 @@ export async function handleBatchAddSecrets(request, env, ctx) {
 			chunkIndex < chunkCount &&
 			secrets.length === LIMITS.BULK_IMPORT_CHUNK_SIZE;
 
-		// 從KV儲存取得現有金鑰列表（可能是加密的）
-		const existingSecretsData = await env.SECRETS_KV.get(KV_KEYS.SECRETS, 'text');
-		const existingSecrets = await decryptSecrets(existingSecretsData, env);
+		// 取得包含HOTP sidecar有效計數器的現有金鑰列表
+		const existingSecrets = await getAllSecrets(env);
 
 		const results = [];
 		let successCount = 0;
@@ -97,7 +101,7 @@ export async function handleBatchAddSecrets(request, env, ctx) {
 					results.push({
 						index: i,
 						success: false,
-						error: `服務"${validated.name}"${validated.account ? `的帳戶"${validated.account}"` : ''}金鑰已存在`,
+						error: `服务"${validated.name}"${validated.account ? `的账户"${validated.account}"` : ''}密钥已存在`,
 					});
 					failCount++;
 					continue;
@@ -141,7 +145,7 @@ export async function handleBatchAddSecrets(request, env, ctx) {
 		//     immediateBackup 客戶端標誌目前僅用於驅動前端分片的最後一片判定，服務端不單獨使用
 		await saveSecretsToKV(env, existingSecrets, 'batch-import', { immediate: !isIntermediateChunk, skipBackup: isIntermediateChunk }, ctx);
 
-		logger.info('✅ 批次匯入完成', {
+		logger.info('✅ 批量导入完成', {
 			successCount,
 			failCount,
 			totalCount: secrets.length,
@@ -154,7 +158,7 @@ export async function handleBatchAddSecrets(request, env, ctx) {
 		return createJsonResponse(
 			{
 				success: true,
-				message: `批次匯入完成: 成功 ${successCount} 個, 失敗 ${failCount} 個`,
+				message: `批量导入完成: 成功 ${successCount} 个, 失败 ${failCount} 个`,
 				successCount,
 				failCount,
 				totalCount: secrets.length,
@@ -164,7 +168,7 @@ export async function handleBatchAddSecrets(request, env, ctx) {
 			request,
 		);
 	} catch (error) {
-		// 如果是已知的錯誤類型，記錄並轉換
+		// 如果是已知的錯誤型別，記錄並轉換
 		if (
 			error instanceof ValidationError ||
 			error instanceof StorageError ||
@@ -177,12 +181,12 @@ export async function handleBatchAddSecrets(request, env, ctx) {
 
 		// 未知錯誤
 		logger.error(
-			'批次匯入失敗',
+			'批量导入失败',
 			{
 				errorMessage: error.message,
 			},
 			error,
 		);
-		return createErrorResponse('批次匯入失敗', `批次匯入金鑰時發生內部錯誤：${error.message}`, 500, request);
+		return createErrorResponse('批量导入失败', `批量导入密钥时发生内部错误：${error.message}`, 500, request);
 	}
 }

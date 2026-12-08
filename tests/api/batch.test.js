@@ -1,24 +1,29 @@
 /**
- * 批次匯入功能測試
- * 測試 src/api/secrets/batch.js 模組
+ * 批量导入功能测试
+ * 测试 src/api/secrets/batch.js 模块
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { handleBatchAddSecrets } from '../../src/api/secrets/batch.js';
+import { decryptSecrets, encryptSecrets } from '../../src/utils/encryption.js';
+import { saveHOTPCounterState } from '../../src/api/secrets/counter-state.js';
 
-// Mock KV 儲存
+// Mock KV 存储
 class MockKV {
   constructor() {
     this.store = new Map();
   }
 
   async get(key, type = 'text') {
+		if (Array.isArray(key)) {
+			return new Map(await Promise.all(key.map(async (item) => [item, await this.get(item, type)])));
+		}
     const value = this.store.get(key);
     if (value === undefined) {
       return null;
     }
     if (type === 'json') {
-      // 如果已經是物件，直接返回；否則解析 JSON
+      // 如果已经是对象，直接返回；否则解析 JSON
       if (typeof value === 'object') {
         return value;
       }
@@ -28,7 +33,7 @@ class MockKV {
   }
 
   async put(key, value, _options = {}) {
-    // 儲存時保持原始類型（支援物件儲存）
+    // 存储时保持原始类型（支持对象存储）
     this.store.set(key, value);
   }
 
@@ -48,7 +53,7 @@ class MockKV {
   }
 }
 
-// 建立 Mock 環境
+// 创建 Mock 环境
 function createMockEnv() {
   return {
     SECRETS_KV: new MockKV(),
@@ -57,7 +62,7 @@ function createMockEnv() {
   };
 }
 
-// 建立 Mock Request
+// 创建 Mock Request
 function createMockRequest(body = {}, method = 'POST', url = 'https://example.com/api/secrets/batch') {
   return new Request(url, {
     method,
@@ -70,12 +75,12 @@ function createMockRequest(body = {}, method = 'POST', url = 'https://example.co
 }
 
 describe('Batch Import API Module', () => {
-  describe('handleBatchAddSecrets - 批次匯入', () => {
+  describe('handleBatchAddSecrets - 批量导入', () => {
     beforeEach(() => {
       vi.clearAllMocks();
     });
 
-    it('應該成功批次匯入多個金鑰', async () => {
+    it('应该成功批量导入多个密钥', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -190,8 +195,8 @@ describe('Batch Import API Module', () => {
       expect(backupKeys.keys.length).toBe(0);
     });
 
-    // 防禦偽造 chunk 後設資料的單請求：即便客戶端偽造 chunkIndex/chunkCount 跳過事件驅動備份，
-    // 服務端仍需 stage pending data hash 以便 cron 通過雜湊比對兜底觸發備份。
+    // 防御伪造 chunk 元数据的单请求：即便客户端伪造 chunkIndex/chunkCount 跳过事件驱动备份，
+    // 服务端仍需 stage pending data hash 以便 cron 通过哈希比对兜底触发备份。
     it('should stage pending data hash when client forges chunk metadata to defer backup', async () => {
       const env = createMockEnv();
       const ctx = { waitUntil: vi.fn() };
@@ -215,16 +220,16 @@ describe('Batch Import API Module', () => {
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
 
-      // 事件驅動備份確實被跳過（這是最佳化的預期行為）
+      // 事件驱动备份确实被跳过（这是优化的预期行为）
       const backupKeys = await env.SECRETS_KV.list({ prefix: 'backup_' });
       expect(backupKeys.keys.length).toBe(0);
 
-      // 但金鑰資料已落盤
+      // 但密钥数据已落盘
       const storedSecrets = await env.SECRETS_KV.get('secrets', 'text');
       expect(storedSecrets).toBeTruthy();
 
-      // 關鍵：pending_backup_hash 必須被 stage，這樣 cron 在 currentHash !== lastHash
-      // 或 pendingHashHasCommittedBackup === false 時仍能補償備份
+      // 关键：pending_backup_hash 必须被 stage，这样 cron 在 currentHash !== lastHash
+      // 或 pendingHashHasCommittedBackup === false 时仍能补偿备份
       const pendingHashRaw = await env.SECRETS_KV.get('pending_backup_hash', 'text');
       expect(pendingHashRaw).toBeTruthy();
       const pendingHash = JSON.parse(pendingHashRaw);
@@ -233,10 +238,10 @@ describe('Batch Import API Module', () => {
       expect(typeof pendingHash.updatedAt).toBe('string');
     });
 
-    it('應該處理部分成功的批次匯入', async () => {
+    it('应该处理部分成功的批量导入', async () => {
       const env = createMockEnv();
 
-      // 先新增一個金鑰
+      // 先添加一个密钥
       await env.SECRETS_KV.put('secrets', JSON.stringify([{
         id: '1',
         name: 'GitHub',
@@ -251,7 +256,7 @@ describe('Batch Import API Module', () => {
       const request = createMockRequest({
         secrets: [
           {
-            name: 'GitHub', // 重複
+            name: 'GitHub', // 重复
             account: 'user1@example.com',
             secret: 'JBSWY3DPEHPK3PXP',
             type: 'TOTP'
@@ -263,7 +268,7 @@ describe('Batch Import API Module', () => {
             type: 'TOTP'
           },
           {
-            name: 'AWS', // 無效金鑰
+            name: 'AWS', // 无效密钥
             secret: 'INVALID!!!',
             type: 'TOTP'
           }
@@ -279,14 +284,14 @@ describe('Batch Import API Module', () => {
       expect(data.failCount).toBe(2);
       expect(data.totalCount).toBe(3);
 
-      // 檢查結果詳情
+      // 检查结果详情
       expect(data.results[0].success).toBe(false);
       expect(data.results[0].error).toContain('已存在');
       expect(data.results[1].success).toBe(true);
       expect(data.results[2].success).toBe(false);
     });
 
-    it('應該驗證必需欄位', async () => {
+    it('应该验证必需字段', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -308,7 +313,7 @@ describe('Batch Import API Module', () => {
       expect(data.results[0].error).toBeDefined();
     });
 
-    it('應該驗證金鑰格式', async () => {
+    it('应该验证密钥格式', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -329,7 +334,7 @@ describe('Batch Import API Module', () => {
       expect(data.results[0].success).toBe(false);
     });
 
-    it('應該處理空陣列', async () => {
+    it('应该处理空数组', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -339,7 +344,7 @@ describe('Batch Import API Module', () => {
       const response = await handleBatchAddSecrets(request, env);
       const data = await response.json();
 
-      // 空陣列可能被視為無效請求，返回 400 或 200 都合理
+      // 空数组可能被视为无效请求，返回 400 或 200 都合理
       expect([200, 400].includes(response.status)).toBe(true);
 
       if (response.status === 200) {
@@ -349,7 +354,7 @@ describe('Batch Import API Module', () => {
       }
     });
 
-    it('應該支援 HOTP 類型', async () => {
+    it('应该支持 HOTP 类型', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -372,7 +377,32 @@ describe('Batch Import API Module', () => {
       expect(data.results[0].secret.counter).toBe(0);
     });
 
-    it('應該設定預設值', async () => {
+		it('批量导入保存时保留现有HOTP sidecar有效计数器', async () => {
+			const env = createMockEnv();
+			const existingHOTP = {
+				id: 'existing-hotp',
+				name: 'Existing HOTP',
+				account: '',
+				secret: 'JBSWY3DPEHPK3PXP',
+				type: 'HOTP',
+				digits: 6,
+				period: 30,
+				algorithm: 'SHA1',
+				counter: 2
+			};
+			await env.SECRETS_KV.put('secrets', await encryptSecrets([existingHOTP], env));
+			await saveHOTPCounterState(env, existingHOTP, 9);
+
+			const response = await handleBatchAddSecrets(createMockRequest({
+				secrets: [{ name: 'New TOTP', secret: 'MFRGGZDFMZTWQ2LK' }]
+			}), env);
+			const storedSecrets = await decryptSecrets(await env.SECRETS_KV.get('secrets', 'text'), env);
+
+			expect(response.status).toBe(200);
+			expect(storedSecrets.find(({ id }) => id === existingHOTP.id).counter).toBe(9);
+		});
+
+    it('应该设置默认值', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -397,10 +427,10 @@ describe('Batch Import API Module', () => {
       expect(secret.algorithm).toBe('SHA1');
     });
 
-    it('應該檢查重複（同名同帳戶）', async () => {
+    it('应该检查重复（同名同账户）', async () => {
       const env = createMockEnv();
 
-      // 先新增一個金鑰
+      // 先添加一个密钥
       await env.SECRETS_KV.put('secrets', JSON.stringify([{
         id: '1',
         name: 'GitHub',
@@ -416,8 +446,8 @@ describe('Batch Import API Module', () => {
         secrets: [
           {
             name: 'GitHub',
-            account: 'user@example.com', // 重複
-            secret: 'JBSWY3DPEHPK3PXP'   // 相同的 secret 才算重複
+            account: 'user@example.com', // 重复
+            secret: 'JBSWY3DPEHPK3PXP'   // 相同的 secret 才算重复
           }
         ]
       });
@@ -430,10 +460,10 @@ describe('Batch Import API Module', () => {
       expect(data.results[0].error).toContain('已存在');
     });
 
-    it('應該允許同名不同帳戶', async () => {
+    it('应该允许同名不同账户', async () => {
       const env = createMockEnv();
 
-      // 先新增一個金鑰
+      // 先添加一个密钥
       await env.SECRETS_KV.put('secrets', JSON.stringify([{
         id: '1',
         name: 'GitHub',
@@ -449,7 +479,7 @@ describe('Batch Import API Module', () => {
         secrets: [
           {
             name: 'GitHub',
-            account: 'user2@example.com', // 不同帳戶
+            account: 'user2@example.com', // 不同账户
             secret: 'JBSWY3DPEHPK3PXQ'
           }
         ]
@@ -462,20 +492,20 @@ describe('Batch Import API Module', () => {
       expect(data.failCount).toBe(0);
     });
 
-    it('應該觸發 Rate Limiting', async () => {
+    it('应该触发 Rate Limiting', async () => {
       const env = createMockEnv();
 
       const body = {
         secrets: [{ name: 'Test', secret: 'JBSWY3DPEHPK3PXP' }]
       };
 
-      // 連續呼叫多次觸發限制（bulk preset: 20/5分鐘）
+      // 连续调用多次触发限制（bulk preset: 20/5分钟）
       for (let i = 0; i < 20; i++) {
         const req = createMockRequest(body);
         await handleBatchAddSecrets(req, env);
       }
 
-      // 第21次應該被限制
+      // 第21次应该被限制
       const response = await handleBatchAddSecrets(createMockRequest(body), env);
       const data = await response.json();
 
@@ -484,7 +514,7 @@ describe('Batch Import API Module', () => {
       expect(data.error).toContain('請求過於頻繁');
     });
 
-    it('應該生成唯一的金鑰 ID', async () => {
+    it('应该生成唯一的密钥 ID', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -503,15 +533,15 @@ describe('Batch Import API Module', () => {
       expect(id1).toBeDefined();
       expect(id2).toBeDefined();
       expect(id1).not.toBe(id2);
-      // UUID 格式驗證
+      // UUID 格式验证
       expect(id1).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     });
 
 
-    it('應該處理加密的現有資料', async () => {
+    it('应该处理加密的现有数据', async () => {
       const env = createMockEnv();
 
-      // 先新增一個加密的金鑰
+      // 先添加一个加密的密钥
       const { encryptData } = await import('../../src/utils/encryption.js');
       const existingSecrets = [{
         id: '1',
@@ -538,7 +568,7 @@ describe('Batch Import API Module', () => {
       expect(data.successCount).toBe(1);
     });
 
-    it('應該返回詳細的結果索引', async () => {
+    it('应该返回详细的结果索引', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -560,10 +590,10 @@ describe('Batch Import API Module', () => {
       expect(data.results[2].success).toBe(true);
     });
 
-    it('應該驗證請求體格式', async () => {
+    it('应该验证请求体格式', async () => {
       const env = createMockEnv();
 
-      // 缺少 secrets 欄位
+      // 缺少 secrets 字段
       const request = createMockRequest({
         wrongField: []
       });
@@ -575,7 +605,7 @@ describe('Batch Import API Module', () => {
       expect(data.error || data.message).toBeDefined();
     });
 
-    it('應該拒絕非陣列的 secrets', async () => {
+    it('应该拒绝非数组的 secrets', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -589,7 +619,7 @@ describe('Batch Import API Module', () => {
       expect(data.error || data.message).toBeDefined();
     });
 
-    it('應該支援自定義 OTP 引數', async () => {
+    it('应该支持自定义 OTP 参数', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
@@ -616,15 +646,15 @@ describe('Batch Import API Module', () => {
       expect(secret.algorithm).toBe('SHA256');
     });
 
-    it('應該處理混合成功和失敗的場景', async () => {
+    it('应该处理混合成功和失败的场景', async () => {
       const env = createMockEnv();
 
       const request = createMockRequest({
         secrets: [
           { name: 'Valid1', secret: 'JBSWY3DPEHPK3PXP' },
-          { name: '', secret: 'JBSWY3DPEHPK3PXQ' }, // 空名稱
+          { name: '', secret: 'JBSWY3DPEHPK3PXQ' }, // 空名称
           { name: 'Valid2', secret: 'JBSWY3DPEHPK3PXR' },
-          { name: 'Invalid', secret: '!!!' }, // 無效金鑰
+          { name: 'Invalid', secret: '!!!' }, // 无效密钥
           { name: 'Valid3', secret: 'JBSWY3DPEHPK3PXS' }
         ]
       });
@@ -636,7 +666,7 @@ describe('Batch Import API Module', () => {
       expect(data.successCount).toBe(3);
       expect(data.failCount).toBe(2);
 
-      // 驗證具體哪些成功/失敗
+      // 验证具体哪些成功/失败
       expect(data.results[0].success).toBe(true);
       expect(data.results[1].success).toBe(false);
       expect(data.results[2].success).toBe(true);
@@ -644,10 +674,10 @@ describe('Batch Import API Module', () => {
       expect(data.results[4].success).toBe(true);
     });
 
-    it('應該處理大批次匯入', async () => {
+    it('应该处理大批量导入', async () => {
       const env = createMockEnv();
 
-      // 建立 50 個金鑰
+      // 创建 50 个密钥
       const secrets = Array.from({ length: 50 }, (_, i) => ({
         name: `Service${i}`,
         secret: 'JBSWY3DPEHPK3PXP',

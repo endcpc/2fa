@@ -28,7 +28,7 @@ export function getHTMLParserCode() {
         const parser = new DOMParser();
         const doc = parser.parseFromString(htmlContent, 'text/html');
 
-        // 查詢所有table元素
+        // 查找所有table元素
         const tables = doc.querySelectorAll('table');
 
         if (tables.length === 0) {
@@ -39,7 +39,7 @@ export function getHTMLParserCode() {
         // 檢測 Ente Auth 格式: 帶有 class="otp-entry" 的表格
         const enteAuthTables = doc.querySelectorAll('table.otp-entry');
         if (enteAuthTables.length > 0) {
-          console.log('檢測到 Ente Auth HTML 格式');
+          console.log('检测到 Ente Auth HTML 格式');
 
           enteAuthTables.forEach((table, index) => {
             try {
@@ -49,7 +49,7 @@ export function getHTMLParserCode() {
               // 取得所有 <p> 元素
               const paragraphs = firstCell.querySelectorAll('p');
               if (paragraphs.length < 4) {
-                console.warn('Ente Auth 條目欄位不足，跳過');
+                console.warn('Ente Auth 条目字段不足，跳过');
                 return;
               }
 
@@ -81,14 +81,14 @@ export function getHTMLParserCode() {
 
               // 驗證必要資料
               if (!secret) {
-                console.warn('跳過無金鑰的 Ente Auth 條目 (索引 ' + index + ')');
+                console.warn('跳过无密钥的 Ente Auth 条目 (索引 ' + index + ')');
                 return;
               }
 
               // 清理金鑰
               secret = secret.replace(/\\s+/g, '').toUpperCase();
 
-              // 建置 otpauth:// URL
+              // 構建 otpauth:// URL
               let label = '';
               if (issuer && account) {
                 label = encodeURIComponent(issuer) + ':' + encodeURIComponent(account);
@@ -111,13 +111,13 @@ export function getHTMLParserCode() {
               const otpauthUrl = 'otpauth://' + protocol + '/' + label + '?' + params.toString();
               otpauthUrls.push(otpauthUrl);
 
-              console.log('Ente Auth 條目 ' + (index + 1) + ':', issuer, account);
+              console.log('Ente Auth 条目 ' + (index + 1) + ':', issuer, account);
             } catch (err) {
-              console.error('解析 Ente Auth 條目失敗 (索引 ' + index + '):', err);
+              console.error('解析 Ente Auth 条目失败 (索引 ' + index + '):', err);
             }
           });
 
-          console.log('成功解析 Ente Auth 格式，共 ' + otpauthUrls.length + ' 條');
+          console.log('成功解析 Ente Auth 格式，共 ' + otpauthUrls.length + ' 条');
           return otpauthUrls;
         }
 
@@ -148,7 +148,7 @@ export function getHTMLParserCode() {
               // 清理金鑰
               secret = secret.replace(/\\s+/g, '').toUpperCase();
 
-              // 建置 otpauth:// URL
+              // 構建 otpauth:// URL
               let label = '';
               if (issuer && account) {
                 label = encodeURIComponent(issuer) + ':' + encodeURIComponent(account);
@@ -162,19 +162,26 @@ export function getHTMLParserCode() {
               params.set('secret', secret);
               if (issuer) params.set('issuer', issuer);
 
-              const otpauthUrl = 'otpauth://totp/' + label + '?' + params.toString();
+              const type = cells.length >= 8 && cells[3].textContent.trim().toUpperCase() === 'HOTP' ? 'hotp' : 'totp';
+              if (cells.length >= 8) {
+                params.set('digits', cells[4].textContent.trim() || '6');
+                params.set('algorithm', cells[6].textContent.trim() || 'SHA1');
+                if (type === 'hotp') params.set('counter', cells[7].textContent.trim() || '0');
+                else params.set('period', cells[5].textContent.trim() || '30');
+              }
+              const otpauthUrl = 'otpauth://' + type + '/' + label + '?' + params.toString();
               otpauthUrls.push(otpauthUrl);
 
             } catch (err) {
-              console.error('解析 HTML 行失敗 (表 ' + tableIndex + ', 行 ' + rowIndex + '):', err);
+              console.error('解析 HTML 行失败 (表 ' + tableIndex + ', 行 ' + rowIndex + '):', err);
             }
           });
         });
 
-        console.log('成功從 HTML 解析 ' + otpauthUrls.length + ' 條金鑰');
+        console.log('成功从 HTML 解析 ' + otpauthUrls.length + ' 条密钥');
 
       } catch (error) {
-        console.error('解析HTML失敗:', error);
+        console.error('解析HTML失败:', error);
       }
 
       return otpauthUrls;

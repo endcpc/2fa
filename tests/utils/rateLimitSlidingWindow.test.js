@@ -1,6 +1,6 @@
 /**
- * Rate Limiting 滑動視窗演算法測試
- * 重點測試視窗邊界攻擊防護
+ * Rate Limiting 滑动窗口算法测试
+ * 重点测试窗口边界攻击防护
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -11,14 +11,16 @@ import {
   getRateLimitInfo
 } from '../../src/utils/rateLimit.js';
 
-// Mock KV 儲存
+// Mock KV 存储
 function createMockKV() {
   const store = new Map();
 
   return {
     async get(key, type = 'text') {
       const value = store.get(key);
-      if (!value) return null;
+      if (!value) {
+        return null;
+      }
 
       if (type === 'json') {
         try {
@@ -35,19 +37,19 @@ function createMockKV() {
     async delete(key) {
       store.delete(key);
     },
-    _store: store // 用於測試檢查
+    _store: store // 用于测试检查
   };
 }
 
-// Mock 環境
+// Mock 环境
 function createMockEnv() {
   return {
     SECRETS_KV: createMockKV(),
-    LOG_LEVEL: 'ERROR' // 減少測試輸出
+    LOG_LEVEL: 'ERROR' // 减少测试输出
   };
 }
 
-describe('Rate Limiting - 滑動視窗演算法', () => {
+describe('Rate Limiting - 滑动窗口算法', () => {
   let env;
 
   beforeEach(() => {
@@ -55,7 +57,7 @@ describe('Rate Limiting - 滑動視窗演算法', () => {
   });
 
   describe('基本功能', () => {
-    it('應該允許限制內的請求', async () => {
+    it('应该允许限制内的请求', async () => {
       const result1 = await checkRateLimitSlidingWindow('test-key', env, {
         maxAttempts: 5,
         windowSeconds: 60
@@ -74,15 +76,15 @@ describe('Rate Limiting - 滑動視窗演算法', () => {
       expect(result2.remaining).toBe(3);
     });
 
-    it('應該拒絕超過限制的請求', async () => {
+    it('应该拒绝超过限制的请求', async () => {
       const options = { maxAttempts: 3, windowSeconds: 60 };
 
-      // 傳送3個請求（達到限制）
+      // 发送3个请求（达到限制）
       await checkRateLimitSlidingWindow('test-key', env, options);
       await checkRateLimitSlidingWindow('test-key', env, options);
       await checkRateLimitSlidingWindow('test-key', env, options);
 
-      // 第4個請求應該被拒絕
+      // 第4个请求应该被拒绝
       const result = await checkRateLimitSlidingWindow('test-key', env, options);
 
       expect(result.allowed).toBe(false);
@@ -90,7 +92,7 @@ describe('Rate Limiting - 滑動視窗演算法', () => {
       expect(result.algorithm).toBe('sliding-window');
     });
 
-    it('應該正確計算 resetAt 時間', async () => {
+    it('应该正确计算 resetAt 时间', async () => {
       const now = Date.now();
       const windowSeconds = 60;
 
@@ -104,41 +106,41 @@ describe('Rate Limiting - 滑動視窗演算法', () => {
     });
   });
 
-  describe('視窗邊界攻擊防護（關鍵測試）', () => {
-    it('應該防止視窗邊界突發攻擊', async () => {
-      const options = { maxAttempts: 5, windowSeconds: 2 }; // 2秒視窗，5次限制
+  describe('窗口边界攻击防护（关键测试）', () => {
+    it('应该防止窗口边界突发攻击', async () => {
+      const options = { maxAttempts: 5, windowSeconds: 2 }; // 2秒窗口，5次限制
       let now = Date.now();
 
       vi.spyOn(Date, 'now').mockImplementation(() => now);
 
       try {
-        // t=0s: 傳送5個請求（達到限制）
+        // t=0s: 发送5个请求（达到限制）
         for (let i = 0; i < 5; i++) {
           const result = await checkRateLimitSlidingWindow('attack-test', env, options);
           expect(result.allowed).toBe(true);
         }
 
-        // t=0s: 第6個請求應該被拒絕
+        // t=0s: 第6个请求应该被拒绝
         let result = await checkRateLimitSlidingWindow('attack-test', env, options);
         expect(result.allowed).toBe(false);
 
-        // t=1.0s: 視窗內還有5個請求，仍應拒絕
+        // t=1.0s: 窗口内还有5个请求，仍应拒绝
         now += 1000;
         result = await checkRateLimitSlidingWindow('attack-test', env, options);
         expect(result.allowed).toBe(false);
 
-        // t=2.001s: 所有舊請求剛過期，應該允許新請求
-        now += 1001; // 總共2.001秒
+        // t=2.001s: 所有旧请求刚过期，应该允许新请求
+        now += 1001; // 总共2.001秒
         result = await checkRateLimitSlidingWindow('attack-test', env, options);
         expect(result.allowed).toBe(true);
 
-        // 繼續傳送4個請求，填滿視窗（現在視窗內有5個請求）
+        // 继续发送4个请求，填满窗口（现在窗口内有5个请求）
         for (let i = 0; i < 4; i++) {
           result = await checkRateLimitSlidingWindow('attack-test', env, options);
           expect(result.allowed).toBe(true);
         }
 
-        // 下一個請求應該被拒絕（視窗內已有5個請求）
+        // 下一个请求应该被拒绝（窗口内已有5个请求）
         result = await checkRateLimitSlidingWindow('attack-test', env, options);
         expect(result.allowed).toBe(false);
 
@@ -147,75 +149,74 @@ describe('Rate Limiting - 滑動視窗演算法', () => {
       }
     });
 
-    it('對比：固定視窗容易受到視窗邊界攻擊', async () => {
-      // 這個測試演示固定視窗的問題
+    it('对比：固定窗口容易受到窗口边界攻击', async () => {
+      // 这个测试演示固定窗口的问题
       const options = { maxAttempts: 5, windowSeconds: 2, algorithm: 'fixed-window' };
       const startTime = Date.now();
       let now = startTime;
 
-      const realDateNow = Date.now.bind(Date);
       vi.spyOn(Date, 'now').mockImplementation(() => now);
 
       try {
-        // t=0s: 傳送5個請求（達到限制）
+        // t=0s: 发送5个请求（达到限制）
         for (let i = 0; i < 5; i++) {
           const result = await checkRateLimit('fixed-attack', env, options);
           expect(result.allowed).toBe(true);
         }
 
-        // t=0s: 第6個請求被拒絕
+        // t=0s: 第6个请求被拒绝
         let result = await checkRateLimit('fixed-attack', env, options);
         expect(result.allowed).toBe(false);
 
-        // t=2.1s: 視窗重置後，立即可以再發5個請求
-        now = startTime + 2100; // 新視窗開始
+        // t=2.1s: 窗口重置后，立即可以再发5个请求
+        now = startTime + 2100; // 新窗口开始
         for (let i = 0; i < 5; i++) {
           result = await checkRateLimit('fixed-attack', env, options);
           expect(result.allowed).toBe(true);
         }
 
-        // 結果：固定視窗允許在極短時間內傳送10個請求（視窗切換時）
+        // 结果：固定窗口允许在极短时间内发送10个请求（窗口切换时）
 
       } finally {
         vi.restoreAllMocks();
       }
     });
 
-    it('滑動視窗應該平滑限流，無突發漏洞', async () => {
+    it('滑动窗口应该平滑限流，无突发漏洞', async () => {
       const options = { maxAttempts: 5, windowSeconds: 3 };
       let now = Date.now();
 
       vi.spyOn(Date, 'now').mockImplementation(() => now);
 
       try {
-        // 模擬均勻分佈的請求
+        // 模拟均匀分布的请求
         const results = [];
 
-        // 每500ms傳送一個請求，持續4秒
+        // 每500ms发送一个请求，持续4秒
         for (let i = 0; i < 8; i++) {
           const result = await checkRateLimitSlidingWindow('smooth-test', env, options);
           results.push({ time: now, allowed: result.allowed });
           now += 500;
         }
 
-        // 驗證結果
-        // t=0.0s: 允許 (1/5)
-        // t=0.5s: 允許 (2/5)
-        // t=1.0s: 允許 (3/5)
-        // t=1.5s: 允許 (4/5)
-        // t=2.0s: 允許 (5/5)
-        // t=2.5s: 拒絕 (視窗內還有5個)
-        // t=3.0s: 允許 (t=0s的請求過期)
-        // t=3.5s: 允許 (t=0.5s的請求過期)
+        // 验证结果
+        // t=0.0s: 允许 (1/5)
+        // t=0.5s: 允许 (2/5)
+        // t=1.0s: 允许 (3/5)
+        // t=1.5s: 允许 (4/5)
+        // t=2.0s: 允许 (5/5)
+        // t=2.5s: 拒绝 (窗口内还有5个)
+        // t=3.0s: 允许 (t=0s的请求过期)
+        // t=3.5s: 允许 (t=0.5s的请求过期)
 
         expect(results[0].allowed).toBe(true);
         expect(results[1].allowed).toBe(true);
         expect(results[2].allowed).toBe(true);
         expect(results[3].allowed).toBe(true);
         expect(results[4].allowed).toBe(true);
-        expect(results[5].allowed).toBe(false); // 視窗滿
-        expect(results[6].allowed).toBe(true);  // 舊請求過期
-        expect(results[7].allowed).toBe(true);  // 舊請求過期
+        expect(results[5].allowed).toBe(false); // 窗口满
+        expect(results[6].allowed).toBe(true);  // 旧请求过期
+        expect(results[7].allowed).toBe(true);  // 旧请求过期
 
       } finally {
         vi.restoreAllMocks();
@@ -223,62 +224,62 @@ describe('Rate Limiting - 滑動視窗演算法', () => {
     });
   });
 
-  describe('時間戳清理和效能', () => {
-    it('應該自動清理過期的時間戳', async () => {
+  describe('时间戳清理和性能', () => {
+    it('应该自动清理过期的时间戳', async () => {
       const options = { maxAttempts: 5, windowSeconds: 2 };
       let now = Date.now();
 
       vi.spyOn(Date, 'now').mockImplementation(() => now);
 
       try {
-        // 傳送5個請求
+        // 发送5个请求
         for (let i = 0; i < 5; i++) {
           await checkRateLimitSlidingWindow('cleanup-test', env, options);
         }
 
-        // 檢查儲存的資料
+        // 检查存储的数据
         const data1 = await env.SECRETS_KV.get('ratelimit:v2:cleanup-test', 'json');
         expect(data1.timestamps.length).toBe(5);
 
-        // 等待視窗過期
+        // 等待窗口过期
         now += 3000;
 
-        // 傳送新請求
+        // 发送新请求
         await checkRateLimitSlidingWindow('cleanup-test', env, options);
 
-        // 舊的時間戳應該被清理
+        // 旧的时间戳应该被清理
         const data2 = await env.SECRETS_KV.get('ratelimit:v2:cleanup-test', 'json');
-        expect(data2.timestamps.length).toBe(1); // 只有新請求
+        expect(data2.timestamps.length).toBe(1); // 只有新请求
 
       } finally {
         vi.restoreAllMocks();
       }
     });
 
-    it('應該限制時間戳陣列的最大長度', async () => {
+    it('应该限制时间戳数组的最大长度', async () => {
       const options = { maxAttempts: 5, windowSeconds: 60 };
 
-      // 傳送大量請求（超過 maxAttempts * 2）
+      // 发送大量请求（超过 maxAttempts * 2）
       for (let i = 0; i < 15; i++) {
         await checkRateLimitSlidingWindow('size-test', env, options);
       }
 
-      // 檢查陣列長度
+      // 检查数组长度
       const data = await env.SECRETS_KV.get('ratelimit:v2:size-test', 'json');
       expect(data.timestamps.length).toBeLessThanOrEqual(20); // maxAttempts * 2 或 20
     });
   });
 
   describe('getRateLimitInfo', () => {
-    it('應該返回滑動視窗的準確資訊', async () => {
+    it('应该返回滑动窗口的准确信息', async () => {
       const options = { maxAttempts: 5, windowSeconds: 60 };
 
-      // 傳送3個請求
+      // 发送3个请求
       await checkRateLimitSlidingWindow('info-test', env, options);
       await checkRateLimitSlidingWindow('info-test', env, options);
       await checkRateLimitSlidingWindow('info-test', env, options);
 
-      // 取得資訊
+      // 获取信息
       const info = await getRateLimitInfo('info-test', env, options);
 
       expect(info.count).toBe(3);
@@ -288,15 +289,15 @@ describe('Rate Limiting - 滑動視窗演算法', () => {
   });
 
   describe('resetRateLimit', () => {
-    it('應該清理兩個版本的資料', async () => {
-      // 建立v1和v2資料
+    it('应该清理两个版本的数据', async () => {
+      // 创建v1和v2数据
       await env.SECRETS_KV.put('ratelimit:reset-test', JSON.stringify({ count: 5 }));
       await env.SECRETS_KV.put('ratelimit:v2:reset-test', JSON.stringify({ timestamps: [Date.now()] }));
 
       // 重置
       await resetRateLimit('reset-test', env);
 
-      // 驗證清理
+      // 验证清理
       const v1Data = await env.SECRETS_KV.get('ratelimit:reset-test');
       const v2Data = await env.SECRETS_KV.get('ratelimit:v2:reset-test');
 
@@ -305,8 +306,8 @@ describe('Rate Limiting - 滑動視窗演算法', () => {
     });
   });
 
-  describe('演算法選擇', () => {
-    it('預設應該使用滑動視窗', async () => {
+  describe('算法选择', () => {
+    it('默认应该使用滑动窗口', async () => {
       const result = await checkRateLimit('default-test', env, {
         maxAttempts: 5,
         windowSeconds: 60
@@ -315,7 +316,7 @@ describe('Rate Limiting - 滑動視窗演算法', () => {
       expect(result.algorithm).toBe('sliding-window');
     });
 
-    it('應該支援顯式選擇固定視窗', async () => {
+    it('应该支持显式选择固定窗口', async () => {
       const result = await checkRateLimit('fixed-test', env, {
         maxAttempts: 5,
         windowSeconds: 60,

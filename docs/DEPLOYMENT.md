@@ -1,1445 +1,445 @@
 # 🚀 部署指南
 
-本文件提供三種部署方式，請根據您的技術背景選擇：
+本文件提供兩種部署方式：
 
-- **[一鍵部署指南](#一鍵部署指南)** - 最快捷但需要後續設定
-- **[非開發者部署指南](#非開發者部署指南)** - 零基礎圖文教程，詳細到每一步
-- **[開發者部署指南](#開發者部署指南)** - 快速命令列部署，5分鐘完成
-
----
-
-## 🚀 一鍵部署指南
-
-**適合人群**：想要快速體驗 Cloudflare Workers 部署，願意後續手動設定
-
-**部署時間**：2-3 分鐘部署 + 5-10 分鐘設定
-
-**優點**：
-
-- ✅ 點選按鈕即可部署
-- ✅ 無需安裝 Node.js 和命令列工具
-- ✅ 自動建立 Worker
-
-**缺點**：
-
-- ⚠️ KV Namespace 需要手動設定
-- ⚠️ 加密金鑰需要手動設定
-- ⚠️ 需要了解 Cloudflare Dashboard 操作
+- **[一鍵部署](#一键部署)** — 點選按鈕即可完成，適合大多數使用者
+- **[命令列部署](#命令行部署)** — 適合開發者或需要自定義配置的使用者
 
 ---
 
-### 第 1 步：點選一鍵部署
+## 一鍵部署
+
+**部署時間**：約 5 分鐘
+
+### 第 1 步：部署 Worker
 
 [![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa)
 
-1. 點選上面的部署按鈕
-2. 如果未登入 Cloudflare，會提示登入
-3. 授權 GitHub 訪問（首次使用需要）
-4. 選擇倉庫和分支
-5. 點選 "Deploy" 按鈕
+1. 點選上方部署按鈕，使用 GitHub 登入並授權
+2. 登入 Cloudflare 帳戶，點選 **Deploy** 等待部署完成
+3. 記下您的 Worker URL（如 `https://2fa-xxxx.workers.dev`）
 
-**會發生什麼**：
+> 專案 `wrangler.toml` 已顯式宣告 `SECRETS_KV` 和 Durable Object `SECRETS_STORE`，Wrangler 會在首次部署時自動建立它們並在後續部署中複用，無需手動建立。
+> 部署頁面的 **Name your KV namespace** 會另外新建一個 KV（預設名為 `2fa`），但它不會被使用：首次部署時 Wrangler 建立並繫結的是 `<Worker 名>-secrets-kv`，帳戶資料都儲存在那裡。前者始終為空，可以在 **Workers KV** 頁面刪除；刪除前先在 Worker 的 **設定 → 繫結** 中確認 `SECRETS_KV` 指向的不是它。
+> 如果您在 Cloudflare Dashboard 中手動配置 Git 構建命令，**部署命令請使用 `npm run deploy`，不要直接寫 `npx wrangler deploy`**。專案構建器會為頁面、主題離線快照和懶載入模組生成一致的構建身份。
+> 在 Workers Builds 中構建時，`npm run deploy` 按 Cloudflare 提供的實際 Worker 名稱（環境變數 `WRANGLER_CI_OVERRIDE_NAME`）查詢已有 KV。即使 Dashboard 中的 Worker 名與 `wrangler.toml` 的 `name` 不同，也不會繫結到同一帳戶裡按配置名建立的其他部署的 KV。
 
-- Worker 會被自動建立和部署
-- 程式碼會從 GitHub 倉庫拉取
-- 顯示部署成功的 URL
+### 第 2 步：（強烈推薦）配置加密金鑰
 
-📝 **記下您的 Worker URL**（如 `https://2fa-xxxx.workers.dev`）
+配置 `ENCRYPTION_KEY` 後，金鑰資料將使用 AES-GCM 256 位加密儲存。
 
-⚠️ **此時訪問 URL 會顯示錯誤**，因為還需要設定 KV Namespace。
+1. 生成加密金鑰（任選一種方式）：
 
----
+   ```bash
+   openssl rand -base64 32
+   # 或
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   ```
 
-### 第 2 步：建立 KV Namespace
-
-1. **訪問 Cloudflare Dashboard**：
-   - 登入 [Cloudflare Dashboard](https://dash.cloudflare.com)
-   - 點選左側選單 **Workers & Pages**
-   - 點選 **KV**
-
-2. **建立 KV Namespace**：
-   - 點選 **Create a namespace** 按鈕
-   - 輸入名稱：`2fa-secrets`（可以自定義）
-   - 點選 **Add**
-
-3. **記下 Namespace ID**：
-   - 建立成功後，記下顯示的 **ID**（類似 `a98735f310c24a9786cfd388241258e7`）
-
-📝 **儲存這個 ID**，下一步需要用到。
-
----
-
-### 第 3 步：繫結 KV Namespace 到 Worker
-
-1. **開啟 Worker 設定**：
-   - 在 Cloudflare Dashboard 中
-   - 轉到 **Workers & Pages**
-   - 找到並點選您的 Worker（名稱為 `2fa`）
-
-2. **新增 KV 繫結**：
-   - 點選 **Settings** 標籤
-   - 滾動到 **Variables and Secrets** 部分
-   - 點選 **KV Namespace Bindings** 旁的 **Add binding**
-
-3. **設定繫結**：
-   - **Variable name**: 輸入 `SECRETS_KV`（必須完全一致）
-   - **KV namespace**: 選擇剛才建立的 `2fa-secrets`
-   - 點選 **Save**
-
-4. **重新部署**：
-   - 點選 **Deployments** 標籤
-   - 點選最新部署右側的 **...** 選單
-   - 選擇 **Retry deployment**
-
-✅ **完成標誌**：重新部署成功，沒有錯誤提示
-
-> 說明：如果後續改為使用 Git 自動建置，Cloudflare 會直接讀取倉庫中的 `wrangler.toml` 進行部署。當前專案設定已顯式宣告 `SECRETS_KV`，Wrangler 會在首次部署時自動建立所需 KV，並在後續部署中繼續複用當前 Worker 已繫結的資源。
-> 如果你在 Cloudflare Dashboard 中手動填寫 Git 建置命令，**部署命令請使用 `npm run deploy`，不要直接寫 `npx wrangler deploy`**，這樣會保留專案裡的版本注入流程，並和倉庫預設部署入口保持一致。
-
----
-
-### 第 4 步：（強烈推薦）設定加密金鑰
-
-**為什麼要設定**？
-
-- 保護您的 2FA 金鑰資料
-- AES-GCM 256 位加密
-- 防止資料洩露
-
-1. **生成加密金鑰**：
-
-   **方法 1：線上生成（推薦）**
-   - 訪問：https://generate-secret.vercel.app/32
-   - 複製生成的 Base64 字串
-
-   **方法 2：使用瀏覽器控制台**
-   - 按 `F12` 開啟瀏覽器控制台
-   - 貼上以下程式碼並回車：
+   沒有命令列環境時，也可以按 `F12` 在瀏覽器控制台執行：
 
    ```javascript
-   crypto
-   	.getRandomValues(new Uint8Array(32))
-   	.reduce((s, b) => s + String.fromCharCode(b), '')
-   	.split('')
-   	.map((c) => btoa(c))
-   	.join('')
-   	.slice(0, 44);
+   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
    ```
 
-   - 複製輸出的字串
-
-2. **在 Worker 中新增 Secret**：
-   - 在 Worker 的 **Settings** 頁面
-   - 滾動到 **Environment Variables** 部分
-   - 點選 **Add variable**
-   - **Type**: 選擇 **Secret**
-   - **Variable name**: 輸入 `ENCRYPTION_KEY`
-   - **Value**: 貼上剛才生成的加密金鑰
+2. 在 Cloudflare Dashboard 中開啟您的 Worker → **Settings** → **Variables and Secrets** → **Add**：
+   - **Type**: `Secret`
+   - **Variable name**: `ENCRYPTION_KEY`
+   - **Value**: 貼上剛才生成的金鑰
    - 點選 **Save and deploy**
 
-⚠️ **重要**：將加密金鑰儲存到密碼管理器，丟失後資料無法解密！
+⚠️ **重要**：`ENCRYPTION_KEY` 是解密資料的唯一主金鑰，Cloudflare 儲存後不會再次顯示原值。請立即將其儲存到密碼管理器或其他安全位置——**丟失後已加密的資料將無法恢復**。如果無法確保儲存原值，寧可暫時不設定。
 
-✅ **完成標誌**：看到 "Successfully saved" 提示
+### 第 3 步：設定管理密碼
 
----
+訪問您的 Worker URL，首次訪問會自動跳轉到 `/setup` 設定頁面：
 
-### 第 5 步：首次訪問設定密碼
+1. 設定管理密碼（至少 8 位，需包含大寫字母、小寫字母、數字和特殊字元）
+2. 確認密碼後點擊"完成設定"，自動登入進入主頁
 
-1. **訪問您的 Worker URL**：
-   - 在瀏覽器中開啟記下的 URL
-   - 例如：`https://2fa-xxxx.workers.dev`
-
-2. **自動跳轉到設定頁面**：
-   - 首次訪問會自動跳轉到 `/setup` 頁面
-   - 看到 "歡迎使用 2FA" 的設定介面
-
-3. **設定管理密碼**：
-   - 輸入密碼（至少 8 位，包含大小寫字母、數字、特殊字元）
-   - 確認密碼
-   - 點選 "完成設定"
-
-4. **自動登入**：
-   - 設定成功後自動登入
-   - 跳轉到主頁面
-   - 可以開始新增 2FA 金鑰
-
-✅ **恭喜！一鍵部署完成！**
+✅ 部署完成，可以開始新增 2FA 金鑰了。
 
 ---
 
-### 一鍵部署常見問題
+## 命令行部署
 
-**Q1: 點選部署按鈕後顯示 "Repository not found"**
+**適合人群**：熟悉命令列，本機已安裝 [Node.js](https://nodejs.org/)（LTS 版本）和 [Git](https://git-scm.com/)
 
-**原因**：GitHub 倉庫許可權問題
-
-**解決**：
-
-- 確認已登入 GitHub
-- 授權 Cloudflare Workers 訪問 GitHub
-- 重試部署
-
----
-
-**Q2: 部署成功但訪問顯示 "Error 1101"**
-
-**原因**：KV Namespace 未正確繫結
-
-**解決**：
-
-- 檢查 KV Namespace 是否已建立
-- 檢查 Variable name 是否為 `SECRETS_KV`（區分大小寫）
-- 重新部署 Worker
-
----
-
-**Q3: 訪問頁面顯示 "服務未設定"**
-
-**原因**：KV 繫結不正確
-
-**解決**：
-
-1. 在 Worker Settings 中檢查 KV Namespace Bindings
-2. 確認 Variable name 完全一致：`SECRETS_KV`
-3. 重新部署
-
----
-
-**Q4: 忘記儲存加密金鑰怎麼辦？**
-
-**解決**：
-
-- 如果還沒有新增資料，可以重新生成並設定新的金鑰
-- 如果已有資料，舊資料無法解密（建議重新匯入）
-- 未來新增的資料將使用新金鑰加密
-
----
-
-### 一鍵部署 vs 命令列部署
-
-| 特性         | 一鍵部署               | 命令列部署                |
-| ------------ | ---------------------- | ------------------------- |
-| **部署速度** | ⚡ 快（2-3分鐘）       | 中等（5-10分鐘）          |
-| **技術要求** | 低（僅需瀏覽器）       | 中等（需要命令列）        |
-| **後續設定** | ⚠️ 較多（手動設定 KV） | ✅ 較少（自動化指令碼）   |
-| **加密設定** | 手動（Dashboard）      | 命令列（wrangler secret） |
-| **適合人群** | 快速體驗使用者         | 開發者和高階使用者        |
-
-**推薦**：
-
-- 如果只是想快速體驗 → 使用一鍵部署
-- 如果要長期使用或瞭解技術細節 → 使用命令列部署
-
----
-
-## 📖 非開發者部署指南
-
-**適合人群**：第一次使用命令列，沒有程式設計經驗
-
-**部署時間**：15-20 分鐘
-
-**所需工具**：
-
-- 一臺電腦（Windows/Mac/Linux 都可以）
-- 瀏覽器（Chrome/Firefox/Safari/Edge）
-- 穩定的網路連線
-
----
-
-### 準備工作
-
-#### 第 1 步：註冊 Cloudflare 帳戶
-
-1. 訪問 [Cloudflare 註冊頁面](https://dash.cloudflare.com/sign-up)
-2. 輸入您的郵箱和密碼
-3. 點選"Create Account"
-4. 到郵箱查收驗證郵件，點選驗證連結
-5. 完成註冊
-
-✅ **完成標誌**：能夠登入 [Cloudflare Dashboard](https://dash.cloudflare.com)
-
----
-
-#### 第 2 步：安裝 Node.js
-
-**什麼是 Node.js**？它是執行部署工具的必需軟體，就像安裝其他普通軟體一樣。
-
-**Windows 系統**：
-
-1. 訪問 [Node.js 官網](https://nodejs.org/)
-2. 點選綠色的"LTS"版本下載按鈕（推薦版本，如 v20.x.x）
-3. 下載完成後，雙擊安裝包
-4. 安裝過程中一路點選"Next"（保持預設選項即可）
-5. 安裝完成後，點選"Finish"
-
-**Mac 系統**：
-
-1. 訪問 [Node.js 官網](https://nodejs.org/)
-2. 點選綠色的"LTS"版本下載按鈕
-3. 下載完成後，雙擊 `.pkg` 檔案
-4. 安裝過程中一路點選"繼續"（保持預設選項即可）
-5. 輸入系統密碼完成安裝
-
-**驗證安裝**：
-
-開啟命令列工具：
-
-- **Windows**：按 `Win + R`，輸入 `cmd`，按回車
-- **Mac**：按 `Cmd + Space`，輸入 `Terminal`，按回車
-
-在命令列中輸入以下命令（輸入後按回車）：
-
-```bash
-node --version
-```
-
-如果顯示類似 `v20.11.0` 的版本號，說明安裝成功。
-
-✅ **完成標誌**：能看到 Node.js 版本號
-
----
-
-#### 第 3 步：下載專案程式碼
-
-**方法 1：使用 Git（推薦）**
-
-如果您已安裝 Git：
-
-1. 開啟命令列工具
-2. 進入您想儲存專案的資料夾，例如：
-
-   ```bash
-   # Windows
-   cd C:\Users\你的使用者名稱\Documents
-
-   # Mac
-   cd ~/Documents
-   ```
-
-3. 克隆專案：
-
-   ```bash
-   git clone https://github.com/wuzf/2fa.git
-   ```
-
-4. 進入專案目錄：
-   ```bash
-   cd 2fa
-   ```
-
-**方法 2：直接下載 ZIP（無需 Git）**
-
-1. 訪問 [專案頁面](https://github.com/wuzf/2fa)
-2. 點選綠色的"Code"按鈕
-3. 點選"Download ZIP"
-4. 下載完成後，解壓到任意資料夾
-5. 開啟命令列，進入解壓後的資料夾：
-   ```bash
-   # 例如解壓到桌面
-   cd Desktop/2fa-main
-   ```
-
-✅ **完成標誌**：命令列顯示的路徑包含 `2fa` 資料夾
-
----
-
-### 開始部署
-
-#### 第 4 步：安裝專案依賴
-
-在命令列中，確保您在 `2fa` 專案資料夾內，然後輸入：
-
-```bash
-npm install
-```
-
-**會發生什麼**：
-
-- 命令列會顯示很多下載資訊
-- 大約需要 1-3 分鐘（取決於網速）
-- 最後顯示"added XXX packages"表示成功
-
-**如果出現錯誤**：
-
-- 檢查網路連線是否正常
-- 嘗試切換到手機熱點
-- 如果還是失敗，嘗試執行：`npm install --registry=https://registry.npmmirror.com`
-
-✅ **完成標誌**：命令列回到輸入提示符，沒有紅色錯誤資訊
-
----
-
-#### 第 5 步：登入 Cloudflare
-
-在命令列中輸入：
-
-```bash
-npx wrangler login
-```
-
-**會發生什麼**：
-
-1. 瀏覽器會自動開啟一個 Cloudflare 授權頁面
-2. 如果您已登入 Cloudflare，直接點選"Allow"（允許）
-3. 如果未登入，先登入後再點選"Allow"
-4. 看到"Success"頁面後，可以關閉瀏覽器
-5. 命令列顯示"Successfully logged in"
-
-**常見問題**：
-
-**Q: 瀏覽器沒有自動開啟怎麼辦？**
-
-- 命令列會顯示一個連結（以 `https://` 開頭）
-- 複製這個連結，手動貼上到瀏覽器開啟
-
-**Q: 點選 Allow 後沒反應？**
-
-- 等待 10 秒左右
-- 檢查是否有彈窗被瀏覽器攔截
-- 重新整理頁面重試
-
-✅ **完成標誌**：命令列顯示"Successfully logged in"
-
----
-
-#### 第 6 步：建立儲存空間（KV）
-
-**什麼是 KV**？它是 Cloudflare 提供的資料儲存服務，用來儲存您的 2FA 金鑰。
-
-**建立生產環境 KV**：
-
-在命令列中輸入：
-
-```bash
-npx wrangler kv:namespace create SECRETS_KV
-```
-
-命令列會輸出類似以下內容（**重要！需要儲存**）：
-
-```
-✨ Success!
-Add the following to your wrangler.toml:
-
-[[kv_namespaces]]
-binding = "SECRETS_KV"
-id = "a98735f310c24a9786cfd388241258e7"
-```
-
-📝 **請記下 `id` 後面的這串字元**（每個人都不一樣）
-
-**建立預覽環境 KV**：
-
-繼續輸入：
-
-```bash
-npx wrangler kv:namespace create SECRETS_KV --preview
-```
-
-輸出類似：
-
-```
-✨ Success!
-preview_id = "b60723194832445f8f3abc1b69fb693c"
-```
-
-📝 **請記下 `preview_id` 後面的這串字元**
-
-✅ **完成標誌**：獲得兩個 ID（`id` 和 `preview_id`）
-
----
-
-#### 第 7 步：修改設定檔案
-
-1. **開啟設定檔案**：
-   - 在專案資料夾中找到 `wrangler.toml` 檔案
-   - 用記事本（Windows）或文本編輯（Mac）開啟
-
-2. **找到這幾行**：
-
-   ```toml
-   [[kv_namespaces]]
-   binding = "SECRETS_KV"
-   id = "a98735f310c24a9786cfd388241258e7"
-   preview_id = "b60723194832445f8f3abc1b69fb693c"
-   ```
-
-3. **替換 ID**：
-   - 將 `id = "..."` 中的內容替換為第 6 步記下的 `id`
-   - 將 `preview_id = "..."` 中的內容替換為第 6 步記下的 `preview_id`
-
-4. **儲存檔案**：
-   - Windows：按 `Ctrl + S`
-   - Mac：按 `Cmd + S`
-   - 關閉文本編輯器
-
-✅ **完成標誌**：檔案已儲存，ID 已更新
-
----
-
-#### 第 8 步：（可選但強烈推薦）設定加密
-
-**為什麼要設定加密**？
-
-- 保護您的 2FA 金鑰資料
-- 即使有人獲得 Cloudflare 訪問許可權，也無法讀取資料
-- **強烈建議設定**
-
-**生成加密金鑰**：
-
-在命令列中輸入：
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-```
-
-會輸出一串隨機字元，例如：
-
-```
-dGhpc2lzYXNlY3VyZXJhbmRvbXRva2VuMTIzNDU2Nzg5MA==
-```
-
-📝 **將這串字元複製並儲存到安全的地方**（如密碼管理器）
-
-⚠️ **重要警告**：
-
-- 這是您唯一的加密金鑰
-- 丟失後資料將無法解密
-- 請務必備份到安全位置
-
-**設定加密金鑰**：
-
-在命令列中輸入：
-
-```bash
-npx wrangler secret put ENCRYPTION_KEY
-```
-
-提示"Enter a secret value:"時，貼上剛才生成的金鑰，按回車。
-
-**不會顯示任何字元，這是正常的**（密碼輸入模式）。
-
-✅ **完成標誌**：命令列顯示"Success! Uploaded secret ENCRYPTION_KEY"
-
----
-
-#### 第 9 步：部署到 Cloudflare
-
-終於到最後一步了！在命令列中輸入：
-
-```bash
-npm run deploy
-```
-
-**會發生什麼**：
-
-1. 專案會被打包和上傳（大約 10-30 秒）
-2. 顯示上傳進度和大小
-3. 最後顯示部署的 URL
-
-**輸出示例**：
-
-```
-✨ Total Upload: 518.76 KiB / gzip: 102.84 KiB
-✨ Deployed 2fa triggers (1.80 sec)
-   https://2fa-abc123.workers.dev
-   schedule: 0 16 * * *
-Current Version ID: 63b40cd3-91de-421b-bd97-f556cc27fa83
-```
-
-📝 **記下您的 Worker URL**（如 `https://2fa-abc123.workers.dev`）
-
-✅ **完成標誌**：看到"Deployed"和您的專屬 URL
-
----
-
-#### 第 10 步：首次設定密碼
-
-1. **訪問您的 URL**：
-   - 在瀏覽器中開啟剛才記下的 URL
-   - 例如：`https://2fa-abc123.workers.dev`
-
-2. **自動跳轉到設定頁面**：
-   - 首次訪問會自動跳轉到 `/setup` 頁面
-   - 看到"歡迎使用 2FA"的設定介面
-
-3. **設定管理密碼**：
-
-   **密碼要求**（必須全部滿足）：
-   - ✅ 至少 8 個字元
-   - ✅ 包含大寫字母（A-Z）
-   - ✅ 包含小寫字母（a-z）
-   - ✅ 包含數字（0-9）
-   - ✅ 包含特殊字元（如 `!@#$%^&*`）
-
-   **示例密碼**：
-   - `MySecure2FA@2025`
-   - `Strong!Pass123`
-   - `CloudFlare#2FA`
-
-4. **確認密碼**：
-   - 在第二個輸入框中再次輸入相同的密碼
-
-5. **點選"完成設定"**：
-   - 等待幾秒
-   - 自動登入並跳轉到主頁
-
-✅ **恭喜！部署成功！**
-
----
-
-### 使用您的 2FA 管理器
-
-現在您可以：
-
-1. **新增 2FA 金鑰**：
-   - 點選右下角的 ➕ 按鈕
-   - 選擇"掃QR 碼"或"手動新增"
-
-2. **管理金鑰**：
-   - 檢視驗證碼
-   - 複製驗證碼
-   - 編輯或刪除金鑰
-
-3. **批次匯入**：
-   - 從其他 2FA 應用匯入金鑰
-
-4. **定期備份**：
-   - 點選"批次匯出"儲存備份
-
----
-
-### 常見問題
-
-**Q1: 忘記管理密碼怎麼辦？**
-
-**解決方法**：
-
-1. 開啟命令列，進入專案資料夾
-2. 執行以下命令（替換為您的 KV ID）：
-   ```bash
-   npx wrangler kv:key delete "user_password" --namespace-id=your-kv-id
-   ```
-3. 重新訪問 URL，會自動跳轉到設定頁面
-4. 設定新密碼
-
-**如何找到 KV ID**？
-
-- 開啟 `wrangler.toml` 檔案
-- 找到 `id = "......"` 這一行
-- 引號內的字串就是您的 KV ID
-
-**Q2: 部署後訪問顯示錯誤怎麼辦？**
-
-**檢查清單**：
-
-1. 確認部署成功（看到"Deployed"字樣）
-2. 等待 1-2 分鐘（DNS 傳播需要時間）
-3. 重新整理瀏覽器頁面（按 `Ctrl + F5` 或 `Cmd + Shift + R`）
-4. 檢查 `wrangler.toml` 中的 KV ID 是否正確
-
-**Q3: 提示"服務未設定"怎麼辦？**
-
-**原因**：KV 儲存未正確設定
-
-**解決方法**：
-
-1. 檢查 `wrangler.toml` 中的 `id` 是否正確
-2. 重新執行 `npm run deploy`
-3. 清除瀏覽器快取後重試
-
-**Q4: 如何更新到最新版本？**
-
-如果你是 **一鍵部署** 使用者，統一使用 GitHub 倉庫中的 **Sync Upstream** 工作流原地升級。無論有沒有設定 `ENCRYPTION_KEY`，都是同一套流程：
-
-一鍵部署建立的倉庫不包含 `.github/workflows/` 目錄。如果你的倉庫裡還沒有 **Actions → Sync Upstream**，先在自己的倉庫中新增檔案 `.github/workflows/sync-upstream.yml`，內容複製自上游倉庫檔案：<https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml>，並提交一次；之後再按下面步驟升級。
-
-1. 開啟一鍵部署生成的 GitHub 倉庫
-2. 進入 **Actions** → **Sync Upstream**
-3. 點選 **Run workflow**
-4. 等待工作流提交最新程式碼
-5. 工作流會自動以最新上游設定為基礎，合併你當前倉庫裡的 Worker 名稱、KV 繫結和常見部署設定
-6. Cloudflare 會自動重新部署同一個 Worker
-
-這種方式不會刪除原 Worker、KV 繫結或 Secrets，已經設定好的 `ENCRYPTION_KEY` 會繼續生效；沒有設定 `ENCRYPTION_KEY` 的使用者也照樣用這套流程升級。
-
-⚠️ **重要**：
-
-- `ENCRYPTION_KEY` 是解密已有資料的主金鑰，請在首次建立時儲存到密碼管理器
-- Cloudflare Secret 儲存後不會再次顯示原值
-- 正常升級不要刪除 Worker、GitHub 倉庫或 KV 名稱空間
-- 如果 Cloudflare 沒有自動部署，就在當前 Worker 的 **Deployments** 頁面重新部署最新提交，而不是刪除後重裝
-
-如果你是 **本地 clone + wrangler deploy** 使用者，按下面命令升級：
-
-```bash
-# 1. 在專案資料夾中開啟命令列
-cd path/to/2fa
-
-# 2. 拉取最新程式碼
-git pull origin main
-
-# 3. 更新依賴
-npm install
-
-# 4. 重新部署
-npm run deploy
-```
-
-**Q5: 如何更換電腦繼續管理？**
-
-您的資料儲存在 Cloudflare，不在本地電腦：
-
-1. 在新電腦上重複第 1-5 步（不需要重新建立 KV）
-2. 使用原來的 `wrangler.toml` 設定
-3. 重新部署即可（資料不會丟失）
-
----
-
-### 取得幫助
-
-如果遇到問題：
-
-1. **檢視詳細錯誤資訊**：
-   - 命令列顯示的紅色文字
-   - 瀏覽器控制台（按 `F12` 開啟）
-
-2. **搜尋已知問題**：
-   - 檢視 [GitHub Issues](https://github.com/wuzf/2fa/issues)
-   - 搜尋錯誤關鍵詞
-
-3. **提交問題**：
-   - [建立新 Issue](https://github.com/wuzf/2fa/issues/new)
-   - 描述問題和錯誤資訊
-   - 附上命令列輸出截圖
-
----
-
-## ⚡ 開發者部署指南
-
-**適合人群**：熟悉命令列，有基本開發經驗
-
-**部署時間**：5 分鐘
-
-### 步驟 1: 克隆專案
+### 步驟 1：克隆專案並安裝依賴
 
 ```bash
 git clone https://github.com/wuzf/2fa.git
 cd 2fa
-```
-
-### 步驟 2: 安裝依賴
-
-```bash
 npm install
 ```
 
-### 步驟 3: 登入 Cloudflare
+### 步驟 2：登入 Cloudflare
 
 ```bash
 npx wrangler login
 ```
 
-瀏覽器會自動開啟，完成授權。
+瀏覽器會自動開啟授權頁面，點選 **Allow** 完成授權。
 
-### 步驟 4: 建立 KV 名稱空間
+### 步驟 3：建立 KV 名稱空間
 
 ```bash
-# 生產環境
-npx wrangler kv:namespace create SECRETS_KV
-
-# 輸出示例:
-# ✨ Success!
-# Add the following to your wrangler.toml:
-# [[kv_namespaces]]
-# binding = "SECRETS_KV"
-# id = "a98735f310c24a9786cfd388241258e7"
-
-# 預覽環境
-npx wrangler kv:namespace create SECRETS_KV --preview
-
-# 輸出示例:
-# preview_id = "b60723194832445f8f3abc1b69fb693c"
+npx wrangler kv namespace create SECRETS_KV            # 生产环境，输出 id
+npx wrangler kv namespace create SECRETS_KV --preview  # 预览环境，输出 preview_id
 ```
 
-### 步驟 5: 更新設定檔案
+### 步驟 4：更新配置檔案
 
-編輯 `wrangler.toml`，填入步驟 4 生成的 ID：
+編輯 `wrangler.toml`，填入上一步輸出的 ID：
+
+部署指令碼始終保留目標環境中明確填寫的 `SECRETS_KV.id`。未填寫時，只複用與當前 Worker 和環境名稱精確匹配的唯一帳戶庫；匹配到多個庫或無法讀取列表時會停止，要求先明確繫結，不會按模糊名稱或列表順序選擇。開發環境的 KV 繫結獨立配置，不繼承生產環境 ID。
 
 ```toml
 [[kv_namespaces]]
 binding = "SECRETS_KV"
-id = "a98735f310c24a9786cfd388241258e7"        # 替換為你的 id
-preview_id = "b60723194832445f8f3abc1b69fb693c"  # 替換為你的 preview_id
+id = "你的 id"
+preview_id = "你的 preview_id"
 ```
 
-### 步驟 6: （推薦）設定加密金鑰
-
-如果需要加密儲存資料，設定 `ENCRYPTION_KEY`：
+### 步驟 5：（強烈推薦）配置加密金鑰
 
 ```bash
-# 1. 生成加密金鑰（256位）
+# 1. 生成加密密钥（256 位）
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
-# 示例輸出:
-# dGhpc2lzYXNlY3VyZXJhbmRvbXRva2VuMTIzNDU2Nzg5MA==
-
-# 2. 設定為 Secret
+# 2. 设置为 Secret（提示输入时粘贴上面生成的密钥）
 npx wrangler secret put ENCRYPTION_KEY
-# 提示輸入時，貼上步驟1生成的金鑰
 ```
 
-⚠️ **重要提示**：
+⚠️ **重要**：
 
-- 如果不設定 `ENCRYPTION_KEY`，資料將以明文形式儲存在 KV 中
-- 一旦設定加密金鑰，請務必妥善保管，丟失將無法解密資料
-- **建議生產環境啟用加密**
+- 不設定 `ENCRYPTION_KEY` 時，資料將以明文儲存在 KV 中，**建議生產環境啟用加密**
+- 金鑰丟失後已加密資料無法解密，請務必儲存到密碼管理器
 
-### 步驟 7: 部署
+### 步驟 6：部署並完成設定
 
 ```bash
 npm run deploy
 ```
 
-或使用 Wrangler 直接部署：
+部署成功後會輸出 Worker URL。訪問該 URL，按照頁面提示設定管理密碼即可（密碼要求同上）。
 
-```bash
-npx wrangler deploy
-```
+部署指令碼不修改 `wrangler.toml`：先構建帶內容雜湊 `buildId` 的 Worker，再將版本號、構建入口和 KV ID 寫入被 Git 忽略的臨時檔案 `wrangler.deploy.<进程号>.tmp.toml`，部署結束後自動刪除該配置。部署被強制中斷時如有殘留，可直接刪除該臨時配置。構建產物位於 `.wrangler/` 下，不應提交到倉庫。
 
-**輸出示例**:
-
-```
-✨ Total Upload: 518.76 KiB / gzip: 102.84 KiB
-✨ Deployed 2fa triggers (1.80 sec)
-   https://2fa.your-subdomain.workers.dev
-   schedule: 0 16 * * *
-Current Version ID: 63b40cd3-91de-421b-bd97-f556cc27fa83
-```
-
-### 步驟 8: 首次訪問
-
-訪問部署的 URL：
-
-```
-https://2fa.your-subdomain.workers.dev
-```
-
-首次訪問會自動跳轉到設定頁面。
+`npm run build` 生成的 `dist/worker.js` 已內嵌構建身份，可以直接部署；主題伺服器儲存仍需繫結下文的 `SECRETS_STORE`。直接從原始碼繞過專案構建入口的模式只提供內建介面，不啟用主題釋出和新版離線快照。
 
 ---
 
-## 首次設定
-
-### 設定管理密碼
-
-首次訪問應用時，系統會自動跳轉到設定頁面：
-
-**步驟**：
-
-1. 訪問部署的 URL
-2. 自動跳轉到 `/setup` 設定頁面
-3. 輸入管理密碼
-4. 確認密碼
-5. 點選"完成設定"
-6. 自動登入並跳轉到主頁
-
-**密碼強度要求**：
-
-- ✅ 至少 8 個字元
-- ✅ 包含大寫字母（A-Z）
-- ✅ 包含小寫字母（a-z）
-- ✅ 包含數字（0-9）
-- ✅ 包含特殊字元（如 !@#$%^&\*）
-
-**密碼安全**：
-
-- 密碼使用 PBKDF2 加密（100,000 次迭代）
-- 雜湊值儲存在 Cloudflare KV
-- 使用 JWT token 進行身份驗證
-- Token 儲存在 HttpOnly Cookie
-
-**示例強密碼**：
-
-```
-MySecure2FA@Pass2025
-CloudFlare#Worker2024
-Strong!Password123
-```
-
-### 後續登入
-
-設定完成後，後續訪問輸入密碼即可登入：
-
-1. 訪問應用 URL
-2. 顯示登入介面
-3. 輸入密碼
-4. 點選"登入"
-5. JWT token 有效期 1 天
-
----
-
-## 環境設定
+## 環境配置
 
 ### 環境變數（Variables / Secrets）
 
 | 變數名                       | 必需 | 說明                                             | 生成方法 / 來源                                                               |
 | ---------------------------- | ---- | ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `ENCRYPTION_KEY`             | 推薦 | AES-GCM 256位加密金鑰                            | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| `ENCRYPTION_KEY`             | 推薦 | AES-GCM 256 位加密金鑰                           | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
 | `ONEDRIVE_CLIENT_ID`         | 按需 | OneDrive OAuth 客戶端 ID                         | Microsoft Entra 應用註冊                                                      |
 | `ONEDRIVE_CLIENT_SECRET`     | 按需 | OneDrive OAuth 客戶端金鑰                        | Microsoft Entra 應用註冊                                                      |
 | `GOOGLE_DRIVE_CLIENT_ID`     | 按需 | Google Drive OAuth 客戶端 ID                     | Google Cloud Console                                                          |
 | `GOOGLE_DRIVE_CLIENT_SECRET` | 按需 | Google Drive OAuth 客戶端金鑰                    | Google Cloud Console                                                          |
-| `OAUTH_REDIRECT_BASE_URL`    | 按需 | OAuth 回撥基準地址；使用自定義域名時推薦顯式設定 | 例如 `https://2fa.example.com`                                                |
-| `LOG_LEVEL`                  | ❌   | 日誌級別（DEBUG/INFO/WARN/ERROR）                | 預設 `INFO`                                                                   |
-| `SENTRY_DSN`                 | ❌   | Sentry 錯誤追蹤 DSN                              | 從 Sentry 取得                                                                |
+| `OAUTH_REDIRECT_BASE_URL`    | 按需 | OAuth 回撥基準地址；使用自定義域名時推薦顯式配置 | 例如 `https://2fa.example.com`                                                |
 
-如果你準備啟用 OneDrive / Google Drive 遠端備份，設定完上表中的 OAuth 變數後，再按 [網盤備份設定指南](CLOUD_DRIVE_SETUP.md) 完成平臺回撥地址和授權步驟。
+`OAUTH_REDIRECT_BASE_URL` 這類普通變數請寫進 `wrangler.toml` 的 `[vars]`，或作為 Secret 新增。專案沒有啟用 `keep_vars`，只在 Dashboard 新增的 Text 變數會在下一次部署時被移除。
 
-⚠️ **認證說明**：
+如需啟用 OneDrive / Google Drive 遠端備份，配置上表中的 OAuth 變數後，參考 [網盤備份配置指南](CLOUD_DRIVE_SETUP.md) 完成回撥地址和授權步驟。
 
-- 系統使用密碼認證（儲存在 KV 的 `user_password` 鍵）
-- 首次訪問時通過網頁設定管理員密碼
-- 密碼使用 PBKDF2 加密儲存，無法逆向解密
+### 儲存繫結
 
-### KV 名稱空間
+| Binding         | 型別           | 用途                                 | 必需                       | 儲存的內容                                                 |
+| --------------- | -------------- | ------------------------------------ | -------------------------- | ---------------------------------------------------------- |
+| `SECRETS_KV`    | KV 名稱空間    | 儲存 2FA 金鑰、備份、密碼雜湊        | ✅                         | `secrets`, `user_password`, `backup_*`, `last_backup_hash` |
+| `SECRETS_STORE` | Durable Object | 協調金鑰修改；獨立物件儲存主題與外觀 | 主題儲存必需；帳戶操作推薦 | 金鑰／HOTP 副本；主題庫、資源和外觀配置的權威資料          |
 
-| Binding      | 用途                        | 必需 | 儲存的鍵                                                   |
-| ------------ | --------------------------- | ---- | ---------------------------------------------------------- |
-| `SECRETS_KV` | 儲存2FA金鑰、備份、密碼雜湊 | ✅   | `secrets`, `user_password`, `backup_*`, `last_backup_hash` |
+Workers KV 是最終一致的儲存：兩個同時進行的修改都會讀到同一份舊資料，後寫入的一次會覆蓋另一次；剛寫入後的一段時間內還可能讀到舊值。因此讀寫金鑰的請求都交給 `SECRETS_STORE` 依次處理，它在自己的儲存裡保留最近一次寫入的副本，並把每次寫入同步到 `SECRETS_KV`。帳戶資料仍完整儲存在 `SECRETS_KV` 中。
+
+`SECRETS_STORE` 使用 SQLite 儲存後端，Workers 免費計劃可用，由 `wrangler.toml` 中的 `migrations` 在首次部署時建立。沒有這個繫結時（例如把 `dist/worker.js` 直接貼上到 Dashboard 而未補齊繫結）帳戶功能仍可用，但只有同一個實例收到的請求會依次處理，多臺裝置同時修改時仍可能丟失其中一次修改。
+
+主題系統使用同一名稱空間中的獨立物件 `appearance:v1`，儲存已安裝主題、主題設定和素材。主題資料以 DO 為權威來源，KV 中的內容雜湊素材只是可重建映象。沒有 `SECRETS_STORE` 時可預覽內建主題，不能安裝主題或向伺服器應用外觀；不需要新增 DO 類、R2 或其他繫結。使用方法和主題格式見 [主題指南](THEMES.md)。
 
 ### Cron 觸發器
 
 ```toml
 [triggers]
-crons = ["0 16 * * *"]  # 每天北京時間凌晨0點（UTC 16:00）
+crons = ["0 16 * * *"]  # 每天北京时间凌晨 0 点（UTC 16:00）检查并备份
 ```
 
-**備份機制**：
-
-- ✅ **事件驅動**: 資料變化後立即觸發自動備份；有請求上下文時會轉入後臺執行
-- ✅ **定時檢查**: 每天凌晨檢查資料變化
-- ✅ **智慧備份**: 使用 SHA-256 雜湊檢測變化
-- ✅ **自動清理**: 保留最新 100 個備份
-
-**調整備份頻率**：
-
-```toml
-# 每6小時
-crons = ["0 */6 * * *"]
-
-# 每週日凌晨
-crons = ["0 0 * * 0"]
-
-# 每月1號凌晨
-crons = ["0 0 1 * *"]
-```
+備份機制：資料變化後立即觸發自動備份；定時任務通過 SHA-256 雜湊檢測變化，僅在有變化時建立備份；自動保留最新 100 個備份。如需調整頻率，修改 cron 表示式即可（每 6 小時：`"0 */6 * * *"`；每週日凌晨：`"0 0 * * 0"`）。定時任務同時刪除已不再使用的 HOTP 計數器記錄（已刪除的金鑰、編輯後換代的金鑰、壓實前的紀元），這一步只在綁定了 `SECRETS_STORE` 時執行。
 
 ---
 
-## 生產環境設定
+## 生產環境配置
 
 ### 多環境部署
 
-`wrangler.toml` 支援多環境設定：
+`wrangler.toml` 支援多環境配置：
 
 ```toml
-# 預設環境
+# 默认环境
 name = "2fa"
 [[kv_namespaces]]
 binding = "SECRETS_KV"
 id = "your-default-kv-id"
-preview_id = "your-preview-kv-id"
 
-# 開發環境
+# 开发环境
 [env.development]
 name = "2fa-dev"
 [[env.development.kv_namespaces]]
 binding = "SECRETS_KV"
 id = "your-dev-kv-id"
+
+[[env.development.durable_objects.bindings]]
+name = "SECRETS_STORE"
+class_name = "SecretsStore"
 ```
 
-### 為每個環境設定 Secrets
+繫結不會繼承，每個環境都要單獨宣告 `SECRETS_KV` 和 `SECRETS_STORE`；頂層的 `migrations` 會被各環境繼承。
 
 ```bash
-# 開發環境
-npx wrangler secret put ENCRYPTION_KEY --env development
-
-# 部署到開發環境
-npx wrangler deploy --env development
+npx wrangler secret put ENCRYPTION_KEY --env development  # 为环境单独配置 Secret
+npm run deploy:dev                                         # 部署到开发环境（保留版本注入流程）
 ```
 
 ### 自定義域名
 
-#### 方法 1: 在 Cloudflare Dashboard 設定
+**方法 1：Dashboard 配置** — Worker → **Triggers** → **Custom Domains** → **Add Custom Domain**，輸入域名（如 `2fa.example.com`）。
 
-1. 登入 [Cloudflare Dashboard](https://dash.cloudflare.com)
-2. 選擇你的域名
-3. 轉到 **Workers & Pages** → 選擇你的 Worker
-4. 點選 **Triggers** → **Custom Domains**
-5. 點選 **Add Custom Domain**
-6. 輸入域名（如 `2fa.example.com`）
-7. 點選 **Add Custom Domain**
-
-#### 方法 2: 在 wrangler.toml 設定
+**方法 2：`wrangler.toml` 配置**（修改後需執行 `npm run deploy` 生效）：
 
 ```toml
 routes = [
-  { pattern = "2fa.example.com/*", zone_name = "example.com" }
+  { pattern = "2fa.example.com", zone_name = "example.com", custom_domain = true }
 ]
 ```
 
-**重新部署**：
+### CORS 說明
 
-```bash
-npx wrangler deploy
-```
-
-### CORS 白名單設定
-
-生產環境應該限制 CORS 來源。
-
-編輯 `src/utils/security.js`:
-
-```javascript
-const ALLOWED_ORIGINS = ['https://2fa.example.com', 'https://2fa.your-worker.workers.dev'];
-```
+CORS 採用動態同源策略：僅允許與當前請求 Host 同源的來源（自動適配 workers.dev 域名和自定義域名），無需任何配置。
 
 ---
 
-## 驗證部署
-
-### 健康檢查清單
-
-#### 1. 訪問主頁
-
-```
-✅ 頁面正常載入
-✅ 首次訪問跳轉到設定頁面
-✅ 無控制台錯誤
-```
-
-#### 2. 設定密碼
-
-```
-✅ 密碼強度驗證正常工作
-✅ 設定成功後自動登入
-✅ Cookie 正確設定（HttpOnly）
-```
-
-#### 3. 登入認證
-
-```
-✅ 使用密碼成功登入
-✅ JWT token 儲存在 HttpOnly Cookie
-✅ 登入後可以訪問主介面
-✅ Token 有效期 1 天
-```
-
-#### 4. 金鑰管理
-
-```
-✅ 可以新增新金鑰
-✅ 可以編輯金鑰
-✅ 可以刪除金鑰
-✅ 金鑰列表正確顯示
-```
-
-#### 5. OTP 生成
-
-```
-✅ 驗證碼正確生成
-✅ 倒計時正常工作
-✅ 可以複製驗證碼
-✅ 支援 TOTP/HOTP
-```
-
-#### 6. 備份功能
-
-```
-✅ 可以手動觸發備份
-✅ 可以檢視備份列表
-✅ 可以匯出備份（支援 TXT/JSON/CSV/HTML）
-✅ 可以恢復備份
-✅ 定時備份正常執行
-```
-
-#### 7. 加密功能
-
-```
-✅ 資料加密儲存（如果設定了 ENCRYPTION_KEY）
-✅ 備份檔案已加密
-✅ 可以正常解密讀取
-```
-
-#### 8. PWA 功能
-
-```
-✅ Service Worker 註冊成功
-✅ Manifest 檔案可訪問（/manifest.json）
-✅ 可以安裝 PWA
-✅ 圖示正確顯示
-```
-
-#### 9. 工具箱功能
-
-```
-✅ QR 碼解析正常
-✅ QR 碼生成正常
-✅ Base32 編解碼正常
-✅ 時間戳工具正常
-✅ 金鑰檢查器正常
-✅ 金鑰生成器正常
-```
-
----
-
-## 故障排查
-
-### 問題 1: 部署失敗
-
-**錯誤**: `Error: Unknown binding name: SECRETS_KV`
-
-**原因**: KV 名稱空間未設定或 ID 錯誤
-
-**解決**:
-
-```bash
-# 1. 檢查 wrangler.toml 中的 KV 設定
-# 2. 重新建立 KV 名稱空間
-npx wrangler kv:namespace create SECRETS_KV
-# 3. 更新 wrangler.toml 中的 id
-```
-
----
-
-### 問題 2: 無法訪問設定頁面
-
-**現象**: 訪問應用後顯示錯誤或空白頁
-
-**原因**: KV 儲存未正確設定
-
-**解決**:
-
-```bash
-# 1. 檢查 KV 是否已建立
-npx wrangler kv:namespace list
-
-# 2. 檢查 wrangler.toml 中的 KV ID 是否正確
-# 3. 重新部署
-npx wrangler deploy
-```
-
----
-
-### 問題 3: 設定密碼失敗
-
-**錯誤**: 「密碼強度不足」
-
-**原因**: 密碼不滿足強度要求
-
-**解決**: 確保密碼滿足以下要求：
-
-- 至少 8 個字元
-- 包含大寫字母
-- 包含小寫字母
-- 包含數字
-- 包含特殊字元
-
----
-
-### 問題 4: 登入失敗
-
-**錯誤**: 「密碼錯誤」
-
-**可能原因**:
-
-1. 密碼輸入錯誤
-2. KV 中的密碼雜湊損壞
-
-**解決**:
-
-**方法 1: 重置密碼（刪除 KV 資料）**
-
-```bash
-# 1. 列出 KV 中的所有鍵
-npx wrangler kv:key list --namespace-id=your-kv-id
-
-# 2. 刪除密碼雜湊
-npx wrangler kv:key delete "user_password" --namespace-id=your-kv-id
-
-# 3. 重新訪問應用，會自動跳轉到設定頁面
-```
-
-**方法 2: 通過 Dashboard 重置**
-
-1. 登入 Cloudflare Dashboard
-2. 轉到 Workers & Pages → KV
-3. 選擇你的 KV 名稱空間
-4. 找到並刪除 `user_password` 鍵
-5. 重新訪問應用設定密碼
-
----
-
-### 問題 5: 資料無法加密
-
-**現象**: 控制台顯示「金鑰以明文儲存」
-
-**原因**: `ENCRYPTION_KEY` 未設定
-
-**解決**:
-
-```bash
-# 1. 生成加密金鑰
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-
-# 2. 設定為 Secret
-npx wrangler secret put ENCRYPTION_KEY
-
-# 3. 重新部署
-npx wrangler deploy
-```
-
-⚠️ **注意**: 設定加密金鑰後，舊的明文資料仍可讀取，但新資料會被加密。
-
----
-
-### 問題 6: CORS 錯誤
-
-**錯誤**: 瀏覽器控制台顯示 CORS 錯誤
-
-**原因**: 生產環境未正確設定 CORS 白名單
-
-**解決**:
-
-編輯 `src/utils/security.js`，新增你的域名：
-
-```javascript
-const ALLOWED_ORIGINS = ['https://your-domain.com', 'https://your-worker.workers.dev'];
-```
-
-重新部署：
-
-```bash
-npx wrangler deploy
-```
-
----
-
-### 問題 7: Service Worker 未註冊
-
-**檢查方法**:
-
-```
-Chrome DevTools (F12) → Application → Service Workers
-```
-
-**可能原因**:
-
-1. 未使用 HTTPS（Cloudflare Workers 自動提供）
-2. Service Worker 檔案路徑錯誤
-3. 瀏覽器不支援
-
-**解決**:
-
-```bash
-# 1. 確認 /sw.js 可以訪問
-curl https://your-worker.workers.dev/sw.js
-
-# 2. 檢查控制台錯誤
-# 3. 清除瀏覽器快取後重試
-```
-
----
-
-### 問題 8: 備份未自動觸發
-
-**檢查方法**:
-
-```bash
-# 檢視 Worker 日誌
-npx wrangler tail
-```
-
-**可能原因**:
-
-1. Cron 觸發器未設定
-2. 資料未發生變化（智慧備份機制）
-3. Worker 未正確部署
-
-**解決**:
-
-檢查 `wrangler.toml`:
-
-```toml
-[triggers]
-crons = ["0 16 * * *"]
-```
-
-確保已部署：
-
-```bash
-npx wrangler deploy
-```
-
-手動觸發備份測試：
-
-```bash
-# 通過頁面手動觸發備份功能
-# 或使用 cron 觸發器：
-npx wrangler tail  # 觀察定時任務日誌
-```
-
----
-
-### 問題 9: 忘記密碼
-
-**解決方法**:
-
-**方法 1: 刪除密碼重新設定**
-
-```bash
-# 刪除 KV 中的密碼雜湊
-npx wrangler kv:key delete "user_password" --namespace-id=your-kv-id
-
-# 重新訪問應用設定密碼
-```
-
-**方法 2: 通過 Dashboard 重置**
-
-1. Cloudflare Dashboard → Workers & Pages → KV
-2. 選擇 SECRETS_KV
-3. 刪除 `user_password` 和 `setup_completed` 鍵
-4. 重新訪問應用
-
-⚠️ **注意**: 刪除密碼不會影響已儲存的 2FA 金鑰資料。
+## 部署後驗證
+
+快速確認部署是否成功：
+
+1. 訪問 Worker URL，首次自動跳轉到 `/setup`，設定密碼後能正常登入
+2. 新增一條測試金鑰，驗證碼正常重新整理；退出重新登入後資料仍在（KV 讀寫正常）
+3. 配置了 `ENCRYPTION_KEY` 的部署：在 Dashboard → **KV** 中檢視 `secrets` 鍵，值應以 `v1:` 開頭
+4. 建議定期通過 **批次匯出** 儲存帳戶備份，並實際演練一次備份恢復流程
+5. 帳戶自動備份不包含主題；主題可隨時從社群目錄或主題 ZIP 重新安裝，主題設定需要重新調整
 
 ---
 
 ## 升級指南
 
-### 一鍵部署升級（推薦）
+> ⚠️ **升級前請先備份資料**：通過應用內 **批次匯出** 或 **還原配置 → 匯出備份** 將資料匯出到本地。
+> 正常升級**不要**刪除 Worker、GitHub 倉庫或 KV 名稱空間，已配置的 Secrets（含 `ENCRYPTION_KEY`）會繼續生效。
+> 已使用主題時，遷移新 Worker、刪除 DO 類或執行要求刪除 DO 類的舊版回滾會清空主題庫和主題設定，之後需要重新安裝主題。保留 KV 無法恢復它們。
+>
+> ⚠️ **切換版本前後各約一分鐘內不要修改帳戶**：從 1.11.0 之前的版本升級、回滾到 1.11.0 之前的版本，以及回滾後再次升級時，請在新版本部署生效的前後各約一分鐘內，不要新增、編輯、刪除或匯入帳戶，也不要複製 HOTP 驗證碼。切換時新版本會讀取 `SECRETS_KV` 中的資料接手，而剛寫入 KV 的修改可能要約一分鐘才能在各地讀到；這段時間內再做修改，可能覆蓋掉切換前一刻的那次修改。部署完成後稍等片刻再使用即可。
 
-適用於通過 Deploy 按鈕建立 GitHub 倉庫並連線 Cloudflare 的使用者。
+### 一鍵部署使用者：Sync Upstream 工作流
 
-一鍵部署建立的倉庫不包含 `.github/workflows/` 目錄。如果你的倉庫裡還沒有 **Actions → Sync Upstream**，先在自己的倉庫中新增檔案 `.github/workflows/sync-upstream.yml`，內容複製自上游倉庫檔案：<https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml>，並提交一次；之後就都按下面步驟升級。
+一鍵部署建立的是獨立倉庫（非 Fork），統一使用 **Sync Upstream** 工作流原地升級。
 
-1. 開啟自己的 GitHub 倉庫
-2. 進入 **Actions** → **Sync Upstream**
-3. 點選 **Run workflow**
-4. 等待工作流提交最新程式碼
-5. 工作流會自動以最新上游設定為基礎，合併你當前倉庫裡的 Worker 名稱、KV 繫結和常見部署設定
-6. 等待 Cloudflare 自動重新部署同一個 Worker
+**升級步驟**：
 
-**優點**：
+1. 開啟一鍵部署時在您 GitHub 上生成的 2fa 倉庫
+2. 進入 **Actions** → **Sync Upstream** → **Run workflow**
+3. 上游分支保持預設的 `main`，發起一次新執行
+4. 等待同步完成及 Cloudflare 自動部署，之後重新整理應用即可
 
-- 不需要刪除 Worker
-- 不需要刪除 GitHub 倉庫
-- 不需要重新繫結 KV
-- 不需要重新填寫 `ENCRYPTION_KEY`
-- 不區分是否設定了 `ENCRYPTION_KEY`
+工作流會自動合併您倉庫中的 Worker 名稱、KV 繫結等部署配置，保留倉庫中已有的工作流檔案。升級到 1.11.0 時會同時帶入 `SECRETS_STORE` 繫結和建立它的 `migrations`，部署時自動建立，無需手動操作。Cloudflare 會重新部署同一個 Worker；如未自動部署，在 **Deployments** 頁面重新部署最新提交。
 
-**注意**：
+**沒有 Sync Upstream 入口時**：一鍵部署匯入倉庫時不會複製 `.github/workflows`，所以新建的倉庫裡沒有這個工作流，第一次升級前要先補上。把下面連結裡的 `OWNER/REPO` 換成您的倉庫（例如 `alice/2fa`）後在瀏覽器開啟，GitHub 會填好檔名和內容，點 **Commit changes** 即可：
 
-- 工作流會優先保留當前倉庫中的部署設定，自動合併 Worker 名稱、KV ID、路由和常見現有設定
-- GitHub Actions 摘要裡的 `wrangler.toml` diff 主要用於審計合併結果；只有在你維護了非常特殊的 `wrangler.toml` 設定時，才需要人工再檢查
-- 如果你改過專案原始碼，而不只是用預設一鍵部署，請先自行評估差異
+```text
+https://github.com/OWNER/REPO/new/main?filename=.github/workflows/sync-upstream.yml&value=%23%20Save%20as%20.github%2Fworkflows%2Fsync-upstream.yml%20in%20your%20repository.%0A%23%20The%20upgrade%20steps%20come%20from%20wuzf%2F2fa%2C%20so%20this%20file%20never%20needs%20updating.%0Aname%3A%20Sync%20Upstream%0A%0Aon%3A%0A%20%20workflow_dispatch%3A%0A%20%20%20%20inputs%3A%0A%20%20%20%20%20%20upstream_ref%3A%0A%20%20%20%20%20%20%20%20description%3A%20Upstream%20branch%20or%20tag%20to%20sync%0A%20%20%20%20%20%20%20%20required%3A%20false%0A%20%20%20%20%20%20%20%20default%3A%20main%0A%0Apermissions%3A%0A%20%20contents%3A%20write%0A%0Ajobs%3A%0A%20%20sync%3A%0A%20%20%20%20uses%3A%20wuzf%2F2fa%2F.github%2Fworkflows%2Fsync-upstream.yml%40main%0A%20%20%20%20with%3A%0A%20%20%20%20%20%20upstream_ref%3A%20%24%7B%7B%20inputs.upstream_ref%20%7D%7D%0A
+```
 
-### 本地克隆升級
+也可以手動新建 `.github/workflows/sync-upstream.yml`，內容複製自 <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml>。这个入口只有十几行，实际的升级步骤由上游的 Sync Upstream 工作流提供，以後不用再更新它。提交入口後 Cloudflare 會按當前版本重新部署一次，這是正常現象。之後按上面步驟升級。已有完整版入口的倉庫不用改動；換成這個短入口後，以後同步流程的修復也會自動生效。
+
+工作流執行摘要中會展示 `wrangler.toml` 與上游的 diff，如果您維護了特殊配置，可據此確認合併結果。
+
+### 升級故障排查
+
+**Actions 成功、`package.json` 已更新，但 `src/utils/version.js` 仍是舊版本**：舊工作流的 `rsync -a` 只比較檔案大小和修改時間。檢出與克隆在同一秒完成時，大小相同但內容不同的檔案可能被跳過。自 **v1.8.1** 起，包含 **Merge deployment config** 步驟的舊入口會自動按內容補齊遺漏，再合併原有部署配置；新版工作流同時使用 `--checksum` 避免漏同步。請選擇 `main`（或 `v1.8.1`）發起一次新的 **Run workflow**，確認倉庫中的版本檔案更新，再等待 Cloudflare 部署該提交。無需手動編輯 YAML。不要隻手動改版本號，因為其他同樣大小的程式碼檔案也可能漏更新。
+
+如需手動修正舊工作流，可在自己的 `.github/workflows/sync-upstream.yml` 中將 `rsync -a --delete` 改為 `rsync -a --checksum --delete`，保留其餘引數和步驟，提交後發起新執行。若倉庫版本已正確而頁面仍舊，請檢查 Cloudflare 是否成功部署最新提交，再重新整理頁面。
+
+**提示 `refusing to allow a GitHub App to create or update workflow ... without workflows permission`**：這是舊同步流程嘗試更新工作流檔案時觸發的許可權錯誤。修復釋出到上游 `main` 後，包含 **Merge deployment config**（自動合併部署配置）步驟的現有 **Sync Upstream** 工作流會自動獲得相容修復，包括 [Issue #18](https://github.com/wuzf/2fa/issues/18) 對應的版本。直接選擇 `main`，通過 **Run workflow** 發起一次新執行即可，無需手動修改 YAML、增加令牌許可權或配置 PAT。不要選擇不含修復的舊版本標籤。
+
+同步會保留您倉庫中原有的工作流檔案，因此上游新增的統計等工作流不會影響應用升級。極早期、不包含自動合併部署配置步驟的入口無法自動獲得這個修復，需要先把入口換成上面的短入口；完全沒有入口的倉庫按上面的方法補上即可。
+
+### 命令列部署使用者
 
 ```bash
-# 1. 備份當前資料
-# 在應用中匯出所有金鑰
-
-# 2. 拉取最新程式碼
 git pull origin main
-
-# 3. 更新依賴
 npm install
-
-# 4. 檢查設定變更
-git diff wrangler.toml
-
-# 5. 部署新版本
-npx wrangler deploy
+git diff wrangler.toml   # 检查配置变更，确认自己维护的 KV ID、路由等仍然正确，并保留上游新增的绑定（如 SECRETS_STORE）
+npm run deploy
 ```
+
+### 回滾到 1.11.0 之前的版本
+
+1.11.0 起部署會建立 Durable Object `SecretsStore`。Cloudflare 不允許跨越 Durable Object 類的變更回滾，因此 Dashboard 的 **Deployments** 頁面無法回到 1.11.0 之前的版本，需要用命令列部署舊版本。
+
+> ⚠️ **一鍵部署（Git 自動構建）使用者**：
+>
+> - 不要用 Sync Upstream 填寫 1.11.0 之前的標籤來回滾。舊版本的合併指令碼不處理遷移，舊版 `wrangler.toml` 也沒有 `SECRETS_STORE` 和 `migrations`，同步後的自動部署會失敗：Worker 仍停在 1.11.0，倉庫裡卻已經是舊程式碼。請克隆自己的倉庫，按下面的步驟用命令列回滾。
+> - 命令列回滾後，GitHub 倉庫裡仍是 1.11.0 的程式碼，遷移只有 `v1`。之後任何推送或 Sync Upstream 觸發的自動構建都會按倉庫內容重新部署：Wrangler 找不到線上的 `rollback-1` 標籤，會重放全部遷移，結果可能是把 1.11.0 部署回去、撤銷回滾，也可能部署失敗。回滾期間請在 Worker 的 **Settings → Build** 中斷開 Git 倉庫連線，或者確保不推送、不執行 Sync Upstream。
+> - 決定再升級時，先在倉庫的 `wrangler.toml` 末尾追加下文「之後再升級」的兩段遷移並提交，再恢復連線或執行 Sync Upstream。
+
+命令列回滾步驟：
+
+1. 檢出舊版本，例如 v1.10.0。命令列部署使用者在自己的克隆中執行 `git fetch --tags` 和 `git checkout v1.10.0`。一鍵部署生成的倉庫沒有上游的版本標籤，克隆後先取標籤：
+
+   ```bash
+   git fetch https://github.com/wuzf/2fa.git tag v1.10.0 --no-tags
+   git checkout v1.10.0
+   ```
+
+2. 把舊版 `wrangler.toml` 指向正在執行的 Worker。舊版配置寫的是 `name = "2fa"`，也沒有 KV ID，原樣部署會部署到名為 `2fa` 的 Worker，並繫結按這個名稱找到或新建的 KV，而不是回滾當前實例。部署前按當前部署改好：
+   - `name`：Cloudflare **Workers & Pages** 列表中這個實例的 Worker 名稱。
+   - `[[kv_namespaces]]`（`binding = "SECRETS_KV"`）下加上 `id`：在 Worker 的 **Settings → Bindings** 中檢視 `SECRETS_KV` 繫結的名稱空間，到 KV 頁面複製它的 ID，也可以用 `npx wrangler kv namespace list` 檢視。
+   - `routes`、`[triggers]` 和 `[vars]` 中自己加的變數：與當前部署保持一致。命令列部署使用者照抄自己 1.11.0 的 `wrangler.toml`；一鍵部署使用者對照自己倉庫裡的 `wrangler.toml` 和 Worker 的 **Settings → Domains & Routes**。
+
+   確認檔案中沒有 `SECRETS_STORE` 繫結，然後在檔案末尾加上：
+
+   ```toml
+   [[migrations]]
+   tag = "v1"
+   new_sqlite_classes = ["SecretsStore"]
+
+   [[migrations]]
+   tag = "rollback-1"
+   deleted_classes = ["SecretsStore"]
+   ```
+
+3. 執行 `npm ci` 和 `npm run deploy`（未登入 Cloudflare 時先執行 `npx wrangler login`），確認部署輸出中的 Worker 名稱與 Dashboard 中的實例一致。
+
+帳戶資料始終完整儲存在 `SECRETS_KV` 中；就帳戶而言，刪除這個類會刪掉其協調副本，舊版本仍可讀取帳戶資料。**主題系統使用同一個類的獨立物件儲存權威資料，刪除類也會永久刪除主題庫、主題設定及素材，之後需要從社群目錄或主題 ZIP 重新安裝主題；帳戶備份和 KV 素材映象不包含這些資料。** 之後再升級時，新版本的 `wrangler.toml` 已有 `v1`，在檔案末尾追加：
+
+```toml
+[[migrations]]
+tag = "rollback-1"
+deleted_classes = ["SecretsStore"]
+
+[[migrations]]
+tag = "restore-1"
+new_sqlite_classes = ["SecretsStore"]
+```
+
+升級後的版本會接管舊版本期間寫入的資料。這幾段遷移記錄了線上 Worker 的遷移歷史，之後不要刪除：Sync Upstream 合併配置時會保留它們，並把上游以後新增的遷移接在後面；無法自動合併時（例如某段遷移和上游的同名遷移內容不同），同步會停止並提示手動合併，不會改動倉庫。標籤不要用 `v2`、`v3` 這類名字，以免和上游以後的遷移重名；再次回滾時保留已有的遷移，按同樣方式追加 `rollback-2`，再升級時追加 `restore-2`。要回到 1.8.0 之前的版本，還需要先完成下一節的壓實。
+
+重新建立 DO 類後主題庫為空。在 **外觀與主題** 中重新安裝並應用主題。正常升級同一 Worker、保留 DO 類時無需執行這一步。
+
+### 回滾到 1.8.0 之前的版本
+
+1.8.0 起，HOTP 金鑰每次複製驗證碼後的計數器遞增寫入獨立的 KV 鍵（`hotp-counter:*`，當前紀元記錄在 `hotp-counter-epoch`），不再改寫加密主文件 `secrets`。1.8.0 之前的版本只讀主文件，**直接回滾會讓 HOTP 計數器退回到升級時的值**，之後生成的驗證碼會被服務方判定為已使用。
+
+回滾前先登入，再呼叫一次壓實介面把有效計數器寫回主文件：
+
+```bash
+# 1. 登录并保存 Cookie
+curl -X POST https://your-worker.workers.dev/api/login \
+  -H "Content-Type: application/json" \
+  -d '{"credential":"YOUR_PASSWORD"}' \
+  -c cookies.txt
+
+# 2. 压实 HOTP 计数器
+curl -X POST https://your-worker.workers.dev/api/secrets/counters/compact \
+  -H "X-Confirm-Maintenance: compact-hotp-counters" \
+  -b cookies.txt
+```
+
+返回 `"success":true` 並帶有 `compactedCount`（HOTP 金鑰數）即完成，之後再到 Cloudflare Dashboard → Worker → **Deployments** 回滾，或用命令列部署舊版本。返回 500 時直接重試，輪換成功前舊計數器仍然有效。壓實期間不要在其他裝置複製 HOTP 驗證碼。沒有 HOTP 金鑰的部署可以跳過這一步。
+
+介面細節見 [API 參考：壓實 HOTP 計數器](API_REFERENCE.md#压实-hotp-计数器)。
 
 ---
 
-## 生產環境最佳實踐
+## 故障排查
 
-### 安全
+### 部署前的環境問題
 
-- ✅ 設定強管理密碼
-- ✅ 啟用 `ENCRYPTION_KEY` 加密資料
-- ✅ 設定 CORS 白名單
-- ✅ 使用自定義域名
-- ✅ 定期更新依賴
-- ✅ 啟用 Rate Limiting（已內建）
+- **`npx wrangler login` 瀏覽器未自動開啟**：複製命令列中顯示的 `https://` 連結，手動貼上到瀏覽器完成授權
+- **`npm install` 失敗**：檢查網路後重試，或使用國內映象 `npm install --registry=https://registry.npmmirror.com`
+- **一鍵部署提示 `Repository not found`**：確認已登入 GitHub 並授權 Cloudflare Workers 訪問，重試部署
 
-### 效能
+### 部署或訪問異常（Error 1101 / "服務未配置" / Unknown binding）
 
-- ✅ 使用 Cloudflare CDN
-- ✅ 啟用 Service Worker 快取
-- ✅ 使用生產環境 KV
-- ✅ 設定合理的 Cron 間隔
+原因基本都是 KV 未正確繫結：
 
-### 監控
+1. 檢查 Worker **Settings** → **Bindings** 中是否存在名為 `SECRETS_KV` 的 KV 繫結（名稱需完全一致，區分大小寫）
+2. 命令列部署使用者檢查 `wrangler.toml` 中的 KV `id` 是否正確（`npx wrangler kv namespace list` 可檢視現有名稱空間）
+3. 修正後重新部署
 
-- ✅ 設定 Sentry 錯誤追蹤
-- ✅ 定期檢視 Worker 日誌
-- ✅ 監控 KV 儲存使用量
-- ✅ 設定告警規則
+### 忘記管理密碼 / 登入失敗
 
-### 備份
+刪除 KV 中的密碼雜湊後重新設定（不影響已儲存的 2FA 金鑰資料）：
 
-- ✅ 啟用自動備份（已內建）
-- ✅ 定期手動匯出備份
-- ✅ 備份管理密碼到密碼管理器
-- ✅ 備份加密金鑰到安全位置
-- ✅ 測試備份恢復流程
+- **Dashboard 方式**：**Workers & Pages** → **KV** → 選擇您的名稱空間 → 刪除 `user_password` 鍵
+- **命令行方式**：
+
+  ```bash
+  npx wrangler kv key delete "user_password" --namespace-id=your-kv-id
+  ```
+
+之後重新訪問應用，會自動跳轉到設定頁面。
+
+### 資料以明文儲存
+
+未配置 `ENCRYPTION_KEY`。按部署章節的說明生成並設定金鑰後重新部署；舊的明文資料仍可讀取，新資料將被加密。
+
+### 忘記儲存加密金鑰
+
+Cloudflare 不會再次顯示 Secret 原值。如果尚未新增資料，可直接重新生成並覆蓋 `ENCRYPTION_KEY`；如果已有加密資料，舊資料無法解密，只能重新匯入。
+
+### CORS 錯誤
+
+系統按請求 Host 動態放行同源請求，正常直接訪問不會出現 CORS 錯誤。如果瀏覽器控制台出現 CORS 報錯，通常是通過反向代理或中轉域名訪問導致回源 `Host` 與頁面域名不一致——請改用 Cloudflare 原生的自定義域名繫結（見上文"自定義域名"），或確保代理透傳正確的 `Host` 頭。
+
+### 備份未自動觸發
+
+1. 檢查 `wrangler.toml` 中的 `[triggers]` cron 配置是否存在
+2. 定時備份僅在資料發生變化時建立（SHA-256 雜湊比對），資料無變化不生成新備份
+3. `npx wrangler tail` 可即時檢視 Worker 日誌確認執行情況
+
+### 頁面異常 / Service Worker 問題
+
+主題或自定義程式碼影響頁面時，先訪問 `/?safeMode=1`，使用獨立基礎介面修正外觀；儲存後通過明確按鈕退出安全模式。舊 `disableCustomCode=1` 入口也會停用主題和自定義程式碼。
+
+頁面提示應用已更新時，先儲存或關閉正在編輯的內容，再重新整理。舊頁面未快取的功能模組不能由新部署的模組替代，以免混用構建版本。可在 DevTools（F12）→ **Application** → **Service Workers** 中檢視註冊狀態。清除站點資料會刪除本機草稿和離線快照，應先匯出需要保留的內容。
 
 ---
 
 ## 解除安裝
 
-### 刪除 Worker
+解除安裝前匯出帳戶備份。刪除 Worker 或 DO 類後，主題資料不能僅依靠 KV 恢復。
 
 ```bash
+# 删除 Worker
 npx wrangler delete
-```
 
-### 刪除 KV 資料
-
-```bash
-# 列出所有 KV 名稱空間
-npx wrangler kv:namespace list
-
-# 刪除指定名稱空間（謹慎操作！）
-npx wrangler kv:namespace delete --namespace-id=your-kv-id
-```
-
-### 清理 Secrets
-
-```bash
-# 列出所有 Secrets
-npx wrangler secret list
-
-# 刪除指定 Secret
-npx wrangler secret delete ENCRYPTION_KEY
-npx wrangler secret delete LOG_LEVEL
-npx wrangler secret delete SENTRY_DSN
+# 删除 KV 命名空间（谨慎操作，数据将永久丢失！）
+npx wrangler kv namespace list
+npx wrangler kv namespace delete --namespace-id=your-kv-id
 ```
 
 ---
 
 ## 相關文件
 
-- [架構文件](ARCHITECTURE.md) - 瞭解系統設計
-- [API 參考](API_REFERENCE.md) - API 端點文件
-- [網盤備份設定指南](CLOUD_DRIVE_SETUP.md) - OneDrive / Google Drive OAuth 設定步驟
-- [功能文件](features/) - 各功能詳解
-- [PWA 指南](PWA_GUIDE.md) - PWA 安裝和設定
+- [網盤備份配置指南](CLOUD_DRIVE_SETUP.md) — WebDAV / S3 / OneDrive / Google Drive 遠端備份配置
+- [API 參考](API_REFERENCE.md) — API 端點文件
+- [架構文件](ARCHITECTURE.md) — 系統設計
+- [PWA 指南](PWA_GUIDE.md) — PWA 安裝和配置
+- [主題指南](THEMES.md) — 外觀定製、主題製作和完整外觀備份
 
 ---
 
-**支援**: 如有問題，請提交 [GitHub Issue](https://github.com/wuzf/2fa/issues)
+**支援**：如有問題，請提交 [GitHub Issue](https://github.com/wuzf/2fa/issues)

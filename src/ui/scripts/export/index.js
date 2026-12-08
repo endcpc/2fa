@@ -15,7 +15,7 @@ import { getStandardFormatsCode } from './formats.js';
  */
 export function getExportCode() {
 	// 組合所有子模組的程式碼
-	return ['// ========== 匯出功能模組 ==========', getExportConfigCode(), getExportUICode(), getStandardFormatsCode()].join('\n');
+	return ['// ========== 导出功能模块 ==========', getExportConfigCode(), getExportUICode(), getStandardFormatsCode()].join('\n');
 }
 
 // 匯出子模組函式，支援按需載入

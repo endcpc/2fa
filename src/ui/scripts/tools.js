@@ -21,38 +21,36 @@ import { getGoogleDriveToolCode } from './tools/gdriveTool.js';
  * @returns {string} Complete Tools JavaScript code
  */
 export function getToolsCode() {
-	return `    // ========== 實用工具模組集合 ==========
+	return `    // ========== 实用工具模块集合 ==========
     // 包含6個獨立工具：QR 碼解析、QR 碼生成、Base32編解碼、時間戳、金鑰檢查器、金鑰生成器
 
     // 入口函式
     function showQRScanAndDecode() {
-      hideToolsModal();
-      showQRDecodeModal();
+      // 預載入 jsQR（解析QR 碼圖片需要）
+      if (typeof ensureJsQR === 'function') ensureJsQR().catch(() => {});
+      return openThemeToolChild('qrDecodeModal',()=>showQRDecodeModal(),()=>hideQRDecodeModal());
     }
 
     function showQRGenerateTool() {
-      hideToolsModal();
-      showQRGenerateModal();
+      // 預載入 qrcode-generator（生成QR 碼需要）
+      if (typeof ensureQRCodeGen === 'function') ensureQRCodeGen().catch(() => {});
+      return openThemeToolChild('qrGenerateModal',()=>showQRGenerateModal(),()=>hideQRGenerateModal());
     }
 
     function showBase32Tool() {
-      hideToolsModal();
-      showBase32Modal();
+      return openThemeToolChild('base32Modal',()=>showBase32Modal(),()=>hideBase32Modal());
     }
 
     function showTimestampTool() {
-      hideToolsModal();
-      showTimestampModal();
+      return openThemeToolChild('timestampModal',()=>showTimestampModal(),()=>hideTimestampModal());
     }
 
     function showKeyCheckTool() {
-      hideToolsModal();
-      showKeyCheckModal();
+      return openThemeToolChild('keyCheckModal',()=>showKeyCheckModal(),()=>hideKeyCheckModal());
     }
 
     function showKeyGeneratorTool() {
-      hideToolsModal();
-      showKeyGeneratorModal();
+      return openThemeToolChild('keyGeneratorModal',()=>showKeyGeneratorModal(),()=>hideKeyGeneratorModal());
     }
 
     function showWebdavTool() {
@@ -73,6 +71,26 @@ export function getToolsCode() {
     function showGoogleDriveTool() {
       hideToolsModal();
       showGoogleDriveModal();
+    }
+
+    // Re-render translated output without resetting input or dismissing an open form.
+    function refreshToolsTranslations() {
+      if (timestampActive) updateTimestamp(true);
+      if (_lastCheckedSecret !== null) displayCheckResult(validateSecretFormat(_lastCheckedSecret));
+      _refreshDecodeCameraTranslations();
+      _refreshWebdavTranslations();
+      _refreshS3Translations();
+      _refreshOneDriveTranslations();
+      _refreshGoogleDriveTranslations();
+      // Refresh persisted server errors in the new language while keeping form edits.
+      const destinations = [
+        ['webdavModal', loadWebdavDestinations], ['s3Modal', loadS3Destinations],
+        ['oneDriveModal', loadOneDriveDestinations], ['googleDriveModal', loadGoogleDriveDestinations]
+      ];
+      destinations.forEach(([id, reload]) => {
+        const modal = document.getElementById(id);
+        if (modal && modal.classList.contains('show')) reload(true);
+      });
     }
 
 ${getQRDecodeToolCode()}

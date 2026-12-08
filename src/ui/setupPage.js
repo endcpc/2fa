@@ -1,377 +1,351 @@
+import { SUPPORTED_LANGUAGES, LANGUAGE_OPTIONS } from '../shared/languages.js';
 /**
  * 首次設定頁面模組
  * 用於使用者首次訪問時設定管理員密碼
  */
 
-import { getVariables } from './styles/variables.js';
+import { getSetupStyles } from './styles/setup.js';
+import { dialogIcon } from './dialogIcons.js';
+import { LOCALES } from './locales/index.js';
+import { getRequestLanguage, normalizeLanguage } from '../utils/i18n.js';
+import { serverMessages, getServerTranslations } from '../utils/server-messages.js';
+import { getPageSecurityHeaders } from '../utils/security.js';
+import { getPublicAppearanceHead, isAppearanceSafeMode } from './publicAppearance.js';
 
 /**
  * 建立首次設定頁面
- * @returns {Response} HTML回應
+ * @returns {Response} HTML響應
  */
-export async function createSetupPage() {
+export async function createSetupPage(request, appearance = null) {
+	if (isAppearanceSafeMode(request)) {
+		appearance = null;
+	}
+	const initialLanguage = getRequestLanguage(request, 'en');
+	const setupMessages = serverMessages.filter(([source]) =>
+		/密码|设置|^KV 存储未绑定|^请求|^您的请求次数过多|^服务器内部错误/.test(source),
+	);
+	const translatedSetupMessages = setupMessages.map(getServerTranslations);
+	const setupMessagePatterns = translatedSetupMessages.flatMap((translations, messageIndex) =>
+		Object.values(translations).map((template) => {
+			const parameters = [...template.matchAll(/\{(\w+)\}/g)];
+			let position = 0;
+			let pattern = '^';
+			const escapePattern = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+			for (const parameter of parameters) {
+				pattern += escapePattern(template.slice(position, parameter.index)) + '([\\s\\S]*?)';
+				position = parameter.index + parameter[0].length;
+			}
+			pattern += escapePattern(template.slice(position)) + '$';
+			return { pattern, parameters: parameters.map((parameter) => parameter[1]), messageIndex };
+		}),
+	);
+	const setupLocales = {};
+	for (const lang of SUPPORTED_LANGUAGES) {
+		setupLocales[lang] = {};
+		for (const [k, v] of Object.entries(LOCALES[lang] || {})) {
+			if (k.startsWith('setup')) {
+				setupLocales[lang][k] = v;
+			}
+		}
+	}
+
 	const html = `<!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="${initialLanguage}">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>首次設定 - 2FA 金鑰管理器</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>${LOCALES[initialLanguage].setupPageTitle.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</title>
 
   <script>
     (function() {
-      try {
-        const theme = localStorage.getItem('theme') || 'auto';
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const dataTheme = (theme === 'dark' || (theme === 'auto' && prefersDark)) ? 'dark' : 'light';
+      const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+      function applySetupTheme() {
+        let theme = 'auto';
+        try { theme = localStorage.getItem('theme') || 'auto'; } catch (e) { /* Use the system preference. */ }
+        const dataTheme = (theme === 'dark' || (theme === 'auto' && themeMedia.matches)) ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', dataTheme);
-      } catch (e) {
-        document.documentElement.setAttribute('data-theme', 'light');
       }
+      applySetupTheme();
+      if (themeMedia.addEventListener) themeMedia.addEventListener('change', applySetupTheme);
+      else if (themeMedia.addListener) themeMedia.addListener(applySetupTheme);
+      window.addEventListener('storage', function(event) {
+        if (event.key === 'theme' || event.key === null) applySetupTheme();
+      });
     })();
   </script>
 
   <style>
-    ${getVariables()}
-
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      background: var(--bg-secondary);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      color: var(--text-primary);
-    }
-
-    .setup-container {
-      background: var(--bg-primary);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-xl);
-      max-width: 480px;
-      width: 100%;
-      padding: 40px;
-    }
-
-    .setup-header {
-      text-align: center;
-      margin-bottom: 30px;
-    }
-
-    .setup-icon {
-      font-size: 64px;
-      margin-bottom: 15px;
-    }
-
-    .setup-title {
-      font-size: 28px;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin-bottom: 10px;
-    }
-
-    .setup-description {
-      font-size: 15px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-    }
-
-    .security-notice {
-      background: var(--warning-light);
-      border-left: 4px solid var(--warning-dark);
-      border-radius: var(--radius-sm);
-      padding: 15px;
-      margin-bottom: 25px;
-      font-size: 13px;
-      color: var(--warning-dark);
-      line-height: 1.5;
-    }
-
-    .security-notice strong {
-      display: block;
-      margin-bottom: 5px;
-      font-size: 14px;
-    }
-
-    .form-group {
-      margin-bottom: 20px;
-    }
-
-    .form-label {
-      display: block;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--text-primary);
-      margin-bottom: 8px;
-    }
-
-    .password-input-wrapper {
-      position: relative;
-    }
-
-    .form-input {
-      width: 100%;
-      padding: 14px 40px 14px 16px;
-      border: 2px solid var(--input-border);
-      border-radius: var(--radius-md);
-      font-size: 15px;
-      transition: all 0.3s ease;
-      font-family: inherit;
-      background: var(--input-bg);
-      color: var(--text-primary);
-    }
-
-    .form-input:focus {
-      outline: none;
-      border-color: var(--input-border-focus);
-      background: var(--input-bg-focus);
-      box-shadow: 0 0 0 4px rgba(33, 150, 243, 0.12);
-    }
-
-    .toggle-password {
-      position: absolute;
-      right: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      cursor: pointer;
-      font-size: 20px;
-      padding: 5px;
-      color: var(--text-tertiary);
-      transition: color 0.2s;
-    }
-
-    .toggle-password:hover {
-      color: var(--primary-600);
-    }
-
-    .password-requirements {
-      background: var(--bg-secondary);
-      border-radius: var(--radius-sm);
-      padding: 12px 15px;
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-
-    .password-requirements ul {
-      list-style: none;
-      margin: 5px 0 0 0;
-    }
-
-    .password-requirements li {
-      padding: 3px 0;
-      padding-left: 20px;
-      position: relative;
-    }
-
-    .password-requirements li:before {
-      content: '✓';
-      position: absolute;
-      left: 0;
-      color: #4caf50;
-      font-weight: bold;
-    }
-
-    .password-strength {
-      margin-top: 10px;
-      height: 4px;
-      background: var(--border-primary);
-      border-radius: 2px;
-      overflow: hidden;
-    }
-
-    .password-strength-bar {
-      height: 100%;
-      width: 0%;
-      transition: all 0.3s ease;
-      border-radius: 2px;
-    }
-
-    .strength-weak { background: #f44336; width: 33%; }
-    .strength-medium { background: #ff9800; width: 66%; }
-    .strength-strong { background: #4caf50; width: 100%; }
-
-    .submit-button {
-      width: 100%;
-      padding: 16px;
-      background: var(--primary-600);
-      color: white;
-      border: none;
-      border-radius: var(--radius-md);
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background-color 0.2s ease;
-      margin-top: 10px;
-    }
-
-    .submit-button:hover {
-      background: var(--primary-700);
-    }
-
-    .submit-button:active {
-      opacity: 0.9;
-    }
-
-    .submit-button:disabled {
-      background: var(--text-tertiary);
-      cursor: not-allowed;
-      opacity: 0.8;
-    }
-
-    .error-message {
-      background: var(--danger-light);
-      border: 1px solid var(--danger-dark);
-      border-radius: var(--radius-sm);
-      padding: 12px;
-      margin-bottom: 20px;
-      color: var(--danger-darker);
-      font-size: 14px;
-      display: none;
-    }
-
-    .success-message {
-      background: var(--success-light);
-      border: 1px solid var(--success-dark);
-      border-radius: var(--radius-sm);
-      padding: 12px;
-      margin-bottom: 20px;
-      color: var(--success-dark);
-      font-size: 14px;
-      display: none;
-    }
-
-    .loading-spinner {
-      display: inline-block;
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-top-color: white;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      margin-right: 8px;
-      vertical-align: middle;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    /* 回應式設計 */
-    @media (max-width: 600px) {
-      .setup-container {
-        padding: 30px 25px;
-      }
-
-      .setup-icon {
-        font-size: 48px;
-      }
-
-      .setup-title {
-        font-size: 24px;
-      }
-
-      .setup-description {
-        font-size: 14px;
-      }
-    }
+    ${getSetupStyles()}
+    .setup-brand {display:inline-flex;gap:8px;align-items:center;margin-bottom:16px;color:inherit;text-decoration:none;font-weight:600;}
   </style>
+  ${getPublicAppearanceHead(appearance, { surface: 'setup', safeMode: isAppearanceSafeMode(request) })}
 </head>
 <body>
-  <div class="setup-container">
+  <main class="setup-container">
     <div class="setup-header">
-      <div class="setup-icon">🔐</div>
-      <h1 class="setup-title">歡迎使用 2FA</h1>
-      <p class="setup-description">
-        首次使用需要設定管理密碼<br>
-        密碼將被加密儲存，用於身份驗證
+      <div class="setup-header-top">
+        <div class="setup-icon" aria-hidden="true">${dialogIcon('lock')}</div>
+        <div class="setup-lang-selector">
+          <select id="setupLangSelect" class="setup-lang-select" aria-label="Language / 語言" onchange="changeSetupLanguage(this.value)">
+            ${LANGUAGE_OPTIONS.map(({ value, label }) => `<option value="${value}">${label}</option>`).join('\n            ')}
+          </select>
+        </div>
+      </div>
+      <h1 class="setup-title" id="setupTitle">设置管理密码</h1>
+      <p class="setup-description" id="setupDescription">
+        首次使用 2FA，请先设置登录密码。
       </p>
     </div>
 
     <div class="security-notice">
-      <strong>🛡️ 安全提示</strong>
-      請設定一個強密碼，並妥善保管。這是您登入管理金鑰的唯一憑證。
+      <strong id="secNoticeTitle">请妥善保管密码</strong>
+      <span id="secNoticeDesc">请设置一个强密码，并妥善保管。这是您登录管理密钥的唯一凭证。</span>
     </div>
 
-    <div id="errorMessage" class="error-message"></div>
-    <div id="successMessage" class="success-message"></div>
+    <div id="insecureWarning" class="insecure-warning" style="display: none;">
+      <strong id="insecureTitle">当前正通过 HTTP 访问</strong>
+      <span id="insecureDesc">浏览器无法在 HTTP 下保存登录状态，设置完成后会反复要求输入密码。请将地址栏中的 http:// 改为 https:// 后重新访问。</span>
+    </div>
+
+    <div id="errorMessage" class="error-message" role="alert"></div>
+    <div id="successMessage" class="success-message" role="status"></div>
 
     <form id="setupForm" onsubmit="handleSetup(event)">
       <div class="form-group">
-        <label class="form-label" for="password">設定密碼</label>
+        <label class="form-label" for="password" id="passwordLabel">设置密码</label>
         <div class="password-input-wrapper">
           <input
             type="password"
             id="password"
             class="form-input"
-            placeholder="請輸入密碼"
+            placeholder="请输入密码"
             autocomplete="new-password"
+            aria-describedby="passwordRequirements"
             required
             oninput="checkPasswordStrength()"
           >
-          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('password')" title="顯示/隱藏密碼">
-            👁️
+          <button type="button" class="toggle-password" id="togglePasswordBtn" onclick="togglePasswordVisibility('password')" title="显示密码" aria-label="显示密码" aria-controls="password" aria-pressed="false">
+            ${dialogIcon('eye')}
           </button>
         </div>
-        <div class="password-strength" id="passwordStrength">
+        <div class="password-strength" id="passwordStrength" aria-hidden="true">
           <div class="password-strength-bar" id="passwordStrengthBar"></div>
         </div>
-        <div class="password-requirements">
-          <strong>密碼要求：</strong>
+        <div class="password-requirements" id="passwordRequirements">
+          <strong id="reqTitle">密码要求：</strong>
           <ul>
-            <li>至少 8 個字元</li>
-            <li>包含大寫字母（A-Z）</li>
-            <li>包含小寫字母（a-z）</li>
-            <li>包含數字（0-9）</li>
-            <li>包含特殊字元（如 !@#$%^&*）</li>
+            <li id="reqMinLength">至少 8 个字符</li>
+            <li id="reqUppercase">包含大写字母（A-Z）</li>
+            <li id="reqLowercase">包含小写字母（a-z）</li>
+            <li id="reqNumber">包含数字（0-9）</li>
+            <li id="reqSpecial">包含特殊字符（如 !@#$%^&*）</li>
           </ul>
         </div>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="confirmPassword">確認密碼</label>
+        <label class="form-label" for="confirmPassword" id="confirmPasswordLabel">确认密码</label>
         <div class="password-input-wrapper">
           <input
             type="password"
             id="confirmPassword"
             class="form-input"
-            placeholder="請再次輸入密碼"
+            placeholder="请再次输入密码"
             autocomplete="new-password"
             required
           >
-          <button type="button" class="toggle-password" onclick="togglePasswordVisibility('confirmPassword')" title="顯示/隱藏密碼">
-            👁️
+          <button type="button" class="toggle-password" id="toggleConfirmPasswordBtn" onclick="togglePasswordVisibility('confirmPassword')" title="显示密码" aria-label="显示密码" aria-controls="confirmPassword" aria-pressed="false">
+            ${dialogIcon('eye')}
           </button>
         </div>
       </div>
 
       <button type="submit" class="submit-button" id="submitButton">
-        完成設定
+        完成设置
       </button>
     </form>
-  </div>
+  </main>
 
   <script>
+    const I18N = ${JSON.stringify(setupLocales)};
+    let currentLang = ${JSON.stringify(initialLanguage)};
+    let setupLanguagePreference = 'auto';
+    let setupErrorMessage = '';
+    const setupMessages = ${JSON.stringify(translatedSetupMessages).replace(/</g, '\\u003c')};
+    const setupMessagePatterns = ${JSON.stringify(setupMessagePatterns).replace(/</g, '\\u003c')}.map(entry => ({ ...entry, regex: new RegExp(entry.pattern) }));
+    const normalizeSetupLanguage = ${normalizeLanguage.toString()};
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || (I18N.en && I18N.en[key]) || key;
+    }
+
+    function localizeSetupMessage(message) {
+      if (typeof message !== 'string') return message;
+      const key = Object.values(I18N).flatMap(dict => Object.entries(dict)).find(([, value]) => value === message)?.[0];
+      if (key) return t(key);
+      for (const entry of setupMessagePatterns) {
+        const match = entry.regex.exec(message);
+        if (!match) continue;
+        return (setupMessages[entry.messageIndex][currentLang] || setupMessages[entry.messageIndex].en).replace(/\\{(\\w+)\\}/g, (_, parameter) => {
+          const value = match[entry.parameters.indexOf(parameter) + 1] || '';
+          return parameter === 'message' ? localizeSetupMessage(value) : value;
+        });
+      }
+      for (const separator of ['; ', '；']) {
+        if (message.includes(separator)) return message.split(separator).map(localizeSetupMessage).join(currentLang.startsWith('zh') ? '；' : '; ');
+      }
+      return message;
+    }
+
+    function applySetupLanguage(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      const select = document.getElementById('setupLangSelect');
+      if (select) {
+        select.value = lang;
+        if (select.setAttribute) select.setAttribute('aria-label', t('setupLanguage'));
+      }
+
+      document.title = t('setupPageTitle');
+      const title = document.getElementById('setupTitle');
+      if (title) title.textContent = t('setupHeaderTitle');
+      const desc = document.getElementById('setupDescription');
+      if (desc) desc.textContent = t('setupHeaderDesc');
+
+      const secTitle = document.getElementById('secNoticeTitle');
+      if (secTitle) secTitle.textContent = t('setupSecurityNoticeTitle');
+      const secDesc = document.getElementById('secNoticeDesc');
+      if (secDesc) secDesc.textContent = t('setupSecurityNoticeDesc');
+
+      const insecTitle = document.getElementById('insecureTitle');
+      if (insecTitle) insecTitle.textContent = t('setupInsecureTitle');
+      const insecDesc = document.getElementById('insecureDesc');
+      if (insecDesc) insecDesc.textContent = t('setupInsecureDesc');
+
+      const passLabel = document.getElementById('passwordLabel');
+      if (passLabel) passLabel.textContent = t('setupPasswordLabel');
+      const passInput = document.getElementById('password');
+      if (passInput) passInput.placeholder = t('setupPasswordPlaceholder');
+
+      const reqTitle = document.getElementById('reqTitle');
+      if (reqTitle) reqTitle.textContent = t('setupRequirementsTitle');
+      const reqMin = document.getElementById('reqMinLength');
+      if (reqMin) reqMin.textContent = t('setupReqMinLength');
+      const reqUpper = document.getElementById('reqUppercase');
+      if (reqUpper) reqUpper.textContent = t('setupReqUppercase');
+      const reqLower = document.getElementById('reqLowercase');
+      if (reqLower) reqLower.textContent = t('setupReqLowercase');
+      const reqNum = document.getElementById('reqNumber');
+      if (reqNum) reqNum.textContent = t('setupReqNumber');
+      const reqSpec = document.getElementById('reqSpecial');
+      if (reqSpec) reqSpec.textContent = t('setupReqSpecial');
+
+      const confLabel = document.getElementById('confirmPasswordLabel');
+      if (confLabel) confLabel.textContent = t('setupConfirmPasswordLabel');
+      const confInput = document.getElementById('confirmPassword');
+      if (confInput) confInput.placeholder = t('setupConfirmPasswordPlaceholder');
+
+      const submitBtn = document.getElementById('submitButton');
+      if (submitBtn) {
+        if (!submitBtn.disabled) submitBtn.textContent = t('setupSubmitBtn');
+        else submitBtn.innerHTML = '<span class="loading-spinner"></span>' + t('setupSubmitting');
+      }
+      for (const id of ['errorMessage', 'successMessage']) {
+        const element = document.getElementById(id);
+        if (!element || !element.textContent) continue;
+        const key = Object.values(I18N).flatMap(dict => Object.entries(dict)).find(([, value]) => value === element.textContent)?.[0];
+        if (key) element.textContent = t(key);
+      }
+      const errorMessage = document.getElementById('errorMessage');
+      if (errorMessage && setupErrorMessage) errorMessage.textContent = localizeSetupMessage(setupErrorMessage);
+
+      updatePasswordButtonLabels('password', document.getElementById('togglePasswordBtn'));
+      updatePasswordButtonLabels('confirmPassword', document.getElementById('toggleConfirmPasswordBtn'));
+    }
+
+    function updatePasswordButtonLabels(inputId, btn) {
+      if (!btn) return;
+      const input = document.getElementById(inputId);
+      const isVisible = input && input.type === 'text';
+      const label = isVisible ? t('setupHidePassword') : t('setupShowPassword');
+      buttonAria(btn, isVisible, label);
+    }
+
+    function buttonAria(btn, isVisible, label) {
+      btn.setAttribute('aria-pressed', String(isVisible));
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+    }
+
+    function changeSetupLanguage(lang) {
+      if (!Object.prototype.hasOwnProperty.call(I18N, lang)) return;
+      setupLanguagePreference = lang;
+      try {
+        localStorage.setItem('language', lang);
+      } catch (e) {}
+      applySetupLanguage(lang);
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set('lang', lang);
+        window.history.replaceState(null, '', url);
+      } catch { /* Embedded pages may not allow URL updates. */ }
+    }
+
+    function detectSetupLanguage() {
+      const browserLanguages = navigator.languages || [navigator.language];
+      for (const browserLanguage of browserLanguages) {
+        const normalized = normalizeSetupLanguage(browserLanguage);
+        if (normalized) return normalized;
+      }
+      return 'en';
+    }
+
+    (function initLang() {
+      let saved;
+      let query;
+      try { saved = localStorage.getItem('language'); } catch { /* Browser detection still works. */ }
+      try {
+        const params = new URL(location.href).searchParams;
+        const requested = params.has('lang') ? params.get('lang') : params.get('language');
+        query = requested !== null ? normalizeSetupLanguage(requested) || 'en' : null;
+      } catch { /* No URL in exported documents. */ }
+      const preferred = [query, saved].find(value => Object.prototype.hasOwnProperty.call(I18N, value));
+      if (preferred) setupLanguagePreference = preferred;
+      applySetupLanguage(preferred || detectSetupLanguage());
+      window.addEventListener('storage', function(event) {
+        if (event.key !== 'language' && event.key !== null) return;
+        let language;
+        try { language = localStorage.getItem('language'); } catch { /* Detect browser language. */ }
+        const valid = Object.prototype.hasOwnProperty.call(I18N, language);
+        setupLanguagePreference = valid ? language : 'auto';
+        applySetupLanguage(valid ? language : detectSetupLanguage());
+      });
+    })();
+
+    // 檢測不安全上下文：HTTP 下瀏覽器無法儲存 Secure Cookie，登入狀態無法保持
+    (function() {
+      let insecure;
+      if (typeof window.isSecureContext === 'boolean') {
+        insecure = !window.isSecureContext;
+      } else {
+        const localHosts = ['localhost', '127.0.0.1', '[::1]'];
+        insecure = location.protocol === 'http:' && !localHosts.includes(location.hostname);
+      }
+      if (insecure) {
+        document.getElementById('insecureWarning').style.display = 'block';
+      }
+    })();
+
     // 切換密碼可見性
     function togglePasswordVisibility(inputId) {
       const input = document.getElementById(inputId);
       const button = input.nextElementSibling;
 
-      if (input.type === 'password') {
-        input.type = 'text';
-        button.textContent = '🙈';
-      } else {
-        input.type = 'password';
-        button.textContent = '👁️';
-      }
+      const visible = input.type === 'password';
+      input.type = visible ? 'text' : 'password';
+      button.innerHTML = visible ? '${dialogIcon('eye-off')}' : '${dialogIcon('eye')}';
+      const label = visible ? t('setupHidePassword') : t('setupShowPassword');
+      buttonAria(button, visible, label);
     }
 
     // 檢查密碼強度
@@ -405,10 +379,11 @@ export async function createSetupPage() {
     // 顯示錯誤訊息
     function showError(message) {
       const errorDiv = document.getElementById('errorMessage');
-      errorDiv.textContent = message;
+      setupErrorMessage = message;
+      errorDiv.textContent = localizeSetupMessage(message);
       errorDiv.style.display = 'block';
 
-      // 3秒後自動隱藏
+      // 5秒後自動隱藏
       setTimeout(() => {
         errorDiv.style.display = 'none';
       }, 5000);
@@ -431,71 +406,73 @@ export async function createSetupPage() {
 
       // 驗證密碼
       if (password !== confirmPassword) {
-        showError('兩次輸入的密碼不一致');
+        showError(t('setupErrMismatch'));
         return;
       }
 
       // 驗證密碼強度
       if (password.length < 8) {
-        showError('密碼長度至少為 8 位');
+        showError(t('setupErrLength'));
         return;
       }
 
       if (!/[A-Z]/.test(password)) {
-        showError('密碼必須包含至少一個大寫字母');
+        showError(t('setupErrUppercase'));
         return;
       }
 
       if (!/[a-z]/.test(password)) {
-        showError('密碼必須包含至少一個小寫字母');
+        showError(t('setupErrLowercase'));
         return;
       }
 
       if (!/[0-9]/.test(password)) {
-        showError('密碼必須包含至少一個數字');
+        showError(t('setupErrNumber'));
         return;
       }
 
       if (!/[^A-Za-z0-9]/.test(password)) {
-        showError('密碼必須包含至少一個特殊字元');
+        showError(t('setupErrSpecial'));
         return;
       }
 
       // 停用按鈕，顯示載入狀態
       submitButton.disabled = true;
-      submitButton.innerHTML = '<span class="loading-spinner"></span>正在設定...';
+      submitButton.innerHTML = '<span class="loading-spinner"></span>' + t('setupSubmitting');
 
       try {
         const response = await fetch('/api/setup', {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'X-Language': currentLang
           },
           body: JSON.stringify({
             password: password,
-            confirmPassword: confirmPassword
+            confirmPassword: confirmPassword,
+            language: setupLanguagePreference
           })
         });
 
         const data = await response.json();
 
         if (response.ok) {
-          showSuccess(data.message || '密碼設定成功！正在跳轉...');
+          showSuccess(t('setupSuccess'));
 
           // 2秒後跳轉到主頁
           setTimeout(() => {
             window.location.href = '/';
           }, 2000);
         } else {
-          showError(data.message || '設定失敗，請重試');
+          showError(data.message || t('setupErrFailed'));
           submitButton.disabled = false;
-          submitButton.textContent = '完成設定';
+          submitButton.textContent = t('setupSubmitBtn');
         }
       } catch (error) {
-        console.error('設定失敗:', error);
-        showError('網路錯誤，請檢查連線後重試');
+        console.error('设置失败:', error);
+        showError(t('setupErrNetwork'));
         submitButton.disabled = false;
-        submitButton.textContent = '完成設定';
+        submitButton.textContent = t('setupSubmitBtn');
       }
     }
   </script>
@@ -504,7 +481,9 @@ export async function createSetupPage() {
 
 	return new Response(html, {
 		headers: {
+			...getPageSecurityHeaders(),
 			'Content-Type': 'text/html; charset=utf-8',
+			'Content-Language': initialLanguage,
 			'Cache-Control': 'no-cache, no-store, must-revalidate',
 			Pragma: 'no-cache',
 			Expires: '0',

@@ -1,5 +1,5 @@
 /**
- * WebDAV 工具模組單元測試
+ * WebDAV 工具模块单元测试
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
@@ -12,7 +12,6 @@ import {
 	getWebDAVStatus,
 	getWebDAVConfig,
 	saveWebDAVConfig,
-	pushToWebDAV,
 	testWebDAVConnection,
 } from '../../src/utils/webdav.js';
 
@@ -24,9 +23,13 @@ class MockKV {
 
 	async get(key, type = 'text') {
 		const value = this.store.get(key);
-		if (value === undefined || value === null) return null;
+		if (value === undefined || value === null) {
+			return null;
+		}
 		if (type === 'json') {
-			if (typeof value === 'object') return value;
+			if (typeof value === 'object') {
+				return value;
+			}
 			return JSON.parse(value);
 		}
 		return value;
@@ -69,12 +72,12 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 
 	// ==================== getWebDAVConfigs ====================
 	describe('getWebDAVConfigs', () => {
-		it('未設定時應返回空陣列', async () => {
+		it('未配置时应返回空数组', async () => {
 			const configs = await getWebDAVConfigs(env);
 			expect(configs).toEqual([]);
 		});
 
-		it('應讀取新格式設定陣列', async () => {
+		it('应读取新格式配置数组', async () => {
 			const testConfigs = [
 				{ id: 'uuid-1', name: 'NAS', enabled: true, url: 'https://nas.example.com', username: 'u', password: 'p', path: '/' },
 			];
@@ -85,7 +88,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			expect(configs.length).toBe(1);
 		});
 
-		it('應自動遷移舊格式到新格式', async () => {
+		it('应自动迁移旧格式到新格式', async () => {
 			const oldConfig = {
 				url: 'https://dav.example.com',
 				username: 'user',
@@ -106,20 +109,20 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			expect(configs[0].enabled).toBe(true);
 			expect(configs[0].id).toBeTruthy();
 
-			// 舊 key 應被刪除
+			// 旧 key 应被删除
 			expect(await env.SECRETS_KV.get('webdav_config')).toBeNull();
 			expect(await env.SECRETS_KV.get('webdav_last_success')).toBeNull();
 
-			// 新格式應已儲存
+			// 新格式应已保存
 			const saved = await env.SECRETS_KV.get('webdav_configs');
 			expect(saved).toBeTruthy();
 
-			// 狀態應遷移到新 key
+			// 状态应迁移到新 key
 			const status = await env.SECRETS_KV.get(`webdav_status_${configs[0].id}`, 'json');
 			expect(status.lastSuccess.backupKey).toBe('test.json');
 		});
 
-		it('KV 讀取失敗時應丟擲錯誤', async () => {
+		it('KV 读取失败时应抛出错误', async () => {
 			env.SECRETS_KV.get = vi.fn().mockRejectedValue(new Error('KV error'));
 
 			await expect(getWebDAVConfigs(env)).rejects.toThrow('KV error');
@@ -128,7 +131,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 
 	// ==================== saveWebDAVSingleConfig ====================
 	describe('saveWebDAVSingleConfig', () => {
-		it('應成功新增設定', async () => {
+		it('应成功新增配置', async () => {
 			const config = {
 				name: 'TestNAS',
 				url: 'https://dav.example.com',
@@ -149,7 +152,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			expect(configs[0].createdAt).toBeTruthy();
 		});
 
-		it('應成功更新已有設定', async () => {
+		it('应成功更新已有配置', async () => {
 			// 先新增
 			const result1 = await saveWebDAVSingleConfig(env, {
 				name: 'NAS1',
@@ -177,7 +180,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			expect(configs[0].url).toBe('https://dav2.example.com');
 		});
 
-		it('更新不存在的 id 時應返回錯誤', async () => {
+		it('更新不存在的 id 时应返回错误', async () => {
 			const result = await saveWebDAVSingleConfig(env, {
 				id: 'non-existent',
 				name: 'Test',
@@ -193,7 +196,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 
 	// ==================== deleteWebDAVSingleConfig ====================
 	describe('deleteWebDAVSingleConfig', () => {
-		it('應成功刪除設定和狀態', async () => {
+		it('应成功删除配置和状态', async () => {
 			const result = await saveWebDAVSingleConfig(env, {
 				name: 'ToDelete',
 				url: 'https://dav.example.com',
@@ -214,7 +217,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			expect(status).toBeNull();
 		});
 
-		it('刪除不存在的 id 應返回錯誤', async () => {
+		it('删除不存在的 id 应返回错误', async () => {
 			const result = await deleteWebDAVSingleConfig(env, 'non-existent');
 			expect(result.success).toBe(false);
 		});
@@ -222,12 +225,12 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 
 	// ==================== pushToAllWebDAV ====================
 	describe('pushToAllWebDAV', () => {
-		it('無設定時應返回 null', async () => {
+		it('无配置时应返回 null', async () => {
 			const result = await pushToAllWebDAV('backup_test.json', '{}', env);
 			expect(result).toBeNull();
 		});
 
-		it('所有目標停用時應返回 null', async () => {
+		it('所有目标禁用时应返回 null', async () => {
 			await saveWebDAVSingleConfig(env, {
 				name: 'Disabled',
 				url: 'https://dav.example.com',
@@ -235,7 +238,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 				password: 'p',
 				path: '/',
 			});
-			// 取得設定然後停用
+			// 获取配置然后禁用
 			const configs = await getWebDAVConfigs(env);
 			configs[0].enabled = false;
 			await saveWebDAVConfigs(env, configs);
@@ -244,7 +247,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			expect(result).toBeNull();
 		});
 
-		it('應並行推送到多個啟用的目標', async () => {
+		it('应并行推送到多个启用的目标', async () => {
 			await saveWebDAVSingleConfig(env, {
 				name: 'NAS1',
 				url: 'https://dav1.example.com',
@@ -279,7 +282,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			}
 		});
 
-		it('單目標推送成功時應記錄狀態', async () => {
+		it('单目标推送成功时应记录状态', async () => {
 			const addResult = await saveWebDAVSingleConfig(env, {
 				name: 'NAS1',
 				url: 'https://dav.example.com',
@@ -300,13 +303,13 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 
 				expect(result.successCount).toBe(1);
 
-				// 驗證狀態記錄
+				// 验证状态记录
 				const status = await getWebDAVStatus(env, addResult.id);
 				expect(status.lastSuccess).toBeTruthy();
 				expect(status.lastSuccess.backupKey).toBe('backup_test.json');
 				expect(status.lastError).toBeNull();
 
-				// 驗證 fetch URL
+				// 验证 fetch URL
 				const fetchCall = globalThis.fetch.mock.calls[0];
 				expect(fetchCall[0]).toBe('https://dav.example.com/backup/backup_test.json');
 			} finally {
@@ -314,7 +317,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			}
 		});
 
-		it('應根據備份格式和加密狀態設定上傳 MIME', async () => {
+		it('应根据备份格式和加密状态设置上传 MIME', async () => {
 			await saveWebDAVSingleConfig(env, {
 				name: 'NAS1',
 				url: 'https://dav.example.com',
@@ -341,7 +344,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			}
 		});
 
-		it('單目標推送失敗時應記錄錯誤狀態', async () => {
+		it('单目标推送失败时应记录错误状态', async () => {
 			const addResult = await saveWebDAVSingleConfig(env, {
 				name: 'NAS1',
 				url: 'https://dav.example.com',
@@ -372,9 +375,9 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 		});
 	});
 
-	// ==================== 相容性匯出 ====================
+	// ==================== 兼容性导出 ====================
 	describe('Backward Compatibility', () => {
-		it('getWebDAVConfig 應返回第一個設定', async () => {
+		it('getWebDAVConfig 应返回第一个配置', async () => {
 			await saveWebDAVSingleConfig(env, {
 				name: 'NAS',
 				url: 'https://dav.example.com',
@@ -388,12 +391,12 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			expect(config.url).toBe('https://dav.example.com');
 		});
 
-		it('getWebDAVConfig 無設定時應返回 null', async () => {
+		it('getWebDAVConfig 无配置时应返回 null', async () => {
 			const config = await getWebDAVConfig(env);
 			expect(config).toBeNull();
 		});
 
-		it('saveWebDAVConfig 應等價於 saveWebDAVSingleConfig', async () => {
+		it('saveWebDAVConfig 应等价于 saveWebDAVSingleConfig', async () => {
 			const result = await saveWebDAVConfig(env, {
 				name: 'NAS',
 				url: 'https://dav.example.com',
@@ -420,7 +423,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			vi.restoreAllMocks();
 		});
 
-		it('PROPFIND 成功（207）應返回連線成功', async () => {
+		it('PROPFIND 成功（207）应返回连接成功', async () => {
 			const originalFetch = globalThis.fetch;
 			globalThis.fetch = vi.fn().mockResolvedValue({
 				ok: true,
@@ -437,7 +440,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			}
 		});
 
-		it('PROPFIND 返回 405 應回退 HEAD', async () => {
+		it('PROPFIND 返回 405 应回退 HEAD', async () => {
 			const originalFetch = globalThis.fetch;
 			let callCount = 0;
 			globalThis.fetch = vi.fn().mockImplementation(() => {
@@ -457,7 +460,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			}
 		});
 
-		it('認證失敗（401）應返回錯誤', async () => {
+		it('认证失败（401）应返回错误', async () => {
 			const originalFetch = globalThis.fetch;
 			globalThis.fetch = vi.fn().mockResolvedValue({
 				ok: false,
@@ -468,13 +471,13 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			try {
 				const result = await testWebDAVConnection(testConfig);
 				expect(result.success).toBe(false);
-				expect(result.message).toContain('認證失敗');
+				expect(result.message).toContain('认证失败');
 			} finally {
 				globalThis.fetch = originalFetch;
 			}
 		});
 
-		it('超時應返回超時錯誤', async () => {
+		it('超时应返回超时错误', async () => {
 			const originalFetch = globalThis.fetch;
 			const abortError = new Error('The operation was aborted');
 			abortError.name = 'AbortError';
@@ -483,7 +486,7 @@ describe('WebDAV Utils Module (Multi-Destination)', () => {
 			try {
 				const result = await testWebDAVConnection(testConfig);
 				expect(result.success).toBe(false);
-				expect(result.message).toContain('超時');
+				expect(result.message).toContain('超时');
 			} finally {
 				globalThis.fetch = originalFetch;
 			}

@@ -1,3 +1,5 @@
+import { getDialogIconCode } from '../dialogIcons.js';
+
 /**
  * Utils 工具函式模組
  * 包含各種通用實用函式
@@ -8,51 +10,100 @@
  * @returns {string} Utils JavaScript 程式碼
  */
 export function getUtilsCode() {
-	return `    // ========== 工具函式模組 ==========
+	return `${getDialogIconCode()}
+    // ========== 工具函式模組 ==========
 
-    // ==================== 對話框通用函式 ====================
+    // ==================== 第三方指令碼按需載入 ====================
+    // jsQR (~250KB) 和 qrcode-generator (~20KB) 改為按需載入，
+    // 僅在使用者點開掃碼/生成QR 碼相關功能時才下載，避免阻塞首屏。
+    // 固定版本原始位元組由主機提供，並保留原 SRI；完整離線快照會預取這兩個依賴。
+    const JSQR_URL = '/vendor/jsqr-1.4.0.js';
+    const JSQR_INTEGRITY = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx';
+    const QRCODE_GENERATOR_URL = '/vendor/qrcode-generator-1.4.4.js';
+    const QRCODE_GENERATOR_INTEGRITY = 'sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1';
+    const __scriptLoadCache = new Map();
+    function loadScriptOnce(url, integrity) {
+      if (__scriptLoadCache.has(url)) return __scriptLoadCache.get(url);
+      const promise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = url;
+        s.async = true;
+        s.crossOrigin = 'anonymous';
+        if (integrity) s.integrity = integrity;
+        s.onload = () => resolve();
+        s.onerror = () => {
+          __scriptLoadCache.delete(url); // 失敗後允許下次重試
+          reject(new Error(t('scriptLoadFailed', { url })));
+        };
+        document.head.appendChild(s);
+      });
+      __scriptLoadCache.set(url, promise);
+      return promise;
+    }
+    async function ensureJsQR() {
+      if (typeof jsQR !== 'undefined') return;
+      await loadScriptOnce(JSQR_URL, JSQR_INTEGRITY);
+    }
+    async function ensureQRCodeGen() {
+      if (typeof qrcode !== 'undefined') return;
+      await loadScriptOnce(QRCODE_GENERATOR_URL, QRCODE_GENERATOR_INTEGRITY);
+    }
+    // 暴露到 window 供懶載入模組（lazy modules）共享
+    window.ensureJsQR = ensureJsQR;
+    window.ensureQRCodeGen = ensureQRCodeGen;
+
+    // ==================== 模態框通用函式 ====================
+    const modalAnimationTimers = new WeakMap();
 
     /**
-     * 通用顯示對話框函式
-     * @param {string} modalId - 對話框的DOM ID
+     * 通用顯示模態框函式
+     * @param {string} modalId - 模態框的DOM ID
      * @param {Function} onShow - 顯示後的回撥函式（可選）
      */
     function showModal(modalId, onShow) {
       const modal = document.getElementById(modalId);
       if (!modal) {
-        console.error('對話框不存在:', modalId);
+        console.error('模态框不存在:', modalId);
         return;
       }
+      const returnFocus = document.activeElement;
+      const wasOpen = modal.style.display === 'flex' && !modal.inert;
+      clearTimeout(modalAnimationTimers.get(modal));
+      modal.inert = false;
       modal.style.display = 'flex';
-      setTimeout(() => modal.classList.add('show'), 10);
-      disableBodyScroll();
+      modalAnimationTimers.set(modal, setTimeout(() => modal.classList.add('show'), 10));
+      if (!wasOpen) disableBodyScroll();
       if (typeof onShow === 'function') {
         onShow();
       }
+      if (typeof trackModalOpen === 'function') trackModalOpen(modal, returnFocus);
     }
 
     /**
-     * 通用隱藏對話框函式
-     * @param {string} modalId - 對話框的DOM ID
+     * 通用隱藏模態框函式
+     * @param {string} modalId - 模態框的DOM ID
      * @param {Function} onHide - 隱藏後的回撥函式（可選）
      */
     function hideModal(modalId, onHide) {
       const modal = document.getElementById(modalId);
       if (!modal) {
-        console.error('對話框不存在:', modalId);
+        console.error('模态框不存在:', modalId);
         return;
       }
       // 冪等守衛：未顯示的 modal 不做任何事，避免 body 鎖計數被錯誤減少
-      if (!modal.classList.contains('show')) {
+      if (modal.inert || (!modal.classList.contains('show') && modal.style.display !== 'flex')) {
         return;
       }
+      clearTimeout(modalAnimationTimers.get(modal));
+      if (typeof trackModalClosed === 'function') trackModalClosed(modal);
+      modal.inert = true;
       modal.classList.remove('show');
-      setTimeout(() => {
+      modalAnimationTimers.set(modal, setTimeout(() => {
         modal.style.display = 'none';
         if (typeof onHide === 'function') {
           onHide();
         }
-      }, 300);
+      }, 300));
       enableBodyScroll();
     }
 
@@ -73,13 +124,27 @@ export function getUtilsCode() {
      * 否則會重複繫結監聽、一次點選觸發多個 resolve，呼叫側(刪除/還原)可能重複提交請求。
      */
     let __confirmDialogBusy = false;
+    let confirmDialogTextState = null;
+
+    function refreshConfirmDialogLanguage() {
+      if (!confirmDialogTextState) return;
+      const opts = confirmDialogTextState;
+      const keys = opts.i18n || {};
+      const defaults = { title: 'confirmActionTitle', confirmText: 'confirm', cancelText: 'cancel' };
+      const textFor = field => keys[field] ? t(keys[field], keys.params || {}) : (opts[field] || (defaults[field] ? t(defaults[field]) : ''));
+      document.getElementById('confirmDialogTitle').textContent = textFor('title');
+      const message = document.getElementById('confirmDialogMessage');
+      message.replaceChildren();
+      String(textFor('message')).split('\\n').forEach((line, index) => {
+        if (index > 0) message.appendChild(document.createElement('br'));
+        message.appendChild(document.createTextNode(line));
+      });
+      document.getElementById('confirmDialogCancel').textContent = textFor('cancelText');
+      document.getElementById('confirmDialogConfirm').textContent = textFor('confirmText');
+    }
 
     function showConfirmDialog(options) {
       const opts = options || {};
-      const title = opts.title || '確認操作';
-      const message = opts.message || '';
-      const confirmText = opts.confirmText || '確認';
-      const cancelText = opts.cancelText || '取消';
       const danger = opts.danger === true;
 
       // 若已有確認框在等待使用者操作，直接以 "取消" 語義返回，避免監聽器疊加
@@ -87,6 +152,7 @@ export function getUtilsCode() {
         return Promise.resolve(false);
       }
       __confirmDialogBusy = true;
+      confirmDialogTextState = opts;
 
       return new Promise((resolve) => {
         // 懶建立 DOM，後續複用同一節點
@@ -115,22 +181,12 @@ export function getUtilsCode() {
           document.body.appendChild(modal);
         }
 
-        const titleEl = modal.querySelector('#confirmDialogTitle');
-        const messageEl = modal.querySelector('#confirmDialogMessage');
         const iconEl = modal.querySelector('#confirmDialogIcon');
         const cancelBtn = modal.querySelector('#confirmDialogCancel');
         const confirmBtn = modal.querySelector('#confirmDialogConfirm');
 
-        titleEl.textContent = title;
-        // 支援多行：將 \\n 渲染為換行
-        messageEl.innerHTML = '';
-        String(message).split('\\n').forEach((line, idx) => {
-          if (idx > 0) messageEl.appendChild(document.createElement('br'));
-          messageEl.appendChild(document.createTextNode(line));
-        });
-        iconEl.textContent = danger ? '⚠️' : '❓';
-        cancelBtn.textContent = cancelText;
-        confirmBtn.textContent = confirmText;
+        refreshConfirmDialogLanguage();
+        iconEl.innerHTML = dialogIcon(danger ? 'warning' : 'info');
         confirmBtn.classList.toggle('btn-danger', danger);
         modal.setAttribute('aria-labelledby', 'confirmDialogTitle');
         modal.setAttribute('aria-describedby', 'confirmDialogMessage');
@@ -145,6 +201,9 @@ export function getUtilsCode() {
         function cleanup(result) {
           if (settled) return;
           settled = true;
+          confirmDialogTextState = null;
+          clearTimeout(modalAnimationTimers.get(modal));
+          if (typeof trackModalClosed === 'function') trackModalClosed(modal);
           modal.classList.remove('show');
           document.removeEventListener('keydown', onKey);
           cancelBtn.removeEventListener('click', onCancel);
@@ -203,23 +262,25 @@ export function getUtilsCode() {
 
         disableBodyScroll();
         modal.style.display = 'flex';
-        setTimeout(() => {
+        modal.inert = false;
+        if (typeof trackModalOpen === 'function') trackModalOpen(modal, previouslyFocused);
+        modalAnimationTimers.set(modal, setTimeout(() => {
           modal.classList.add('show');
           try { focusTarget.focus(); } catch (_) { /* noop */ }
-        }, 10);
+        }, 10));
       });
     }
 
     // ==================== 滾動控制函式 ====================
 
     /**
-     * 對話框棧計數：支援多層彈窗疊加時只在最外層關閉時解鎖 body 滾動。
+     * 模態框棧計數：支援多層彈窗疊加時只在最外層關閉時解鎖 body 滾動。
      * 避免巢狀場景（如在 restoreModal 上開啟 confirmDialog）提前解鎖父級背景。
      */
     let __modalLockCount = 0;
 
     /**
-     * 停用頁面滾動（顯示對話框時使用）
+     * 停用頁面滾動（顯示模態框時使用）
      * 內部使用引用計數，可重入呼叫。
      */
     function disableBodyScroll() {
@@ -232,7 +293,7 @@ export function getUtilsCode() {
     }
 
     /**
-     * 啟用頁面滾動（隱藏對話框時使用）
+     * 啟用頁面滾動（隱藏模態框時使用）
      * 內部使用引用計數，僅當所有疊加的模態都關閉後才真正解鎖。
      */
     function enableBodyScroll() {
@@ -252,14 +313,15 @@ export function getUtilsCode() {
 
     /**
      * 轉義HTML內容，防止XSS攻擊
+     * 同時轉義引號，結果既可用於元素文本，也可用於帶引號的屬性值（alt、title、aria-label 等）。
+     * 與服務端 backup-format 的 escapeHtml/decodeHtmlEntities 使用同一組實體。
      * @param {string} str - 要轉義的字串
      * @returns {string} 轉義後的字串
      */
     function escapeHTML(str) {
       if (typeof str !== 'string') return str;
-      const div = document.createElement('div');
-      div.textContent = str;
-      return div.innerHTML;
+      const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return str.replace(/[&<>"']/g, character => entities[character]);
     }
 
     /**
@@ -278,7 +340,7 @@ export function getUtilsCode() {
 
     /**
      * 取得日期字串 (YYYY-MM-DD)
-     * @returns {string} 日期字串
+     * @returns {string} 日期字符串
      */
     function getDateString() {
       return new Date().toISOString().split('T')[0];
@@ -349,41 +411,41 @@ export function getUtilsCode() {
     /**
      * 下載檔案到本地
      * @param {string} content - 檔案內容
-     * @param {string} filename - 檔名
-     * @param {string} mimeType - MIME類型
+     * @param {string} filename - 文件名
+     * @param {string} mimeType - MIME型別
      * @returns {Promise<boolean>} 是否成功儲存（使用現代API時）
      */
     async function downloadFile(content, filename, mimeType) {
       // 嘗試使用 File System Access API（現代瀏覽器支援）
       if (window.showSaveFilePicker) {
         try {
-          // 根據副檔名確定檔案類型
+          // 根據副檔名確定檔案型別
           const ext = filename.split('.').pop().toLowerCase();
           const types = [];
 
           if (ext === 'json' || ext === '2fas') {
             types.push({
-              description: 'JSON 檔案',
+              description: t('fileTypeJson'),
               accept: { 'application/json': ['.json', '.2fas'] }
             });
           } else if (ext === 'csv') {
             types.push({
-              description: 'CSV 檔案',
+              description: t('fileTypeCsv'),
               accept: { 'text/csv': ['.csv'] }
             });
           } else if (ext === 'html' || ext === 'htm') {
             types.push({
-              description: 'HTML 檔案',
+              description: t('fileTypeHtml'),
               accept: { 'text/html': ['.html', '.htm'] }
             });
           } else if (ext === 'txt') {
             types.push({
-              description: '文本檔案',
+              description: t('fileTypeText'),
               accept: { 'text/plain': ['.txt'] }
             });
           } else if (ext === 'xml') {
             types.push({
-              description: 'XML 檔案',
+              description: t('fileTypeXml'),
               accept: { 'application/xml': ['.xml'] }
             });
           }
@@ -395,7 +457,7 @@ export function getUtilsCode() {
 
           const writable = await handle.createWritable();
 
-          // 根據內容類型寫入
+          // 根據內容型別寫入
           if (content instanceof Uint8Array || content instanceof ArrayBuffer) {
             await writable.write(content);
           } else {
@@ -403,13 +465,13 @@ export function getUtilsCode() {
           }
 
           await writable.close();
-          return true; // 成功儲存
+          return true; // 成功保存
         } catch (err) {
           // 使用者取消選擇或其他錯誤
           if (err.name === 'AbortError') {
             return false; // 使用者取消
           }
-          console.warn('File System Access API 失敗，使用傳統方式:', err);
+          console.warn('File System Access API 失败，使用传统方式:', err);
           // 降級到傳統方式
         }
       }
@@ -442,7 +504,7 @@ export function getUtilsCode() {
       // 移除空格和轉換為大寫
       const cleaned = str.replace(/\s/g, '').toUpperCase();
 
-      // Base32字元集：A-Z, 2-7
+      // Base32字符集：A-Z, 2-7
       const base32Regex = /^[A-Z2-7]+=*$/;
 
       // 檢查格式
@@ -465,13 +527,22 @@ export function getUtilsCode() {
       const { width = 200, height = 200 } = options;
 
       try {
-        // 檢查qrcode庫是否已載入
+        // 按需載入 qrcode-generator
         if (typeof qrcode === 'undefined') {
-          throw new Error('QR碼生成庫未載入');
+          try {
+            await ensureQRCodeGen();
+          } catch (loadErr) {
+            throw new Error(t('qrLibraryLoadFailed'));
+          }
+        }
+        if (typeof qrcode === 'undefined') {
+          throw new Error(t('qrLibraryNotLoaded'));
         }
 
         // 使用qrcode-generator庫在客戶端生成QR碼
         // 引數：typeNumber(0=自動), errorCorrectionLevel('L','M','Q','H')
+        // 預設轉換器只保留每個字元的低 8 位，中文和 emoji 必須使用 UTF-8。
+        qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
         const qr = qrcode(0, 'M');
         qr.addData(text);
         qr.make();
@@ -506,34 +577,40 @@ export function getUtilsCode() {
 
         // 轉換為Data URL
         const dataURL = canvas.toDataURL('image/png');
-        console.log('✅ 客戶端QR碼生成成功（隱私安全）');
+        console.log('✅ 客户端QR码生成成功（隐私安全）');
         return dataURL;
 
       } catch (error) {
-        console.error('❌ 客戶端QR碼生成失敗:', error);
-        throw new Error('QR碼生成失敗: ' + error.message);
+        console.error('❌ 客户端QR码生成失败:', error);
+        throw new Error(t('qrGenerationFailed', { error: error.message }));
       }
     }
 
     /**
      * 等待QR碼庫載入完成
+     * 懶載入改造後：先觸發 ensureQRCodeGen() 真正下載指令碼，再 resolve；
+     * 已載入或下載成功立即返回，下載失敗/超時統一拋錯。
      * @param {number} maxWaitTime - 最大等待時間（毫秒）
      * @returns {Promise<boolean>} 庫載入成功返回true
      */
-    function waitForQRCodeLibrary(maxWaitTime = 5000) {
-      return new Promise((resolve, reject) => {
-        const startTime = Date.now();
-        const checkInterval = setInterval(() => {
-          if (typeof qrcode !== 'undefined') {
-            clearInterval(checkInterval);
-            console.log('✅ QR碼生成庫已載入');
-            resolve(true);
-          } else if (Date.now() - startTime > maxWaitTime) {
-            clearInterval(checkInterval);
-            reject(new Error('QR碼庫載入超時'));
-          }
-        }, 100);
-      });
+    async function waitForQRCodeLibrary(maxWaitTime = 5000) {
+      if (typeof qrcode !== 'undefined') return true;
+      try {
+        // 主路徑：直接觸發懶載入（受 maxWaitTime 限制）
+        await Promise.race([
+          ensureQRCodeGen(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error(t('qrLibraryTimeout'))), maxWaitTime)),
+        ]);
+      } catch (err) {
+        // 兜底：可能指令碼由其他途徑正在載入，再輪詢一次
+        const start = Date.now();
+        while (typeof qrcode === 'undefined' && Date.now() - start < 500) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        if (typeof qrcode === 'undefined') throw err;
+      }
+      console.log('✅ QR码生成库已加载');
+      return true;
     }
 
     `;

@@ -6,6 +6,8 @@
  * 支援上下文資訊、使用者標識、效能指標
  */
 
+import { APP_VERSION } from './version.js';
+
 /**
  * 日誌級別列舉
  */
@@ -29,6 +31,14 @@ const LogLevelNames = {
 };
 
 /**
+ * 校驗是否為合法的 LogLevel 列舉值（整數 0-4）
+ * @private
+ */
+function isValidLogLevel(level) {
+	return Number.isInteger(level) && level >= LogLevel.DEBUG && level <= LogLevel.FATAL;
+}
+
+/**
  * 日誌級別圖示
  */
 const LogLevelIcons = {
@@ -44,10 +54,12 @@ const LogLevelIcons = {
  */
 class Logger {
 	constructor(options = {}) {
-		this.minLevel = options.minLevel || LogLevel.INFO;
+		// 校驗為合法的 LogLevel 列舉值：保留 DEBUG（值為 0，|| 會把它吞成 INFO），
+		// 同時拒絕 NaN / 小數 / 越界值（如 5 會連 FATAL 一起遮蔽，-1 會放開全部日誌）
+		this.minLevel = isValidLogLevel(options.minLevel) ? options.minLevel : LogLevel.INFO;
 		this.environment = options.environment || 'development';
 		this.serviceName = options.serviceName || '2fa';
-		this.version = options.version || '1.5.0';
+		this.version = options.version || APP_VERSION;
 		this.enableConsole = options.enableConsole !== false;
 		this.enableRemote = options.enableRemote || false;
 		this.remoteEndpoint = options.remoteEndpoint || null;
@@ -55,7 +67,7 @@ class Logger {
 	}
 
 	/**
-	 * 格式化日誌訊息
+	 * 格式化日志消息
 	 * @private
 	 */
 	_formatMessage(level, message, data = {}, error = null) {
@@ -91,7 +103,7 @@ class Logger {
 				method: req.method,
 				url: req.url,
 				headers: this._sanitizeHeaders(req.headers),
-				cf: req.cf, // Cloudflare 特有資訊
+				cf: req.cf, // Cloudflare 特有信息
 			};
 			delete logEntry.request; // 從頂層移除
 		}
@@ -105,7 +117,7 @@ class Logger {
 	 */
 	_sanitizeHeaders(headers) {
 		const sanitized = {};
-		const sensitiveHeaders = ['authorization', 'cookie', 'x-api-key'];
+		const sensitiveHeaders = ['authorization', 'cookie', 'set-cookie', 'x-api-key'];
 
 		if (headers && headers.forEach) {
 			headers.forEach((value, key) => {
@@ -161,7 +173,7 @@ class Logger {
 		}
 
 		try {
-			// 非阻塞傳送，不等待回應
+			// 非阻塞傳送，不等待響應
 			fetch(this.remoteEndpoint, {
 				method: 'POST',
 				headers: {
@@ -250,10 +262,12 @@ class Logger {
 	}
 
 	/**
-	 * 設定最小日誌級別
+	 * 設定最小日誌級別（非法值忽略，避免靜默遮蔽或放開全部日誌）
 	 */
 	setMinLevel(level) {
-		this.minLevel = level;
+		if (isValidLogLevel(level)) {
+			this.minLevel = level;
+		}
 	}
 
 	/**
@@ -268,30 +282,49 @@ class Logger {
 }
 
 /**
- * 建立預設 Logger 例項
+ * 建立預設 Logger 實例
  */
 let defaultLogger = null;
+let defaultLoggerConfigured = false; // 單例是否已用執行時 env 完成配置
 
 /**
- * 取得預設 Logger 例項
+ * 根據環境變數解析 Logger 配置
+ * @private
+ */
+function resolveLoggerOptions(env) {
+	// LOG_LEVEL 無效時回落到環境預設（生產 INFO / 開發 DEBUG）
+	const levelFromEnv = env?.LOG_LEVEL ? LogLevel[env.LOG_LEVEL.toUpperCase()] : undefined;
+	const minLevel = levelFromEnv ?? (env?.ENVIRONMENT === 'production' ? LogLevel.INFO : LogLevel.DEBUG);
+
+	return {
+		minLevel,
+		environment: env?.ENVIRONMENT || 'development',
+		serviceName: '2fa',
+		version: APP_VERSION,
+		enableConsole: true,
+		enableRemote: env?.LOG_REMOTE_ENDPOINT ? true : false,
+		remoteEndpoint: env?.LOG_REMOTE_ENDPOINT || null,
+	};
+}
+
+/**
+ * 取得預設 Logger 實例
+ *
+ * 模組載入階段可能已有無 env 的呼叫先建立了單例（如各模組頂層程式碼），
+ * 因此首次攜帶 env 的呼叫會就地更新單例配置——不替換實例，
+ * 保證已持有該 logger 引用的物件（如 ErrorMonitor）同樣拿到正確的 LOG_LEVEL。
  */
 export function getLogger(env = null) {
 	if (!defaultLogger) {
-		const minLevel = env?.LOG_LEVEL
-			? LogLevel[env.LOG_LEVEL.toUpperCase()]
-			: env?.ENVIRONMENT === 'production'
-				? LogLevel.INFO
-				: LogLevel.DEBUG;
-
-		defaultLogger = new Logger({
-			minLevel,
-			environment: env?.ENVIRONMENT || 'development',
-			serviceName: '2fa',
-			version: '1.5.0',
-			enableConsole: true,
-			enableRemote: env?.LOG_REMOTE_ENDPOINT ? true : false,
-			remoteEndpoint: env?.LOG_REMOTE_ENDPOINT || null,
-		});
+		defaultLogger = new Logger(resolveLoggerOptions(env));
+		defaultLoggerConfigured = Boolean(env);
+	} else if (env && !defaultLoggerConfigured) {
+		const options = resolveLoggerOptions(env);
+		defaultLogger.minLevel = options.minLevel;
+		defaultLogger.environment = options.environment;
+		defaultLogger.enableRemote = options.enableRemote;
+		defaultLogger.remoteEndpoint = options.remoteEndpoint;
+		defaultLoggerConfigured = true;
 	}
 	return defaultLogger;
 }
@@ -301,10 +334,11 @@ export function getLogger(env = null) {
  */
 export function resetLogger() {
 	defaultLogger = null;
+	defaultLoggerConfigured = false;
 }
 
 /**
- * 快捷日誌方法
+ * 快捷日志方法
  */
 export const log = {
 	debug: (message, data) => getLogger().debug(message, data),
@@ -364,7 +398,7 @@ export class PerformanceTimer {
 
 /**
  * 請求日誌中介軟體
- * 自動記錄 HTTP 請求和回應
+ * 自動記錄 HTTP 請求和響應
  */
 PerformanceTimer.prototype.getDuration = function getDuration() {
 	return Date.now() - this.startTime;
@@ -392,13 +426,13 @@ export function createRequestLogger(logger = null) {
 		},
 
 		/**
-		 * 記錄回應
+		 * 記錄響應
 		 */
 		logResponse(timer, response, error = null) {
 			const responseData = {
 				status: response?.status,
 				statusText: response?.statusText,
-				headers: response?.headers ? Object.fromEntries(response.headers) : {},
+				headers: this._sanitizeHeaders(response?.headers),
 			};
 
 			if (error) {
@@ -418,7 +452,7 @@ export function createRequestLogger(logger = null) {
 
 		_sanitizeHeaders(headers) {
 			const sanitized = {};
-			const sensitiveHeaders = ['authorization', 'cookie', 'x-api-key'];
+			const sensitiveHeaders = ['authorization', 'cookie', 'set-cookie', 'x-api-key'];
 
 			if (headers && headers.forEach) {
 				headers.forEach((value, key) => {

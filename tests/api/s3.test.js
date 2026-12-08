@@ -1,5 +1,5 @@
 /**
- * S3 API 端點單元測試
+ * S3 API 端点单元测试
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
@@ -34,9 +34,13 @@ class MockKV {
 
   async get(key, type = 'text') {
     const value = this.store.get(key);
-    if (value === undefined || value === null) return null;
+    if (value === undefined || value === null) {
+      return null;
+    }
     if (type === 'json') {
-      if (typeof value === 'object') return value;
+      if (typeof value === 'object') {
+        return value;
+      }
       try {
         return JSON.parse(value);
       } catch {
@@ -103,7 +107,7 @@ describe('S3 API Module (Multi-Destination)', () => {
 
   // ==================== handleGetS3Configs ====================
   describe('handleGetS3Configs', () => {
-    it('未設定時應返回空目標列表', async () => {
+    it('未配置时应返回空目标列表', async () => {
       const request = createMockRequest({}, 'GET');
       const response = await handleGetS3Configs(request, env);
       const data = await response.json();
@@ -114,7 +118,7 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(data.maxAllowed).toBe(5);
     });
 
-    it('已設定時應返回目標列表（金鑰為空）', async () => {
+    it('已配置时应返回目标列表（密钥为空）', async () => {
       const configs = [
         {
           id: 'uuid-1',
@@ -148,7 +152,7 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(dest.config.hasSecretKey).toBe(true);
     });
 
-    it('應返回各目標的推送狀態', async () => {
+    it('应返回各目标的推送状态', async () => {
       const configs = [
         {
           id: 'uuid-1',
@@ -181,7 +185,7 @@ describe('S3 API Module (Multi-Destination)', () => {
 
   // ==================== handleSaveS3Config ====================
   describe('handleSaveS3Config', () => {
-    it('應成功儲存新設定', async () => {
+    it('应成功保存新配置', async () => {
       const request = createMockRequest({
         name: 'TestR2',
         endpoint: 'https://s3.example.com',
@@ -201,7 +205,7 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(data.encrypted).toBe(true);
     });
 
-    it('缺少 name 欄位時應返回 400', async () => {
+    it('缺少 name 字段时应返回 400', async () => {
       const request = createMockRequest({
         endpoint: 'https://s3.example.com',
         bucket: 'backup',
@@ -214,7 +218,7 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(response.status).toBe(400);
     });
 
-    it('首次設定時 Secret Access Key 為空應返回 400', async () => {
+    it('首次配置时 Secret Access Key 为空应返回 400', async () => {
       const request = createMockRequest({
         name: 'R2',
         endpoint: 'https://s3.example.com',
@@ -231,8 +235,8 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(data.message).toContain('Secret Access Key');
     });
 
-    it('更新設定時 Secret Access Key 為空應保留舊金鑰', async () => {
-      // 先儲存初始設定
+    it('更新配置时 Secret Access Key 为空应保留旧密钥', async () => {
+      // 先保存初始配置
       const addReq = createMockRequest({
         name: 'R2',
         endpoint: 'https://s3.example.com',
@@ -245,7 +249,7 @@ describe('S3 API Module (Multi-Destination)', () => {
       const addResp = await handleSaveS3Config(addReq, env);
       const addData = await addResp.json();
 
-      // 更新設定時不提供金鑰
+      // 更新配置时不提供密钥
       const updateReq = createMockRequest({
         id: addData.id,
         name: 'R2-Updated',
@@ -264,7 +268,7 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(data.success).toBe(true);
     });
 
-    it('缺少 ENCRYPTION_KEY 時不應覆蓋已有加密設定', async () => {
+    it('缺少 ENCRYPTION_KEY 时不应覆盖已有加密配置', async () => {
       const addResp = await handleSaveS3Config(createMockRequest({
         name: 'R2',
         endpoint: 'https://s3.example.com',
@@ -299,8 +303,8 @@ describe('S3 API Module (Multi-Destination)', () => {
 
   // ==================== handleDeleteS3Config ====================
   describe('handleDeleteS3Config', () => {
-    it('應成功刪除指定設定', async () => {
-      // 先新增
+    it('应成功删除指定配置', async () => {
+      // 先添加
       const addReq = createMockRequest({
         name: 'R2',
         endpoint: 'https://s3.example.com',
@@ -313,7 +317,7 @@ describe('S3 API Module (Multi-Destination)', () => {
       const addResp = await handleSaveS3Config(addReq, env);
       const addData = await addResp.json();
 
-      // 刪除
+      // 删除
       const deleteReq = createMockRequest({}, 'DELETE', `https://example.com/api/s3/config?id=${addData.id}`);
       const response = await handleDeleteS3Config(deleteReq, env);
       const data = await response.json();
@@ -322,14 +326,14 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(data.success).toBe(true);
     });
 
-    it('缺少 id 引數應返回 400', async () => {
+    it('缺少 id 参数应返回 400', async () => {
       const request = createMockRequest({}, 'DELETE', 'https://example.com/api/s3/config');
       const response = await handleDeleteS3Config(request, env);
 
       expect(response.status).toBe(400);
     });
 
-    it('刪除不存在的 id 應返回 404', async () => {
+    it('删除不存在的 id 应返回 404', async () => {
       const request = createMockRequest({}, 'DELETE', 'https://example.com/api/s3/config?id=non-existent');
       const response = await handleDeleteS3Config(request, env);
 
@@ -339,7 +343,7 @@ describe('S3 API Module (Multi-Destination)', () => {
 
   // ==================== handleTestS3 ====================
   describe('handleTestS3', () => {
-    it('連線成功時應返回 200', async () => {
+    it('连接成功时应返回 200', async () => {
       mockAwsFetch
         .mockResolvedValueOnce({ ok: true, status: 200, statusText: 'OK' })
         .mockResolvedValueOnce({ ok: true, status: 200, statusText: 'OK' });
@@ -361,8 +365,8 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(data.success).toBe(true);
     });
 
-    it('金鑰為空且有已儲存設定（通過 id）應使用儲存的金鑰', async () => {
-      // 先儲存設定
+    it('密钥为空且有已保存配置（通过 id）应使用保存的密钥', async () => {
+      // 先保存配置
       const addReq = createMockRequest({
         name: 'R2',
         endpoint: 'https://s3.example.com',
@@ -397,8 +401,8 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(data.success).toBe(true);
     });
 
-    it('無 id 且金鑰為空時應返回 400（不得回退已儲存憑據）', async () => {
-      // 先儲存一個設定（確保 KV 中有憑據可被誤用）
+    it('无 id 且密钥为空时应返回 400（不得回退已保存凭据）', async () => {
+      // 先保存一个配置（确保 KV 中有凭据可被误用）
       await handleSaveS3Config(
         createMockRequest({
           name: 'R2',
@@ -412,7 +416,7 @@ describe('S3 API Module (Multi-Destination)', () => {
         env,
       );
 
-      // 不帶 id、金鑰為空 → 必須 400，不能回退使用已儲存的金鑰
+      // 不带 id、密钥为空 → 必须 400，不能回退使用已保存的密钥
       const request = createMockRequest({
         name: 'Other',
         endpoint: 'https://evil.example.com',
@@ -430,8 +434,8 @@ describe('S3 API Module (Multi-Destination)', () => {
 
   // ==================== handleToggleS3 ====================
   describe('handleToggleS3', () => {
-    it('應成功啟用/停用目標', async () => {
-      // 先新增
+    it('应成功启用/禁用目标', async () => {
+      // 先添加
       const addReq = createMockRequest({
         name: 'R2',
         endpoint: 'https://s3.example.com',
@@ -444,7 +448,7 @@ describe('S3 API Module (Multi-Destination)', () => {
       const addResp = await handleSaveS3Config(addReq, env);
       const addData = await addResp.json();
 
-      // 停用
+      // 禁用
       const toggleReq = createMockRequest(
         { id: addData.id, enabled: false },
         'POST',
@@ -458,7 +462,7 @@ describe('S3 API Module (Multi-Destination)', () => {
       expect(data.message).toBe('已停用');
     });
 
-    it('不存在的 id 應返回 404', async () => {
+    it('不存在的 id 应返回 404', async () => {
       const request = createMockRequest(
         { id: 'non-existent', enabled: false },
         'POST',

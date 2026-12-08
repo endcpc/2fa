@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Microsoft Authenticator PhoneFactor 資料庫匯出為 otpauth:// 格式
+Microsoft Authenticator PhoneFactor 数据库导出为 otpauth:// 格式
 
 使用方法:
   python3 tools/MSAuthExport/MSAuthExportScript.py
 
-輸出檔案:
-  msauth-export-<timestamp>.txt（在指令碼目錄生成）
+输出文件:
+  msauth-export-<timestamp>.txt（在脚本目录生成）
 
-詳細說明請參考: tools/MSAuthExport/README.md
+详细说明请参考: tools/MSAuthExport/README.md
 """
 
 import sqlite3
@@ -22,17 +22,17 @@ from urllib.parse import quote
 
 def base64_to_base32(base64_str):
     """
-    將 Base64 編碼的字串轉換為 Base32 編碼
-    用於處理 Microsoft 個人帳戶（account_type=1）的金鑰
+    将 Base64 编码的字符串转换为 Base32 编码
+    用于处理 Microsoft 个人账户（account_type=1）的密钥
     """
     try:
-        # 解碼 Base64
+        # 解码 Base64
         decoded_bytes = base64.b64decode(base64_str)
 
         # Base32 字母表
         base32_alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 
-        # 轉換為 Base32
+        # 转换为 Base32
         result = []
         bits = 0
         bit_count = 0
@@ -46,48 +46,48 @@ def base64_to_base32(base64_str):
                 index = (bits >> bit_count) & 0x1F
                 result.append(base32_alphabet[index])
 
-        # 處理剩餘的位
+        # 处理剩余的位
         if bit_count > 0:
             index = (bits << (5 - bit_count)) & 0x1F
             result.append(base32_alphabet[index])
 
         return ''.join(result)
     except Exception as e:
-        print(f'Base64 轉換錯誤: {e}')
+        print(f'Base64 转换错误: {e}')
         return None
 
 
-# 資料庫路徑（固定位置）
+# 数据库路径（固定位置）
 script_dir = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(script_dir, 'databases', 'PhoneFactor')
 
 if not os.path.exists(DB_PATH):
-    print('錯誤: 未找到 PhoneFactor 資料庫檔案')
-    print('\n請將資料庫檔案放在: tools/MSAuthExport/databases/PhoneFactor')
-    print('提示: 如果有 PhoneFactor-shm 和 PhoneFactor-wal 檔案，請一起復制')
-    print('     （指令碼執行時會自動合併 WAL 檔案到主資料庫）')
-    print('\n詳細說明請參考: tools/MSAuthExport/README.md')
+    print('错误: 未找到 PhoneFactor 数据库文件')
+    print('\n请将数据库文件放在: tools/MSAuthExport/databases/PhoneFactor')
+    print('提示: 如果有 PhoneFactor-shm 和 PhoneFactor-wal 文件，请一起复制')
+    print('     （脚本运行时会自动合并 WAL 文件到主数据库）')
+    print('\n详细说明请参考: tools/MSAuthExport/README.md')
     sys.exit(1)
 
 DB_PATH = os.path.normpath(DB_PATH)
 
-# 生成輸出檔名（帶時間戳），確保在指令碼目錄下建立
+# 生成输出文件名（带时间戳），确保在脚本目录下创建
 timestamp = datetime.now().strftime('%Y-%m-%d-%H%M%S')
 output_filename = f'msauth-export-{timestamp}.txt'
 OUTPUT_FILE = os.path.join(script_dir, output_filename)
 
 print('=' * 60)
-print('Microsoft Authenticator 匯出工具')
+print('Microsoft Authenticator 导出工具')
 print('=' * 60)
-print(f'輸出檔案: {OUTPUT_FILE}')
+print(f'输出文件: {OUTPUT_FILE}')
 print('=' * 60)
 
-# 連線到 SQLite 資料庫
+# 连接到 SQLite 数据库
 try:
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 
-    # 查詢所有有效帳戶（包括所有 account_type）
+    # 查询所有有效账户（包括所有 account_type）
     cursor.execute("""
         SELECT name, username, oath_secret_key, account_type
         FROM accounts
@@ -99,11 +99,11 @@ try:
     rows = cursor.fetchall()
 
     if not rows:
-        print('\n未找到任何有效帳戶')
+        print('\n未找到任何有效账户')
         conn.close()
         sys.exit(0)
 
-    print(f'\n找到 {len(rows)} 個有效帳戶\n')
+    print(f'\n找到 {len(rows)} 个有效账户\n')
 
     # 生成 otpauth:// URLs
     otpauth_urls = []
@@ -111,46 +111,46 @@ try:
     for index, row in enumerate(rows, 1):
         name, username, secret_key, account_type = row
 
-        # 根據 account_type 處理金鑰
+        # 根据 account_type 处理密钥
         if account_type == 1:
-            # Microsoft 個人帳戶，需要 Base64 → Base32 轉換
+            # Microsoft 个人账户，需要 Base64 → Base32 转换
             secret_cleaned = secret_key.replace(' ', '').replace('\t', '').replace('\n', '').replace('\r', '')
             secret = base64_to_base32(secret_cleaned)
             if secret is None:
-                print(f'  [{index:2d}] 轉換失敗，跳過: {name or "Unknown"} {username or ""}')
+                print(f'  [{index:2d}] 转换失败，跳过: {name or "Unknown"} {username or ""}')
                 continue
             account_type_label = '(account_type=1, Microsoft)'
         elif account_type == 2:
-            # 企業帳戶，使用 SHA256
+            # 企业账户，使用 SHA256
             secret = secret_key.replace(' ', '').replace('\t', '').replace('\n', '').replace('\r', '').upper()
             account_type_label = '(account_type=2, SHA256)'
         else:
-            # 標準 TOTP 帳戶 (account_type=0)
+            # 标准 TOTP 账户 (account_type=0)
             secret = secret_key.replace(' ', '').replace('\t', '').replace('\n', '').replace('\r', '').upper()
             account_type_label = '(account_type=0)'
 
-        # URL 編碼
+        # URL 编码
         issuer = name or 'Unknown'
         account = username or ''
 
         issuer_encoded = quote(issuer)
         account_encoded = quote(account) if account else ''
 
-        # 建置 label（格式：issuer:account）
+        # 构建 label（格式：issuer:account）
         if account:
             label = f'{issuer_encoded}:{account_encoded}'
         else:
             label = issuer_encoded
 
-        # 根據 account_type 選擇演算法
+        # 根据 account_type 选择算法
         algorithm = 'SHA256' if account_type == 2 else 'SHA1'
 
-        # 建置 otpauth:// URL
+        # 构建 otpauth:// URL
         otpauth_url = f'otpauth://totp/{label}?secret={secret}&digits=6&period=30&algorithm={algorithm}&issuer={issuer_encoded}'
 
         otpauth_urls.append(otpauth_url)
 
-        # 顯示進度
+        # 显示进度
         try:
             display_issuer = issuer[:24] if len(issuer) <= 26 else issuer[:24] + '..'
             display_account = account[:24] if len(account) <= 26 else account[:24] + '..'
@@ -158,7 +158,7 @@ try:
         except (UnicodeEncodeError, UnicodeDecodeError):
             print(f'  [{index:2d}] [Account {index}] {account_type_label}')
 
-    # 寫入檔案
+    # 写入文件
     with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
         for url in otpauth_urls:
             f.write(url + '\n')
@@ -166,16 +166,16 @@ try:
     conn.close()
 
     print('\n' + '=' * 60)
-    print(f'成功匯出 {len(otpauth_urls)} 個帳戶到檔案: {OUTPUT_FILE}')
+    print(f'成功导出 {len(otpauth_urls)} 个账户到文件: {OUTPUT_FILE}')
     print('=' * 60)
     print('\n下一步操作:')
-    print('  1. 在 2FA Manager 中點選 "匯入" 按鈕')
-    print(f'  2. 選擇或拖拽檔案: {OUTPUT_FILE}')
-    print(f'  3. 應該成功匯入所有 {len(otpauth_urls)} 個帳戶\n')
+    print('  1. 在 2FA Manager 中点击 "导入" 按钮')
+    print(f'  2. 选择或拖拽文件: {OUTPUT_FILE}')
+    print(f'  3. 应该成功导入所有 {len(otpauth_urls)} 个账户\n')
 
 except sqlite3.Error as e:
-    print(f'\n資料庫錯誤: {e}')
+    print(f'\n数据库错误: {e}')
     sys.exit(1)
 except Exception as e:
-    print(f'\n錯誤: {e}')
+    print(f'\n错误: {e}')
     sys.exit(1)

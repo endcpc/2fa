@@ -59,7 +59,7 @@ function generateGitVersion() {
 
     return `v${hash}${isDirty ? '-dirty' : ''}`;
   } catch (error) {
-    console.error('❌ Git 版本生成失敗，回退到時間戳版本');
+    console.error('❌ Git 版本生成失败，回退到时间戳版本');
     console.error('   原因:', error.message);
     return generateTimestampVersion();
   }
@@ -75,7 +75,7 @@ function generatePackageVersion() {
     const packageJson = JSON.parse(readFileSync(packagePath, 'utf-8'));
     return `v${packageJson.version}`;
   } catch (error) {
-    console.error('❌ Package 版本讀取失敗，回退到時間戳版本');
+    console.error('❌ Package 版本读取失败，回退到时间戳版本');
     console.error('   原因:', error.message);
     return generateTimestampVersion();
   }
@@ -107,10 +107,10 @@ function main() {
 
   // 如果有 --verbose 引數，輸出詳細資訊
   if (args.includes('--verbose')) {
-    console.error(`\n📦 版本資訊:`);
+    console.error(`\n📦 版本信息:`);
     console.error(`   策略: ${strategy}`);
     console.error(`   版本: ${version}`);
-    console.error(`   時間: ${new Date().toISOString()}\n`);
+    console.error(`   时间: ${new Date().toISOString()}\n`);
   }
 
   return version;

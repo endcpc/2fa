@@ -1,6 +1,6 @@
 /**
- * OTP 生成演算法測試
- * 使用 RFC 6238 (TOTP) 和 RFC 4226 (HOTP) 官方測試向量
+ * OTP 生成算法测试
+ * 使用 RFC 6238 (TOTP) 和 RFC 4226 (HOTP) 官方测试向量
  */
 
 import { describe, it, expect } from 'vitest';
@@ -12,11 +12,11 @@ import {
   getHashAlgorithm
 } from '../../src/otp/generator.js';
 
-describe('OTP Generator - RFC 測試向量', () => {
+describe('OTP Generator - RFC 测试向量', () => {
 
   describe('base32toByteArray', () => {
-    it('應該正確解碼 Base32 字串', () => {
-      // RFC 4648 測試向量
+    it('应该正确解码 Base32 字符串', () => {
+      // RFC 4648 测试向量
       const testCases = [
         { input: 'JBSWY3DPEHPK3PXP', expected: [72, 101, 108, 108, 111, 33, 222, 173, 190, 239] },
         { input: 'MFRGGZDFMZTWQ2LK', expected: [97, 98, 99, 100, 101, 102, 103, 104, 105, 106] },
@@ -29,21 +29,21 @@ describe('OTP Generator - RFC 測試向量', () => {
       });
     });
 
-    it('應該處理帶有填充的 Base32', () => {
+    it('应该处理带有填充的 Base32', () => {
       const input = 'JBSWY3DPEHPK3PXP====';
       const result = base32toByteArray(input);
       expect(result).toBeDefined();
       expect(result.length).toBeGreaterThan(0);
     });
 
-    it('應該處理小寫輸入', () => {
+    it('应该处理小写输入', () => {
       const input = 'jbswy3dpehpk3pxp';
       const result = base32toByteArray(input);
       expect(result).toBeDefined();
       expect(result.length).toBeGreaterThan(0);
     });
 
-    it('應該拒絕無效的 Base32 字元', () => {
+    it('应该拒绝无效的 Base32 字符', () => {
       const invalidInputs = ['INVALID1', 'TEST@#$%', '12345678'];
       invalidInputs.forEach(input => {
         expect(() => base32toByteArray(input)).toThrow();
@@ -52,7 +52,7 @@ describe('OTP Generator - RFC 測試向量', () => {
   });
 
   describe('getHashAlgorithm', () => {
-    it('應該返回正確的雜湊演算法名稱', () => {
+    it('应该返回正确的哈希算法名称', () => {
       expect(getHashAlgorithm('SHA1')).toBe('SHA-1');
       expect(getHashAlgorithm('SHA256')).toBe('SHA-256');
       expect(getHashAlgorithm('SHA512')).toBe('SHA-512');
@@ -61,19 +61,19 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(getHashAlgorithm('SHA-512')).toBe('SHA-512');
     });
 
-    it('應該預設返回 SHA-1', () => {
+    it('应该默认返回 SHA-1', () => {
       expect(getHashAlgorithm('UNKNOWN')).toBe('SHA-1');
       expect(getHashAlgorithm('')).toBe('SHA-1');
     });
   });
 
-  describe('TOTP - RFC 6238 測試向量', () => {
-    // RFC 6238 Appendix B 官方測試向量
-    // 金鑰: "12345678901234567890" (ASCII) = GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ (Base32)
+  describe('TOTP - RFC 6238 测试向量', () => {
+    // RFC 6238 Appendix B 官方测试向量
+    // 密钥: "12345678901234567890" (ASCII) = GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ (Base32)
     const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 
     const testVectors = [
-      // 時間戳 -> 期望的 OTP (SHA1, 8位)
+      // 时间戳 -> 期望的 OTP (SHA1, 8位)
       { time: 59, expected: '94287082', digits: 8, algorithm: 'SHA1', description: '1970-01-01 00:00:59' },
       { time: 1111111109, expected: '07081804', digits: 8, algorithm: 'SHA1', description: '2005-03-18 01:58:29' },
       { time: 1111111111, expected: '14050471', digits: 8, algorithm: 'SHA1', description: '2005-03-18 01:58:31' },
@@ -83,7 +83,7 @@ describe('OTP Generator - RFC 測試向量', () => {
     ];
 
     testVectors.forEach(({ time, expected, digits, algorithm, description }) => {
-      it(`應該為時間 ${time} (${description}) 生成正確的 TOTP: ${expected}`, async () => {
+      it(`应该为时间 ${time} (${description}) 生成正确的 TOTP: ${expected}`, async () => {
         const otp = await generateOTP(secret, time, {
           digits,
           period: 30,
@@ -95,8 +95,8 @@ describe('OTP Generator - RFC 測試向量', () => {
     });
   });
 
-  describe('TOTP - SHA256 測試向量', () => {
-    // RFC 6238 SHA256 測試向量
+  describe('TOTP - SHA256 测试向量', () => {
+    // RFC 6238 SHA256 测试向量
     const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA'; // 32 bytes
 
     const testVectors = [
@@ -109,7 +109,7 @@ describe('OTP Generator - RFC 測試向量', () => {
     ];
 
     testVectors.forEach(({ time, expected, digits, algorithm }) => {
-      it(`應該為時間 ${time} 使用 ${algorithm} 生成正確的 TOTP: ${expected}`, async () => {
+      it(`应该为时间 ${time} 使用 ${algorithm} 生成正确的 TOTP: ${expected}`, async () => {
         const otp = await generateOTP(secret, time, {
           digits,
           period: 30,
@@ -121,8 +121,8 @@ describe('OTP Generator - RFC 測試向量', () => {
     });
   });
 
-  describe('TOTP - SHA512 測試向量', () => {
-    // RFC 6238 SHA512 測試向量
+  describe('TOTP - SHA512 测试向量', () => {
+    // RFC 6238 SHA512 测试向量
     const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA'; // 64 bytes
 
     const testVectors = [
@@ -135,7 +135,7 @@ describe('OTP Generator - RFC 測試向量', () => {
     ];
 
     testVectors.forEach(({ time, expected, digits, algorithm }) => {
-      it(`應該為時間 ${time} 使用 ${algorithm} 生成正確的 TOTP: ${expected}`, async () => {
+      it(`应该为时间 ${time} 使用 ${algorithm} 生成正确的 TOTP: ${expected}`, async () => {
         const otp = await generateOTP(secret, time, {
           digits,
           period: 30,
@@ -147,8 +147,8 @@ describe('OTP Generator - RFC 測試向量', () => {
     });
   });
 
-  describe('HOTP - RFC 4226 測試向量', () => {
-    // RFC 4226 Appendix D 官方測試向量
+  describe('HOTP - RFC 4226 测试向量', () => {
+    // RFC 4226 Appendix D 官方测试向量
     const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 
     const testVectors = [
@@ -165,7 +165,7 @@ describe('OTP Generator - RFC 測試向量', () => {
     ];
 
     testVectors.forEach(({ counter, expected, digits }) => {
-      it(`應該為計數器 ${counter} 生成正確的 HOTP: ${expected}`, async () => {
+      it(`应该为计数器 ${counter} 生成正确的 HOTP: ${expected}`, async () => {
         const otp = await generateOTP(secret, 0, {
           digits,
           type: 'HOTP',
@@ -177,8 +177,8 @@ describe('OTP Generator - RFC 測試向量', () => {
     });
   });
 
-  describe('TOTP - 預設引數', () => {
-    it('應該使用預設引數生成 6 位 TOTP', async () => {
+  describe('TOTP - 默认参数', () => {
+    it('应该使用默认参数生成 6 位 TOTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const time = Math.floor(Date.now() / 1000);
 
@@ -188,10 +188,10 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp.length).toBe(6);
     });
 
-    it('應該為不同時間段生成不同的 OTP', async () => {
+    it('应该为不同时间段生成不同的 OTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const time1 = 1000000000;
-      const time2 = 1000000030; // 30 秒後（下一個週期）
+      const time2 = 1000000030; // 30 秒后（下一个周期）
 
       const otp1 = await generateOTP(secret, time1, { period: 30 });
       const otp2 = await generateOTP(secret, time2, { period: 30 });
@@ -199,10 +199,10 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp1).not.toBe(otp2);
     });
 
-    it('應該在同一時間視窗內生成相同的 OTP', async () => {
+    it('应该在同一时间窗口内生成相同的 OTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const time1 = 1000000000;
-      const time2 = 1000000015; // 15 秒後（仍在同一 30 秒週期）
+      const time2 = 1000000015; // 15 秒后（仍在同一 30 秒周期）
 
       const otp1 = await generateOTP(secret, time1, { period: 30 });
       const otp2 = await generateOTP(secret, time2, { period: 30 });
@@ -211,8 +211,8 @@ describe('OTP Generator - RFC 測試向量', () => {
     });
   });
 
-  describe('邊界條件測試', () => {
-    it('應該處理 8 位 OTP', async () => {
+  describe('边界条件测试', () => {
+    it('应该处理 8 位 OTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const time = 1234567890;
 
@@ -222,7 +222,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp.length).toBe(8);
     });
 
-    it('應該處理自定義時間週期', async () => {
+    it('应该处理自定义时间周期', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const time = 1234567890;
 
@@ -232,12 +232,12 @@ describe('OTP Generator - RFC 測試向量', () => {
       const otp15 = await generateOTP(secret, time, { period: 15 });
       expect(otp15).toMatch(/^\d{6}$/);
 
-      // 不同週期應該產生不同的 OTP
+      // 不同周期应该产生不同的 OTP
       expect(otp60).not.toBe(otp15);
     });
 
-    it('應該處理前導零', async () => {
-      // 使用已知會產生前導零的測試向量
+    it('应该处理前导零', async () => {
+      // 使用已知会产生前导零的测试向量
       const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
       const time = 1111111109;
 
@@ -247,11 +247,11 @@ describe('OTP Generator - RFC 測試向量', () => {
         algorithm: 'SHA1'
       });
 
-      expect(otp).toBe('07081804'); // 注意前導零
+      expect(otp).toBe('07081804'); // 注意前导零
       expect(otp.length).toBe(8);
     });
 
-    it('應該拒絕無效的金鑰', async () => {
+    it('应该拒绝无效的密钥', async () => {
       const invalidSecrets = ['', 'INVALID!@#', '123'];
 
       for (const secret of invalidSecrets) {
@@ -262,8 +262,8 @@ describe('OTP Generator - RFC 測試向量', () => {
     });
   });
 
-  describe('演算法一致性測試', () => {
-    it('相同輸入應該始終產生相同輸出', async () => {
+  describe('算法一致性测试', () => {
+    it('相同输入应该始终产生相同输出', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const time = 1234567890;
       const options = { digits: 6, period: 30, algorithm: 'SHA1' };
@@ -276,7 +276,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp2).toBe(otp3);
     });
 
-    it('不同演算法應該產生不同的 OTP', async () => {
+    it('不同算法应该产生不同的 OTP', async () => {
       const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA';
       const time = 1234567890;
 
@@ -290,8 +290,8 @@ describe('OTP Generator - RFC 測試向量', () => {
     });
   });
 
-  describe('效能測試', () => {
-    it('應該在合理時間內生成 OTP', async () => {
+  describe('性能测试', () => {
+    it('应该在合理时间内生成 OTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const time = Math.floor(Date.now() / 1000);
 
@@ -300,10 +300,10 @@ describe('OTP Generator - RFC 測試向量', () => {
       const end = performance.now();
 
       const duration = end - start;
-      expect(duration).toBeLessThan(100); // 應該在 100ms 內完成
+      expect(duration).toBeLessThan(100); // 应该在 100ms 内完成
     });
 
-    it('應該能夠快速生成多個 OTP', async () => {
+    it('应该能够快速生成多个 OTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const time = Math.floor(Date.now() / 1000);
 
@@ -319,12 +319,12 @@ describe('OTP Generator - RFC 測試向量', () => {
       const end = performance.now();
       const duration = end - start;
 
-      expect(duration).toBeLessThan(1000); // 100 個 OTP 應該在 1 秒內完成
+      expect(duration).toBeLessThan(1000); // 100 个 OTP 应该在 1 秒内完成
     });
   });
 
-  describe('generateTOTP - 客戶端預覽函式', () => {
-    it('應該生成 6 位 TOTP', async () => {
+  describe('generateTOTP - 客户端预览函数', () => {
+    it('应该生成 6 位 TOTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const counter = 41152263;
 
@@ -334,7 +334,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp).toMatch(/^\d{6}$/);
     });
 
-    it('應該生成 8 位 TOTP', async () => {
+    it('应该生成 8 位 TOTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const counter = 41152263;
 
@@ -343,7 +343,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp).toMatch(/^\d{8}$/);
     });
 
-    it('應該支援 SHA256 演算法', async () => {
+    it('应该支持 SHA256 算法', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const counter = 41152263;
 
@@ -353,7 +353,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp).toMatch(/^\d{6}$/);
     });
 
-    it('應該支援 SHA512 演算法', async () => {
+    it('应该支持 SHA512 算法', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const counter = 41152263;
 
@@ -363,7 +363,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp).toMatch(/^\d{6}$/);
     });
 
-    it('應該在錯誤時返回佔位符', async () => {
+    it('应该在错误时返回占位符', async () => {
       const invalidSecret = '!!!';
       const counter = 41152263;
 
@@ -372,7 +372,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp).toBe('------');
     });
 
-    it('應該返回正確長度的佔位符', async () => {
+    it('应该返回正确长度的占位符', async () => {
       const invalidSecret = '!!!';
       const counter = 41152263;
 
@@ -381,7 +381,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp8).toBe('--------');
     });
 
-    it('應該為不同的 counter 生成不同的 OTP', async () => {
+    it('应该为不同的 counter 生成不同的 OTP', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
 
       const otp1 = await generateTOTP(secret, 100);
@@ -390,7 +390,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp1).not.toBe(otp2);
     });
 
-    it('應該支援 HOTP 類型引數', async () => {
+    it('应该支持 HOTP 类型参数', async () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       const counter = 0;
 
@@ -399,15 +399,25 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(otp).toBeDefined();
       expect(otp).toMatch(/^\d{6}$/);
     });
+
+    it('应该编码大于 32 位的完整 counter', async () => {
+      const secret = 'JBSWY3DPEHPK3PXP';
+      const counter = 0x100000001;
+
+      const preview = await generateTOTP(secret, counter, { type: 'HOTP' });
+      const generated = await generateOTP(secret, 0, { type: 'HOTP', counter });
+
+      expect(preview).toBe(generated);
+    });
   });
 
   describe('generateOTPAuthURL - OTPAuth URL 生成', () => {
-    it('應該生成 TOTP URL', () => {
+    it('应该生成 TOTP URL', () => {
       const url = generateOTPAuthURL('GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP');
 
       expect(url).toContain('otpauth://totp/');
       expect(url).toContain('GitHub');
-      // URL已被編碼，@會變成%40
+      // URL已被编码，@会变成%40
       expect(url).toContain('user') && expect(url).toContain('example.com');
       expect(url).toContain('secret=JBSWY3DPEHPK3PXP');
       expect(url).toContain('issuer=GitHub');
@@ -416,7 +426,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(url).toContain('period=30');
     });
 
-    it('應該生成 HOTP URL', () => {
+    it('应该生成 HOTP URL', () => {
       const url = generateOTPAuthURL('GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', {
         type: 'HOTP',
         counter: 0
@@ -427,7 +437,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(url).not.toContain('period=');
     });
 
-    it('應該支援自定義 digits', () => {
+    it('应该支持自定义 digits', () => {
       const url = generateOTPAuthURL('GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', {
         digits: 8
       });
@@ -435,7 +445,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(url).toContain('digits=8');
     });
 
-    it('應該支援自定義 period', () => {
+    it('应该支持自定义 period', () => {
       const url = generateOTPAuthURL('GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', {
         period: 60
       });
@@ -443,7 +453,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(url).toContain('period=60');
     });
 
-    it('應該支援自定義 algorithm', () => {
+    it('应该支持自定义 algorithm', () => {
       const url = generateOTPAuthURL('GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', {
         algorithm: 'SHA256'
       });
@@ -451,29 +461,29 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(url).toContain('algorithm=SHA256');
     });
 
-    it('應該處理沒有帳戶名的情況', () => {
+    it('应该处理没有账户名的情况', () => {
       const url = generateOTPAuthURL('GitHub', '', 'JBSWY3DPEHPK3PXP');
 
       expect(url).toContain('otpauth://totp/GitHub?');
       expect(url).not.toContain('GitHub:');
     });
 
-    it('應該正確 URL 編碼特殊字元', () => {
+    it('应该正确 URL 编码特殊字符', () => {
       const url = generateOTPAuthURL('GitHub Test', 'user+test@example.com', 'JBSWY3DPEHPK3PXP');
 
-      // URL會被encodeURIComponent編碼
+      // URL会被encodeURIComponent编码
       expect(url).toContain('user');
       expect(url).toContain('test');
       expect(url).toContain('example.com');
     });
 
-    it('應該將金鑰轉換為大寫', () => {
+    it('应该将密钥转换为大写', () => {
       const url = generateOTPAuthURL('GitHub', 'user@example.com', 'jbswy3dpehpk3pxp');
 
       expect(url).toContain('secret=JBSWY3DPEHPK3PXP');
     });
 
-    it('應該將演算法轉換為大寫', () => {
+    it('应该将算法转换为大写', () => {
       const url = generateOTPAuthURL('GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', {
         algorithm: 'sha256'
       });
@@ -481,7 +491,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(url).toContain('algorithm=SHA256');
     });
 
-    it('應該支援 HOTP 自定義 counter', () => {
+    it('应该支持 HOTP 自定义 counter', () => {
       const url = generateOTPAuthURL('GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', {
         type: 'HOTP',
         counter: 100
@@ -490,7 +500,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(url).toContain('counter=100');
     });
 
-    it('應該為 TOTP 使用預設引數', () => {
+    it('应该为 TOTP 使用默认参数', () => {
       const url = generateOTPAuthURL('GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP');
 
       expect(url).toContain('digits=6');
@@ -498,7 +508,7 @@ describe('OTP Generator - RFC 測試向量', () => {
       expect(url).toContain('algorithm=SHA1');
     });
 
-    it('應該處理不區分大小寫的 type 引數', () => {
+    it('应该处理不区分大小写的 type 参数', () => {
       const urlLower = generateOTPAuthURL('GitHub', 'user@example.com', 'JBSWY3DPEHPK3PXP', {
         type: 'totp'
       });

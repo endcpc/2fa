@@ -1,5 +1,5 @@
 /**
- * Change Password API 單元測試
+ * Change Password API 单元测试
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -13,9 +13,13 @@ class MockKV {
 
 	async get(key, type = 'text') {
 		const value = this.store.get(key);
-		if (value === undefined || value === null) return null;
+		if (value === undefined || value === null) {
+			return null;
+		}
 		if (type === 'json') {
-			if (typeof value === 'object') return value;
+			if (typeof value === 'object') {
+				return value;
+			}
 			try {
 				return JSON.parse(value);
 			} catch {
@@ -59,7 +63,7 @@ function createMockRequest(body = {}) {
 }
 
 /**
- * 使用 PBKDF2 加密密碼（測試輔助函式，與 auth.js 中的邏輯一致）
+ * 使用 PBKDF2 加密密码（测试辅助函数，与 auth.js 中的逻辑一致）
  */
 async function hashPasswordForTest(password) {
 	const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -91,11 +95,11 @@ describe('Change Password API', () => {
 		vi.clearAllMocks();
 	});
 
-	it('應該成功修改密碼', async () => {
+	it('应该成功修改密码', async () => {
 		const currentPassword = 'OldPass123!';
 		const newPassword = 'NewPass456@';
 
-		// 設定當前密碼雜湊
+		// 设置当前密码哈希
 		const storedHash = await hashPasswordForTest(currentPassword);
 		await env.SECRETS_KV.put('user_password', storedHash);
 
@@ -112,12 +116,12 @@ describe('Change Password API', () => {
 		expect(data.success).toBe(true);
 		expect(data.message).toContain('密碼修改成功');
 
-		// 驗證密碼已更新（新雜湊不同於舊雜湊）
+		// 验证密码已更新（新哈希不同于旧哈希）
 		const newHash = await env.SECRETS_KV.get('user_password');
 		expect(newHash).not.toBe(storedHash);
 	});
 
-	it('當前密碼錯誤時應該返回 401', async () => {
+	it('当前密码错误时应该返回 401', async () => {
 		const storedHash = await hashPasswordForTest('CorrectPass123!');
 		await env.SECRETS_KV.put('user_password', storedHash);
 
@@ -134,7 +138,7 @@ describe('Change Password API', () => {
 		expect(data.message).toContain('密碼錯誤');
 	});
 
-	it('新密碼不一致時應該返回 400', async () => {
+	it('新密码不一致时应该返回 400', async () => {
 		const storedHash = await hashPasswordForTest('OldPass123!');
 		await env.SECRETS_KV.put('user_password', storedHash);
 
@@ -151,7 +155,7 @@ describe('Change Password API', () => {
 		expect(data.message).toContain('不一致');
 	});
 
-	it('缺少引數時應該返回 400', async () => {
+	it('缺少参数时应该返回 400', async () => {
 		const request = createMockRequest({
 			currentPassword: 'OldPass123!',
 			// missing newPassword and confirmPassword
@@ -164,7 +168,7 @@ describe('Change Password API', () => {
 		expect(data.message).toContain('請提供');
 	});
 
-	it('新密碼強度不夠時應該返回 400', async () => {
+	it('新密码强度不够时应该返回 400', async () => {
 		const currentPassword = 'OldPass123!';
 		const storedHash = await hashPasswordForTest(currentPassword);
 		await env.SECRETS_KV.put('user_password', storedHash);
@@ -180,7 +184,7 @@ describe('Change Password API', () => {
 		expect(response.status).toBe(400);
 	});
 
-	it('新密碼缺少大寫字母時應該返回 400', async () => {
+	it('新密码缺少大写字母时应该返回 400', async () => {
 		const currentPassword = 'OldPass123!';
 		const storedHash = await hashPasswordForTest(currentPassword);
 		await env.SECRETS_KV.put('user_password', storedHash);
@@ -198,7 +202,7 @@ describe('Change Password API', () => {
 		expect(data.message).toContain('大寫字母');
 	});
 
-	it('未設定 KV 儲存時應該返回 500', async () => {
+	it('未配置 KV 存储时应该返回 500', async () => {
 		const envNoKV = { LOG_LEVEL: 'ERROR' };
 
 		const request = createMockRequest({
@@ -212,8 +216,8 @@ describe('Change Password API', () => {
 		expect(response.status).toBe(500);
 	});
 
-	it('未設定密碼時應該返回 500', async () => {
-		// KV 存在但沒有儲存密碼
+	it('未设置密码时应该返回 500', async () => {
+		// KV 存在但没有存储密码
 		const request = createMockRequest({
 			currentPassword: 'OldPass123!',
 			newPassword: 'NewPass456@',
@@ -224,15 +228,15 @@ describe('Change Password API', () => {
 
 		expect(response.status).toBe(500);
 		const data = await response.json();
-		expect(data.message).toContain('未設定密碼');
+		expect(data.message).toContain('尚未設定密碼');
 	});
 
-	it('應該受到速率限制', async () => {
+	it('应该受到速率限制', async () => {
 		const currentPassword = 'OldPass123!';
 		const storedHash = await hashPasswordForTest(currentPassword);
 		await env.SECRETS_KV.put('user_password', storedHash);
 
-		// 傳送超過限制的請求（sensitive preset: 10/min）
+		// 发送超过限制的请求（sensitive preset: 10/min）
 		let rateLimited = false;
 		for (let i = 0; i < 12; i++) {
 			const request = createMockRequest({

@@ -1,6 +1,6 @@
 /**
- * 安全設定模組
- * 統一管理 CORS、CSP 等安全頭設定
+ * 安全配置模組
+ * 統一管理 CORS、CSP 等安全頭配置
  *
  * 🔒 安全特性：
  * - CORS: 限制允許的來源（防止跨域攻擊）
@@ -19,7 +19,7 @@
  */
 
 /**
- * 內容安全策略 (CSP) 設定
+ * 內容安全策略 (CSP) 配置
  *
  * 說明：
  * - default-src 'self': 預設只允許同源資源
@@ -28,7 +28,7 @@
  * - img-src: 允許同源、data URI、blob 和外部 Logo 圖片
  * - connect-src 'self': 僅允許同源 AJAX 請求
  * - font-src 'self': 僅允許同源字型
- * - object-src 'none': 禁止外掛（Flash、Java 等）
+ * - object-src 'none': 禁止插件（Flash、Java 等）
  * - base-uri 'self': 限制 <base> 標籤
  * - form-action 'self': 限制表單提交目標
  * - frame-ancestors 'none': 禁止被嵌入 iframe（防點選劫持）
@@ -49,6 +49,20 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 /**
+ * 主頁面和設定頁的安全頭
+ * 只禁止被其他網站嵌入（防點選劫持）和 MIME 嗅探。
+ * 不套用 API 的完整 CSP 和 Permissions-Policy：頁面要請求 GitHub 檢查新版本、用攝像頭掃碼。
+ * @returns {Object} 響應頭
+ */
+export function getPageSecurityHeaders() {
+	return {
+		'Content-Security-Policy': "frame-ancestors 'none'",
+		'X-Frame-Options': 'DENY',
+		'X-Content-Type-Options': 'nosniff',
+	};
+}
+
+/**
  * 檢查請求來源是否與當前 Host 同源
  * @param {string} origin - 請求的 Origin header
  * @param {Request} request - HTTP 請求物件
@@ -65,10 +79,10 @@ function isOriginAllowed(origin, request) {
 		return false;
 	}
 
-	// 建置允許的來源列表（同源策略）
+	// 構建允許的來源列表（同源策略）
 	const allowedOrigins = [
-		`https://${host}`, // HTTPS（生產環境）
-		`http://${host}`, // HTTP（本地開發）
+		`https://${host}`, // HTTPS（生产环境）
+		`http://${host}`, // HTTP（本地开发）
 	];
 
 	// 檢查 Origin 是否與當前 Host 同源
@@ -112,13 +126,13 @@ export function getAllowedOrigin(request) {
 }
 
 /**
- * 取得標準安全回應頭
+ * 取得標準安全響應頭
  * @param {Request} request - HTTP 請求物件
- * @param {Object} options - 可選設定
+ * @param {Object} options - 可選配置
  * @param {boolean} options.includeCors - 是否包含 CORS 頭（預設 true）
  * @param {boolean} options.includeCredentials - 是否允許攜帶憑據（預設 true，用於 Cookie）
  * @param {boolean} options.includeCSP - 是否包含 CSP 頭（預設 true）
- * @returns {Object} 安全回應頭物件
+ * @returns {Object} 安全響應頭物件
  */
 export function getSecurityHeaders(request, options = {}) {
 	const {
@@ -129,7 +143,7 @@ export function getSecurityHeaders(request, options = {}) {
 
 	const headers = {};
 
-	// ========== CORS 設定 ==========
+	// ========== CORS 配置 ==========
 	if (includeCors) {
 		const allowedOrigin = getAllowedOrigin(request);
 
@@ -148,7 +162,7 @@ export function getSecurityHeaders(request, options = {}) {
 		// 如果 Origin 不在允許列表，不設定 CORS header，瀏覽器會阻止請求
 	}
 
-	// ========== CSP 設定 ==========
+	// ========== CSP 配置 ==========
 	if (includeCSP) {
 		headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY;
 	}
@@ -158,7 +172,7 @@ export function getSecurityHeaders(request, options = {}) {
 	// 防止點選劫持（禁止頁面被嵌入 iframe）
 	headers['X-Frame-Options'] = 'DENY';
 
-	// 防止 MIME 類型嗅探（強制瀏覽器遵守 Content-Type）
+	// 防止 MIME 型別嗅探（強制瀏覽器遵守 Content-Type）
 	headers['X-Content-Type-Options'] = 'nosniff';
 
 	// 啟用瀏覽器 XSS 過濾器
@@ -174,9 +188,9 @@ export function getSecurityHeaders(request, options = {}) {
 }
 
 /**
- * 取得 CORS 預檢請求的回應頭
+ * 取得 CORS 預檢請求的響應頭
  * @param {Request} request - HTTP 請求物件
- * @returns {Object} CORS 預檢回應頭
+ * @returns {Object} CORS 預檢響應頭
  */
 export function getCorsPreflightHeaders(request) {
 	const allowedOrigin = getAllowedOrigin(request);
@@ -189,7 +203,7 @@ export function getCorsPreflightHeaders(request) {
 	return {
 		'Access-Control-Allow-Origin': allowedOrigin,
 		'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-		'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
+		'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With, X-Language',
 		'Access-Control-Allow-Credentials': 'true', // 允許 Cookie
 		'Access-Control-Max-Age': '86400', // 預檢快取 24 小時
 		Vary: 'Origin',
@@ -206,9 +220,9 @@ export function isPreflightRequest(request) {
 }
 
 /**
- * 建立 CORS 預檢回應
+ * 建立 CORS 預檢響應
  * @param {Request} request - HTTP 請求物件
- * @returns {Response|null} 預檢回應或 null
+ * @returns {Response|null} 預檢響應或 null
  */
 export function createPreflightResponse(request) {
 	if (!isPreflightRequest(request)) {
@@ -237,7 +251,7 @@ export function createPreflightResponse(request) {
  * 合併安全頭到現有 headers 物件
  * @param {Request} request - HTTP 請求物件
  * @param {Object} existingHeaders - 現有的 headers 物件
- * @param {Object} options - 可選設定
+ * @param {Object} options - 可選配置
  * @returns {Object} 合併後的 headers 物件
  */
 export function mergeSecurityHeaders(request, existingHeaders = {}, options = {}) {
@@ -250,7 +264,7 @@ export function mergeSecurityHeaders(request, existingHeaders = {}, options = {}
 
 /**
  * 取得 CSP 策略（用於文件和除錯）
- * @returns {string} CSP 策略字串
+ * @returns {string} CSP 策略字符串
  */
 export function getCSPPolicy() {
 	return CONTENT_SECURITY_POLICY;

@@ -18,8 +18,35 @@ export function getModuleLoaderCode() {
 	return `
     // ========== 模組懶載入系統 ==========
 
+    function showModuleBuildUpdate() {
+      if (document.getElementById('moduleBuildUpdate')) return;
+      const banner = document.createElement('div');
+      banner.id = 'moduleBuildUpdate';
+      banner.className = 'offline-banner show';
+      banner.setAttribute('role', 'status');
+      const text = document.createElement('span');
+      text.textContent = t('moduleBuildChanged');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-secondary';
+      button.textContent = t('restoreRefresh');
+      button.onclick = async () => {
+        if (typeof requestThemeRuntimeReload === 'function') return requestThemeRuntimeReload('update');
+        if (typeof window.__2FA_REFRESH_BLOCKED__ === 'function' && window.__2FA_REFRESH_BLOCKED__()) {
+          showCenterToast('⚠️', t('moduleRefreshBlocked'));
+          return;
+        }
+        window.location.reload();
+      };
+      banner.append(text, button);
+      document.body.prepend(banner);
+      window.dispatchEvent(new CustomEvent('module-build-mismatch'));
+    }
+
     // 模組載入狀態
+    let loadingModuleName = null;
     const moduleLoadState = {
+      appearance: { loaded: false, loading: false, code: null },
       import: { loaded: false, loading: false, code: null },
       export: { loaded: false, loading: false, code: null },
       backup: { loaded: false, loading: false, code: null },
@@ -28,50 +55,74 @@ export function getModuleLoaderCode() {
       googleMigration: { loaded: false, loading: false, code: null }
     };
 
+    // One deadline covers both response headers and the entire body. The
+    // losing read is side-effect free even when an underlying fetch ignores
+    // abort, so it can never inject code or reset a later retry's state.
+    async function readHostModuleCode(moduleName, buildId, isCurrent) {
+      const controller = new AbortController();
+      let expired = false;
+      let timer;
+      const assertCurrent = () => {
+        if (expired) throw new Error(t('moduleLoadTimeout', {module:getModuleDisplayName(moduleName)}));
+        if (!isCurrent()) throw new Error('Host module request expired');
+      };
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          expired = true;
+          reject(new Error(t('moduleLoadTimeout', {module:getModuleDisplayName(moduleName)})));
+          controller.abort();
+        }, 15000);
+      });
+      try {
+        const reading = (async () => {
+          assertCurrent();
+          const response = await authenticatedFetch(\`/modules/\${moduleName}.js?build=\${encodeURIComponent(buildId)}\`, {signal:controller.signal});
+          assertCurrent();
+          if (response.status === 409 || (response.ok && buildId && response.headers.get('X-2FA-Build') !== buildId)) {
+            showModuleBuildUpdate();
+            throw new Error(t('moduleBuildChanged'));
+          }
+          if (!response.ok) throw new Error(t('moduleHttpError', {status:response.status}));
+          const code = await response.text();
+          assertCurrent();
+          return code;
+        })();
+        return await Promise.race([reading, deadline]);
+      } finally {
+        expired = true;
+        clearTimeout(timer);
+        controller.abort();
+      }
+    }
+
     /**
      * 載入模組
      * @param {string} moduleName - 模組名稱
      * @returns {Promise<void>}
      */
-    async function loadModule(moduleName) {
-      // 如果已載入，直接返回
-      if (moduleLoadState[moduleName].loaded) {
-        console.log(\`✅ 模組 \${moduleName} 已載入\`);
-        return;
-      }
-
-      // 如果正在載入，等待載入完成
-      if (moduleLoadState[moduleName].loading) {
-        console.log(\`⏳ 模組 \${moduleName} 正在載入中...\`);
-        // 輪詢等待載入完成（最多5秒）
-        const startTime = Date.now();
-        while (moduleLoadState[moduleName].loading && Date.now() - startTime < 5000) {
-          await new Promise(resolve => setTimeout(resolve, 100));
-        }
-
-        if (moduleLoadState[moduleName].loaded) {
-          return;
-        } else {
-          throw new Error(\`模組 \${moduleName} 載入超時\`);
-        }
-      }
-
+    function loadModule(moduleName) {
+      const state = moduleLoadState[moduleName];
+      if (!state) return Promise.reject(new Error('Unknown host module'));
+      if (state.loaded) return Promise.resolve();
+      if (state.promise) return state.promise;
+      const session = typeof accountStore !== 'undefined' ? accountStore.getSessionGeneration() : null;
+      const mountGuard = typeof window.__2FA_APP_MODULE_GUARD__ === 'function' ? window.__2FA_APP_MODULE_GUARD__() : () => true;
+      const isCurrent = () => mountGuard() && (session === null || accountStore.isSessionCurrent(session));
+      const task = (async () => {
       // 開始載入
       moduleLoadState[moduleName].loading = true;
-      console.log(\`📦 開始載入模組: \${moduleName}\`);
+      console.log(\`📦 开始加载模块: \${moduleName}\`);
 
       try {
         // 顯示載入提示
-        showLoadingToast(\`正在載入 \${getModuleDisplayName(moduleName)}...\`);
+        loadingModuleName = moduleName;
+        showLoadingToast(t('moduleLoading', { module: getModuleDisplayName(moduleName) }));
 
+        if (!isCurrent()) throw new Error('Host module request expired');
         // 從伺服器取得模組程式碼
-        const response = await authenticatedFetch(\`/modules/\${moduleName}.js\`);
-
-        if (!response.ok) {
-          throw new Error(\`載入模組失敗: \${response.statusText}\`);
-        }
-
-        const code = await response.text();
+        const buildId = window.__2FA_BUILD_ID__ || '';
+        const code = await readHostModuleCode(moduleName, buildId, isCurrent);
+        if (!isCurrent()) throw new Error('Host module request expired');
 
         // 執行模組程式碼（注入到全域性作用域）
         const script = document.createElement('script');
@@ -82,18 +133,21 @@ export function getModuleLoaderCode() {
         moduleLoadState[moduleName].loaded = true;
         moduleLoadState[moduleName].code = code;
 
-        console.log(\`✅ 模組 \${moduleName} 載入成功\`);
+        console.log(\`✅ 模块 \${moduleName} 加载成功\`);
         hideLoadingToast();
 
       } catch (error) {
-        console.error(\`❌ 載入模組 \${moduleName} 失敗:\`, error);
+        console.error(\`❌ 加载模块 \${moduleName} 失败:\`, error);
         moduleLoadState[moduleName].loading = false;
         hideLoadingToast();
-        showCenterToast('❌', \`載入功能失敗: \${error.message}\`);
+        showCenterToast('❌', t('moduleLoadFailed', { error: error.message }));
         throw error;
       } finally {
         moduleLoadState[moduleName].loading = false;
       }
+      })();
+      state.promise = task.finally(() => { state.promise = null; });
+      return state.promise;
     }
 
     /**
@@ -103,51 +157,31 @@ export function getModuleLoaderCode() {
      */
     function getModuleDisplayName(moduleName) {
       const displayNames = {
-        import: '匯入功能',
-        export: '匯出功能',
-        backup: '備份管理',
-        qrcode: 'QR 碼功能',
-        tools: '工具集',
-        googleMigration: 'Google遷移'
+        appearance: 'appearanceTitle',
+        import: 'moduleImport',
+        export: 'moduleExport',
+        backup: 'moduleBackup',
+        qrcode: 'moduleQRCode',
+        tools: 'moduleTools',
+        googleMigration: 'moduleGoogleMigration'
       };
-      return displayNames[moduleName] || moduleName;
+      return displayNames[moduleName] ? t(displayNames[moduleName]) : moduleName;
     }
 
     /**
      * 顯示載入Toast
-     * @param {string} message - 提示訊息
+     * @param {string} message - 提示消息
      */
     function showLoadingToast(message) {
       let toast = document.getElementById('loadingToast');
       if (!toast) {
         toast = document.createElement('div');
         toast.id = 'loadingToast';
-        toast.style.cssText = \`
-          position: fixed;
-          top: 20px;
-          left: 50%;
-          transform: translateX(-50%);
-          background: #2196F3;
-          color: white;
-          padding: 12px 24px;
-          border-radius: 8px;
-          font-size: 14px;
-          z-index: 10001;
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        \`;
-
+        toast.className = 'dialog-toast';
+        toast.setAttribute('role', 'status');
         const spinner = document.createElement('div');
-        spinner.style.cssText = \`
-          width: 16px;
-          height: 16px;
-          border: 2px solid rgba(255,255,255,0.3);
-          border-top-color: white;
-          border-radius: 50%;
-          animation: spin 0.8s linear infinite;
-        \`;
+        spinner.className = 'dialog-spinner';
+        spinner.setAttribute('aria-hidden', 'true');
         toast.appendChild(spinner);
 
         const text = document.createElement('span');
@@ -164,7 +198,12 @@ export function getModuleLoaderCode() {
     /**
      * 隱藏載入Toast
      */
+    function refreshModuleLoaderLanguage() {
+      if (loadingModuleName) showLoadingToast(t('moduleLoading', { module: getModuleDisplayName(loadingModuleName) }));
+    }
+
     function hideLoadingToast() {
+      loadingModuleName = null;
       const toast = document.getElementById('loadingToast');
       if (toast) {
         toast.style.display = 'none';
@@ -195,11 +234,11 @@ export function getModuleLoaderCode() {
               return result;
             }
           } else {
-            throw new Error(\`函式 \${functionName} 在模組 \${moduleName} 中未找到\`);
+            throw new Error(t('moduleFunctionMissing', { module: getModuleDisplayName(moduleName) }));
           }
         } catch (error) {
-          console.error(\`呼叫 \${functionName} 失敗:\`, error);
-          showCenterToast('❌', \`功能載入失敗: \${error.message}\`);
+          console.error(\`调用 \${functionName} 失败:\`, error);
+          showCenterToast('❌', t('moduleLoadFailed', { error: error.message }));
         }
       };
 
@@ -221,6 +260,7 @@ export function getModuleLoaderCode() {
     window.hideExportFormatModal = createLazyWrapper('export', 'hideExportFormatModal');
 
     // 備份管理懶載入
+    window.createBackupNow = createLazyWrapper('backup', 'createBackupNow');
     window.loadBackupList = createLazyWrapper('backup', 'loadBackupList');
     window.loadMoreBackupList = createLazyWrapper('backup', 'loadMoreBackupList');
     window.showRestoreModal = createLazyWrapper('backup', 'showRestoreModal');
@@ -270,6 +310,6 @@ export function getModuleLoaderCode() {
     window.showImportResultModal = createLazyWrapper('googleMigration', 'showImportResultModal');
     window.closeImportResultModal = createLazyWrapper('googleMigration', 'closeImportResultModal');
 
-    console.log('📦 模組懶載入系統已初始化');
+    console.log('📦 模块懒加载系统已初始化');
   `;
 }

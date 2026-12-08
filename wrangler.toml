@@ -4,11 +4,18 @@ compatibility_date = "2024-01-13"
 workers_dev = true
 
 # KV 名稱空間
-# 始終宣告 SECRETS_KV，避免 Git 自動建置部署時丟失繫結。
+# 始終宣告 SECRETS_KV，避免 Git 自動構建部署時丟失繫結。
 # 新版 Wrangler 會在首次部署時自動建立或保持已連結的 KV 資源。
 # 如需固定到指定資源，可在本地補充 id / preview_id。
 [[kv_namespaces]]
 binding = "SECRETS_KV"
+[[durable_objects.bindings]]
+name = "SECRETS_STORE"
+class_name = "SecretsStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SecretsStore"]
 
 # 環境變數 (Secrets)
 # 注意：敏感資訊使用 Cloudflare Secrets 安全儲存
@@ -19,9 +26,9 @@ binding = "SECRETS_KV"
 # 開發環境設定：
 #   npx wrangler secret put ENCRYPTION_KEY --env development
 #
-# 詳細設定指南：docs/DEPLOYMENT.md
+# 詳細配置指南：docs/DEPLOYMENT.md
 
-# 定時任務設定 - 每天凌晨0點（北京時間）自動備份（僅在資料變化時執行）
+# 定時任務配置 - 每天凌晨0點（北京時間）自動備份（僅在資料變化時執行）
 [triggers]
 crons = ["0 16 * * *"]
 
@@ -45,16 +52,16 @@ crons = ["0 16 * * *"]
 [vars]
 SW_VERSION = "v1"
 ENVIRONMENT = "production"
-
-# ====================================
-# 開發/測試環境設定
-# ====================================
 [env.development]
 name = "2fa-dev"
 
 # 繫結項不可繼承，開發環境也需要顯式宣告。
 [[env.development.kv_namespaces]]
 binding = "SECRETS_KV"
+
+[[env.development.durable_objects.bindings]]
+name = "SECRETS_STORE"
+class_name = "SecretsStore"
 
 [env.development.vars]
 ENVIRONMENT = "development"

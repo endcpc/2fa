@@ -4,20 +4,10 @@
  */
 
 // API 處理器
-import {
-	handleGetSecrets,
-	handleAddSecret,
-	handleUpdateSecret,
-	handleDeleteSecret,
-	handleGenerateOTP,
-	handleBatchAddSecrets,
-	handleBackupSecrets,
-	handleGetBackups,
-	handleRestoreBackup,
-	handleExportBackup,
-	handleExportSecrets,
-} from '../api/secrets/index.js';
+import { handleGenerateOTP, handleGetBackups, handleExportBackup, handleExportSecrets } from '../api/secrets/index.js';
+import { readSettingsSnapshot, runSecretsOperation } from '../storage/secrets-store.js';
 import { handleFaviconProxy } from '../api/favicon.js';
+import { isAppearanceSafeMode } from '../ui/publicAppearance.js';
 import {
 	handleGetWebDAVConfigs,
 	handleSaveWebDAVConfig,
@@ -43,7 +33,7 @@ import {
 	handleToggleGoogleDrive,
 } from '../api/gdrive.js';
 import { handleChangePassword } from '../api/password.js';
-import { handleGetSettings, handleSaveSettings } from '../api/settings.js';
+import { handleGetTime } from '../api/time.js';
 
 // UI 頁面生成器
 import { createMainPage } from '../ui/page.js';
@@ -51,6 +41,8 @@ import { createSetupPage } from '../ui/setupPage.js';
 import { createManifest, createDefaultIcon } from '../ui/manifest.js';
 import { createServiceWorker } from '../ui/serviceworker.js';
 import { getModuleCode } from '../ui/scripts/index.js';
+import { createRuntimeManifest } from '../ui/runtimeManifest.js';
+import { createQrVendorResponse } from '../ui/qrVendors.js';
 
 // 工具函式
 import { createErrorResponse } from '../utils/response.js';
@@ -66,13 +58,22 @@ import {
 } from '../utils/auth.js';
 import { createPreflightResponse } from '../utils/security.js';
 import { getLogger } from '../utils/logger.js';
+import {
+	handleThemeRequest,
+	handleThemeAssetRequest,
+	handleThemePreviewRequest,
+	revokeThemePreviewOwner,
+	getPublicAppearance,
+	createDefaultAppearance,
+} from '../api/themes.js';
+import { getBuildId } from '../utils/build.js';
 
 /**
  * 處理HTTP請求的主要函式
  * @param {Request} request - HTTP請求物件
  * @param {Object} env - 環境變數物件，包含KV儲存
  * @param {Object} [ctx] - Cloudflare Workers 執行上下文
- * @returns {Response} HTTP回應
+ * @returns {Response} HTTP響應
  */
 export async function handleRequest(request, env, ctx) {
 	const url = new URL(request.url);
@@ -81,15 +82,45 @@ export async function handleRequest(request, env, ctx) {
 	const logger = getLogger(env);
 
 	try {
+		if (pathname.startsWith('/vendor/')) {
+			return createQrVendorResponse(request);
+		}
+		if (pathname.startsWith('/theme-preview/')) {
+			return handleThemePreviewRequest(request, env);
+		}
+		if (pathname.startsWith('/theme-assets/') || pathname.startsWith('/theme-packages/')) {
+			return handleThemeAssetRequest(request, env);
+		}
+		if (pathname === '/api/runtime-manifest' && url.searchParams.get('mode') === 'safe') {
+			const buildId = getBuildId();
+			if (method !== 'GET') {
+				return new Response('Not found', { status: 404 });
+			}
+			if (!buildId || url.searchParams.get('build') !== buildId || url.searchParams.get('appearance') !== '0') {
+				return createErrorResponse('应用版本已更新', '请刷新页面后重试', 409, request);
+			}
+			return createRuntimeManifest(request, { appearance: null, buildId, customCodes: [] });
+		}
+		// 時間校準介面必須在設定和認證檢查前處理，確保無需訪問 KV。
+		if (pathname === '/api/time') {
+			if (method === 'GET') {
+				return handleGetTime(request);
+			}
+			const response = createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
+			response.headers.set('Allow', 'GET');
+			return response;
+		}
+
 		// 🔧 首次設定路由（不需要認證）
 		if (pathname === '/setup') {
+			const safeMode = isAppearanceSafeMode(request);
 			// 檢查是否需要首次設定
 			const setupRequired = await checkIfSetupRequired(env);
 			if (!setupRequired) {
 				// 已完成設定，重定向到首頁
-				return Response.redirect(new URL('/', request.url).toString(), 302);
+				return Response.redirect(new URL(safeMode ? '/?safeMode=1' : '/', request.url).toString(), 302);
 			}
-			return await createSetupPage();
+			return await createSetupPage(request, getBuildId() && !safeMode ? await getPublicAppearance(env) : null);
 		}
 
 		// 🔧 首次設定 API（不需要認證）
@@ -101,7 +132,7 @@ export async function handleRequest(request, env, ctx) {
 		const setupRequired = await checkIfSetupRequired(env);
 		if (setupRequired && pathname === '/') {
 			// 需要首次設定，重定向到設定頁面
-			return Response.redirect(new URL('/setup', request.url).toString(), 302);
+			return Response.redirect(new URL(isAppearanceSafeMode(request) ? '/setup?safeMode=1' : '/setup', request.url).toString(), 302);
 		}
 
 		// 🔐 檢查是否需要身份驗證（使用詳細驗證以支援自動續期）
@@ -110,32 +141,87 @@ export async function handleRequest(request, env, ctx) {
 			authDetails = await verifyAuthWithDetails(request, env);
 
 			if (!authDetails || !authDetails.valid) {
-				// 檢查是否未設定 KV 儲存
+				// 檢查是否未配置 KV 儲存
 				if (!env.SECRETS_KV) {
-					return createErrorResponse('服務未設定', '伺服器未設定 KV 儲存。請聯絡管理員設定 SECRETS_KV。', 503, request);
+					return createErrorResponse('服务未配置', '服务器未配置 KV 存储。请联系管理员配置 SECRETS_KV。', 503, request);
 				}
 
 				// 檢查是否未設定密碼
 				const storedPasswordHash = await env.SECRETS_KV.get('user_password');
 				if (!storedPasswordHash) {
-					return createErrorResponse('未設定密碼', '請訪問 /setup 進行首次設定。', 503, request);
+					return createErrorResponse('未设置密码', '请访问 /setup 进行首次设置。', 503, request);
 				}
 
-				return createUnauthorizedResponse(null, request);
+				const response = createUnauthorizedResponse(null, request);
+				if (pathname === '/api/secrets' && method === 'GET') {
+					response.headers.set('Cache-Control', 'no-store');
+				}
+				return response;
 			}
 
 			// 📊 記錄認證詳情（用於自動續期）
 			request.authDetails = authDetails;
 		}
 
+		if (
+			pathname === '/api/themes' ||
+			pathname.startsWith('/api/themes/') ||
+			pathname === '/api/appearance' ||
+			pathname.startsWith('/api/appearance/')
+		) {
+			if (!getBuildId() && !['GET', 'HEAD'].includes(method)) {
+				return createErrorResponse('需要构建应用', '请通过 npm run dev 或 npm run deploy 启用主题发布。', 503, request);
+			}
+			return handleThemeRequest(request, env, ctx);
+		}
+		if (pathname === '/api/runtime-manifest' && method === 'GET') {
+			const buildId = getBuildId();
+			if (!buildId || url.searchParams.get('build') !== buildId) {
+				return createErrorResponse('应用版本已更新', '请刷新页面后重试', 409, request);
+			}
+			const saved = await handleThemeRequest(new Request(new URL('/api/appearance', request.url)), env);
+			if (!saved.ok) {
+				return saved;
+			}
+			const { active: appearance } = await saved.json();
+			const mode = appearance?.kind === 'app' ? 'app' : 'official';
+			if (url.searchParams.get('appearance') !== String(appearance.revision) || url.searchParams.get('mode') !== mode) {
+				return createErrorResponse('外观已更新', '请重新加载已保存外观后重试', 409, request);
+			}
+			let customCodes = [];
+			try {
+				customCodes = (await readSettingsSnapshot(env)).customCodes;
+			} catch (error) {
+				logger.warn('读取自定义代码失败，使用默认页面', { errorMessage: error.message });
+			}
+			return createRuntimeManifest(request, { appearance, buildId, customCodes });
+		}
+
 		// 靜態路由處理
 		if (pathname === '/' || pathname === '') {
-			return await createMainPage();
+			const buildId = getBuildId();
+			const safeMode = url.searchParams.get('safeMode') === '1' || url.searchParams.get('disableCustomCode') === '1';
+			const readCustomCodes = async () => {
+				try {
+					return (await readSettingsSnapshot(env)).customCodes;
+				} catch (error) {
+					logger.warn('读取自定义代码失败，使用默认页面', { errorMessage: error.message });
+					return [];
+				}
+			};
+			// These independent inputs keep their own fallbacks. Recovery must not
+			// start either read, even if saved code or appearance storage is broken.
+			const [customCodes, appearance] = safeMode
+				? [[], null]
+				: await Promise.all([readCustomCodes(), buildId ? getPublicAppearance(env) : null]);
+			return await createMainPage({ customCodes, appearance, buildId, safeMode, lazyLoad: Boolean(buildId) });
 		}
 
 		// PWA Manifest
 		if (pathname === '/manifest.json') {
-			return createManifest(request);
+			const safeMode = url.searchParams.get('safeMode') === '1' || url.searchParams.get('disableCustomCode') === '1';
+			const appearance = getBuildId() && !safeMode ? await getPublicAppearance(env) : createDefaultAppearance();
+			return createManifest(request, appearance);
 		}
 
 		// Service Worker
@@ -149,13 +235,25 @@ export async function handleRequest(request, env, ctx) {
 			return createDefaultIcon(size);
 		}
 
+		// 瀏覽器自動請求 /favicon.ico —— 複用 192 預設圖示避免 404
+		if (pathname === '/favicon.ico') {
+			return createDefaultIcon(32);
+		}
+
 		// 懶載入模組路由（需要認證）
 		if (pathname.startsWith('/modules/')) {
 			const moduleName = pathname.substring(9).replace('.js', ''); // 去掉 '/modules/' 和 '.js'
-			const allowedModules = ['import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration'];
+			const allowedModules = ['import', 'export', 'backup', 'qrcode', 'tools', 'googleMigration', 'appearance'];
 
 			if (!allowedModules.includes(moduleName)) {
-				return createErrorResponse('模組未找到', `不存在的模組: ${moduleName}`, 404, request);
+				return createErrorResponse('模块未找到', `不存在的模块: ${moduleName}`, 404, request);
+			}
+			const buildId = getBuildId();
+			if (!buildId || url.searchParams.get('build') !== buildId) {
+				const response = createErrorResponse('应用版本已更新', '请保留未保存内容，刷新页面后再使用此功能。', 409, request);
+				response.headers.set('Cache-Control', 'no-store');
+				response.headers.set('X-2FA-Build', buildId);
+				return response;
 			}
 
 			try {
@@ -168,13 +266,14 @@ export async function handleRequest(request, env, ctx) {
 				return new Response(moduleCode, {
 					headers: {
 						'Content-Type': 'application/javascript; charset=utf-8',
+						'X-2FA-Build': buildId,
 						'Cache-Control': isProd ? 'public, max-age=3600' : 'no-cache, no-store, must-revalidate',
 						'Access-Control-Allow-Origin': '*',
 					},
 				});
 			} catch (error) {
-				logger.error(`載入模組 ${moduleName} 失敗`, { errorMessage: error.message }, error);
-				return createErrorResponse('模組載入失敗', error.message, 500, request);
+				logger.error(`加载模块 ${moduleName} 失败`, { errorMessage: error.message }, error);
+				return createErrorResponse('模块加载失败', error.message, 500, request);
 			}
 		}
 
@@ -185,10 +284,19 @@ export async function handleRequest(request, env, ctx) {
 
 		// 退出登入路由
 		if (pathname === '/api/logout' && method === 'POST') {
-			return await handleLogout(request, env);
+			const response = await handleLogout(request, env);
+			if (response.ok) {
+				try {
+					request.authDetails = await verifyAuthWithDetails(request, env);
+					await revokeThemePreviewOwner(request, env);
+				} catch {
+					logger.warn('退出登录后主题预览撤销暂时不可用，将在固定期限内过期');
+				}
+			}
+			return response;
 		}
 
-		// Token 重新整理路由
+		// Token 刷新路由
 		if (pathname === '/api/refresh-token' && method === 'POST') {
 			return await handleRefreshToken(request, env);
 		}
@@ -197,13 +305,13 @@ export async function handleRequest(request, env, ctx) {
 		if (pathname.startsWith('/api/')) {
 			const response = await handleApiRequest(pathname, method, request, env, ctx);
 
-			// 🔄 自動續期：如果 Token 剩餘時間 < 7天，在回應頭中新增標記
+			// 🔄 自動續期：如果 Token 剩餘時間 < 7天，在響應頭中新增標記
 			if (request.authDetails && request.authDetails.needsRefresh) {
 				const newResponse = new Response(response.body, response);
 				newResponse.headers.set('X-Token-Refresh-Needed', 'true');
 				newResponse.headers.set('X-Token-Remaining-Days', request.authDetails.remainingDays.toFixed(2));
 
-				logger.info('Token 即將過期，建議客戶端重新整理', {
+				logger.info('Token 即将过期，建议客户端刷新', {
 					remainingDays: request.authDetails.remainingDays.toFixed(2),
 				});
 
@@ -216,20 +324,26 @@ export async function handleRequest(request, env, ctx) {
 		// OTP生成路由（支援高階引數）
 		// 處理 /otp（顯示使用說明）
 		if (pathname === '/otp') {
-			return await handleGenerateOTP('', request);
+			return await handleGenerateOTP('', request, env);
 		}
 
 		// 處理 /otp/{secret}（生成OTP）
 		if (pathname.startsWith('/otp/')) {
-			const secret = pathname.substring(5); // 去掉 '/otp/'
-			return await handleGenerateOTP(secret, request);
+			// 解碼以正確處理 URL 編碼的字元（如 Base32 padding '=' → '%3D'）
+			let secret;
+			try {
+				secret = decodeURIComponent(pathname.substring(5));
+			} catch {
+				secret = pathname.substring(5); // 解碼失敗則用原值，由後續 validateBase32 報錯
+			}
+			return await handleGenerateOTP(secret, request, env);
 		}
 
 		// 404處理
-		return createErrorResponse('頁面未找到', '請求的頁面不存在', 404, request);
+		return createErrorResponse('页面未找到', '请求的页面不存在', 404, request);
 	} catch (error) {
 		logger.error(
-			'請求處理失敗',
+			'请求处理失败',
 			{
 				method,
 				pathname,
@@ -237,7 +351,7 @@ export async function handleRequest(request, env, ctx) {
 			},
 			error,
 		);
-		return createErrorResponse('伺服器錯誤', '請求處理失敗，請稍後重試', 500, request);
+		return createErrorResponse('服务器错误', '请求处理失败，请稍后重试', 500, request);
 	}
 }
 
@@ -248,27 +362,27 @@ export async function handleRequest(request, env, ctx) {
  * @param {Request} request - HTTP請求物件
  * @param {Object} env - 環境變數物件
  * @param {Object} [ctx] - Cloudflare Workers 執行上下文
- * @returns {Response} HTTP回應
+ * @returns {Response} HTTP響應
  */
 async function handleApiRequest(pathname, method, request, env, ctx) {
 	// 金鑰管理API
 	if (pathname === '/api/secrets') {
 		switch (method) {
 			case 'GET':
-				return handleGetSecrets(env);
+				return runSecretsOperation('secrets.list', request, env, ctx);
 			case 'POST':
-				return handleAddSecret(request, env, ctx);
+				return runSecretsOperation('secrets.add', request, env, ctx);
 			default:
-				return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+				return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 		}
 	}
 
 	// 批次匯入API（必須在 /api/secrets/{id} 之前匹配）
 	if (pathname === '/api/secrets/batch') {
 		if (method === 'POST') {
-			return handleBatchAddSecrets(request, env, ctx);
+			return runSecretsOperation('secrets.batch', request, env, ctx);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
 	// 單個金鑰操作API
@@ -276,22 +390,41 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 		if (method === 'POST') {
 			return handleExportSecrets(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
+	}
+
+	// 回滾舊版本前顯式壓實HOTP sidecar（受統一API認證保護）
+	if (pathname === '/api/secrets/counters/compact') {
+		if (method === 'POST') {
+			return runSecretsOperation('secrets.compact', request, env, ctx);
+		}
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
+	}
+
+	// HOTP 計數器遞增API（必須在 /api/secrets/{id} 之前匹配）
+	if (/^\/api\/secrets\/[^/]+\/counter$/.test(pathname)) {
+		if (method === 'POST') {
+			return runSecretsOperation('secrets.counter', request, env, ctx);
+		}
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
 	if (pathname.startsWith('/api/secrets/')) {
 		const secretId = pathname.substring('/api/secrets/'.length);
 		if (!secretId) {
-			return createErrorResponse('無效路徑', '缺少金鑰ID', 400, request);
+			return createErrorResponse('无效路径', '缺少密钥ID', 400, request);
+		}
+		if (secretId.includes('/')) {
+			return createErrorResponse('API未找到', '请求的API端点不存在', 404, request);
 		}
 
 		switch (method) {
 			case 'PUT':
-				return handleUpdateSecret(request, env, ctx);
+				return runSecretsOperation('secrets.update', request, env, ctx);
 			case 'DELETE':
-				return handleDeleteSecret(request, env, ctx);
+				return runSecretsOperation('secrets.delete', request, env, ctx);
 			default:
-				return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+				return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 		}
 	}
 
@@ -299,20 +432,20 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 	if (pathname === '/api/backup') {
 		switch (method) {
 			case 'POST':
-				return handleBackupSecrets(request, env, ctx);
+				return runSecretsOperation('backup.create', request, env, ctx);
 			case 'GET':
 				return handleGetBackups(request, env, ctx);
 			default:
-				return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+				return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 		}
 	}
 
 	// 恢復備份API
 	if (pathname === '/api/backup/restore') {
 		if (method === 'POST') {
-			return handleRestoreBackup(request, env, ctx);
+			return runSecretsOperation('backup.restore', request, env, ctx);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
 	// 匯出備份API
@@ -321,7 +454,7 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 			const backupKey = pathname.replace('/api/backup/export/', '');
 			return handleExportBackup(request, env, backupKey);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
 	// 修改密碼 API
@@ -329,22 +462,22 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 		if (method === 'POST') {
 			return handleChangePassword(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
 	// 系統設定 API
 	if (pathname === '/api/settings') {
 		switch (method) {
 			case 'GET':
-				return handleGetSettings(request, env);
+				return runSecretsOperation('settings.get', request, env, ctx);
 			case 'POST':
-				return handleSaveSettings(request, env);
+				return runSecretsOperation('settings.save', request, env, ctx);
 			default:
-				return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+				return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 		}
 	}
 
-	// WebDAV 設定 API
+	// WebDAV 配置 API
 	if (pathname === '/api/webdav/config') {
 		switch (method) {
 			case 'GET':
@@ -354,23 +487,23 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 			case 'DELETE':
 				return handleDeleteWebDAVConfig(request, env);
 			default:
-				return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+				return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 		}
 	}
 	if (pathname === '/api/webdav/test') {
 		if (method === 'POST') {
 			return handleTestWebDAV(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 	if (pathname === '/api/webdav/toggle') {
 		if (method === 'POST') {
 			return handleToggleWebDAV(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
-	// S3 設定 API
+	// S3 配置 API
 	if (pathname === '/api/s3/config') {
 		switch (method) {
 			case 'GET':
@@ -380,23 +513,23 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 			case 'DELETE':
 				return handleDeleteS3Config(request, env);
 			default:
-				return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+				return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 		}
 	}
 	if (pathname === '/api/s3/test') {
 		if (method === 'POST') {
 			return handleTestS3(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 	if (pathname === '/api/s3/toggle') {
 		if (method === 'POST') {
 			return handleToggleS3(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
-	// OneDrive 設定 API
+	// OneDrive 配置 API
 	if (pathname === '/api/onedrive/config') {
 		switch (method) {
 			case 'GET':
@@ -406,29 +539,29 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 			case 'DELETE':
 				return handleDeleteOneDriveConfig(request, env);
 			default:
-				return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+				return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 		}
 	}
 	if (pathname === '/api/onedrive/toggle') {
 		if (method === 'POST') {
 			return handleToggleOneDrive(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 	if (pathname === '/api/onedrive/oauth/start') {
 		if (method === 'POST') {
 			return handleStartOneDriveOAuth(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 	if (pathname === '/api/onedrive/oauth/callback') {
 		if (method === 'GET') {
 			return handleOneDriveOAuthCallback(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
-	// Google Drive 設定 API
+	// Google Drive 配置 API
 	if (pathname === '/api/gdrive/config') {
 		switch (method) {
 			case 'GET':
@@ -438,26 +571,26 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 			case 'DELETE':
 				return handleDeleteGoogleDriveConfig(request, env);
 			default:
-				return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+				return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 		}
 	}
 	if (pathname === '/api/gdrive/toggle') {
 		if (method === 'POST') {
 			return handleToggleGoogleDrive(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 	if (pathname === '/api/gdrive/oauth/start') {
 		if (method === 'POST') {
 			return handleStartGoogleDriveOAuth(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 	if (pathname === '/api/gdrive/oauth/callback') {
 		if (method === 'GET') {
 			return handleGoogleDriveOAuthCallback(request, env);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
 	// Favicon 代理 API（不需要認證，公開訪問）
@@ -466,17 +599,17 @@ async function handleApiRequest(pathname, method, request, env, ctx) {
 			const domain = pathname.replace('/api/favicon/', '');
 			return handleFaviconProxy(request, env, domain);
 		}
-		return createErrorResponse('方法不允許', `不支援的HTTP方法: ${method}`, 405, request);
+		return createErrorResponse('方法不允许', `不支持的HTTP方法: ${method}`, 405, request);
 	}
 
 	// 未知API路徑
-	return createErrorResponse('API未找到', '請求的API端點不存在', 404, request);
+	return createErrorResponse('API未找到', '请求的API端点不存在', 404, request);
 }
 
 /**
  * 處理CORS預檢請求
  * @param {Request} request - HTTP請求物件
- * @returns {Response|null} CORS回應或 null
+ * @returns {Response|null} CORS響應或 null
  */
 export function handleCORS(request) {
 	return createPreflightResponse(request);

@@ -1,5 +1,5 @@
 /**
- * S3 工具模組單元測試
+ * S3 工具模块单元测试
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
@@ -39,9 +39,13 @@ class MockKV {
 
   async get(key, type = 'text') {
     const value = this.store.get(key);
-    if (value === undefined || value === null) return null;
+    if (value === undefined || value === null) {
+      return null;
+    }
     if (type === 'json') {
-      if (typeof value === 'object') return value;
+      if (typeof value === 'object') {
+        return value;
+      }
       return JSON.parse(value);
     }
     return value;
@@ -85,12 +89,12 @@ describe('S3 Utils Module (Multi-Destination)', () => {
 
   // ==================== getS3Configs ====================
   describe('getS3Configs', () => {
-    it('未設定時應返回空陣列', async () => {
+    it('未配置时应返回空数组', async () => {
       const configs = await getS3Configs(env);
       expect(configs).toEqual([]);
     });
 
-    it('應讀取新格式設定陣列', async () => {
+    it('应读取新格式配置数组', async () => {
       const testConfigs = [
         {
           id: 'uuid-1',
@@ -111,7 +115,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(configs.length).toBe(1);
     });
 
-    it('應自動遷移舊格式到新格式', async () => {
+    it('应自动迁移旧格式到新格式', async () => {
       const oldConfig = {
         endpoint: 'https://s3.example.com',
         bucket: 'backup',
@@ -135,20 +139,20 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(configs[0].enabled).toBe(true);
       expect(configs[0].id).toBeTruthy();
 
-      // 舊 key 應被刪除
+      // 旧 key 应被删除
       expect(await env.SECRETS_KV.get('s3_config')).toBeNull();
       expect(await env.SECRETS_KV.get('s3_last_success')).toBeNull();
 
-      // 新格式應已儲存
+      // 新格式应已保存
       const saved = await env.SECRETS_KV.get('s3_configs');
       expect(saved).toBeTruthy();
 
-      // 狀態應遷移到新 key
+      // 状态应迁移到新 key
       const status = await env.SECRETS_KV.get(`s3_status_${configs[0].id}`, 'json');
       expect(status.lastSuccess.backupKey).toBe('test.json');
     });
 
-    it('KV 讀取失敗時應丟擲錯誤', async () => {
+    it('KV 读取失败时应抛出错误', async () => {
       env.SECRETS_KV.get = vi.fn().mockRejectedValue(new Error('KV error'));
 
       await expect(getS3Configs(env)).rejects.toThrow('KV error');
@@ -157,7 +161,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
 
   // ==================== saveS3SingleConfig ====================
   describe('saveS3SingleConfig', () => {
-    it('應成功新增設定', async () => {
+    it('应成功新增配置', async () => {
       const config = {
         name: 'TestR2',
         endpoint: 'https://r2.example.com',
@@ -180,7 +184,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(configs[0].createdAt).toBeTruthy();
     });
 
-    it('應成功更新已有設定', async () => {
+    it('应成功更新已有配置', async () => {
       // 先新增
       const result1 = await saveS3SingleConfig(env, {
         name: 'R2-1',
@@ -213,7 +217,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(configs[0].bucket).toBe('bucket-2');
     });
 
-    it('更新不存在的 id 時應返回錯誤', async () => {
+    it('更新不存在的 id 时应返回错误', async () => {
       const result = await saveS3SingleConfig(env, {
         id: 'non-existent',
         name: 'Test',
@@ -231,7 +235,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
 
   // ==================== deleteS3SingleConfig ====================
   describe('deleteS3SingleConfig', () => {
-    it('應成功刪除設定和狀態', async () => {
+    it('应成功删除配置和状态', async () => {
       const result = await saveS3SingleConfig(env, {
         name: 'ToDelete',
         endpoint: 'https://s3.example.com',
@@ -254,7 +258,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(status).toBeNull();
     });
 
-    it('刪除不存在的 id 應返回錯誤', async () => {
+    it('删除不存在的 id 应返回错误', async () => {
       const result = await deleteS3SingleConfig(env, 'non-existent');
       expect(result.success).toBe(false);
     });
@@ -262,12 +266,12 @@ describe('S3 Utils Module (Multi-Destination)', () => {
 
   // ==================== pushToAllS3 ====================
   describe('pushToAllS3', () => {
-    it('無設定時應返回 null', async () => {
+    it('无配置时应返回 null', async () => {
       const result = await pushToAllS3('backup_test.json', '{}', env);
       expect(result).toBeNull();
     });
 
-    it('所有目標停用時應返回 null', async () => {
+    it('所有目标禁用时应返回 null', async () => {
       await saveS3SingleConfig(env, {
         name: 'Disabled',
         endpoint: 'https://s3.example.com',
@@ -285,7 +289,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(result).toBeNull();
     });
 
-    it('應並行推送到多個啟用的目標', async () => {
+    it('应并行推送到多个启用的目标', async () => {
       await saveS3SingleConfig(env, {
         name: 'R2-1',
         endpoint: 'https://s3-1.example.com',
@@ -320,7 +324,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(mockAwsFetch).toHaveBeenCalledTimes(2);
     });
 
-    it('單目標推送成功時應記錄狀態', async () => {
+    it('单目标推送成功时应记录状态', async () => {
       const addResult = await saveS3SingleConfig(env, {
         name: 'R2-1',
         endpoint: 'https://s3.example.com',
@@ -350,7 +354,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(fetchCall[0]).toBe('https://s3.example.com/bucket/backup/backup_test.json');
     });
 
-    it('應根據備份格式和加密狀態設定上傳 MIME', async () => {
+    it('应根据备份格式和加密状态设置上传 MIME', async () => {
       await saveS3SingleConfig(env, {
         name: 'R2-1',
         endpoint: 'https://s3.example.com',
@@ -374,7 +378,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(mockAwsFetch.mock.calls[1][1].headers['Content-Type']).toBe('application/octet-stream');
     });
 
-    it('單目標推送失敗時應記錄錯誤狀態', async () => {
+    it('单目标推送失败时应记录错误状态', async () => {
       const addResult = await saveS3SingleConfig(env, {
         name: 'R2-1',
         endpoint: 'https://s3.example.com',
@@ -402,9 +406,9 @@ describe('S3 Utils Module (Multi-Destination)', () => {
     });
   });
 
-  // ==================== 相容性匯出 ====================
+  // ==================== 兼容性导出 ====================
   describe('Backward Compatibility', () => {
-    it('getS3Config 應返回第一個設定', async () => {
+    it('getS3Config 应返回第一个配置', async () => {
       await saveS3SingleConfig(env, {
         name: 'R2',
         endpoint: 'https://s3.example.com',
@@ -420,12 +424,12 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(config.endpoint).toBe('https://s3.example.com');
     });
 
-    it('getS3Config 無設定時應返回 null', async () => {
+    it('getS3Config 无配置时应返回 null', async () => {
       const config = await getS3Config(env);
       expect(config).toBeNull();
     });
 
-    it('saveS3Config 應等價於 saveS3SingleConfig', async () => {
+    it('saveS3Config 应等价于 saveS3SingleConfig', async () => {
       const result = await saveS3Config(env, {
         name: 'R2',
         endpoint: 'https://s3.example.com',
@@ -440,7 +444,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(result.id).toBeTruthy();
     });
 
-    it('pushToS3 應呼叫多目標推送邏輯', async () => {
+    it('pushToS3 应调用多目标推送逻辑', async () => {
       await saveS3SingleConfig(env, {
         name: 'R2',
         endpoint: 'https://s3.example.com',
@@ -473,7 +477,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       prefix: '',
     };
 
-    it('List + Put 成功時應返回連線成功', async () => {
+    it('List + Put 成功时应返回连接成功', async () => {
       mockAwsFetch
         .mockResolvedValueOnce({ ok: true, status: 200, statusText: 'OK' })
         .mockResolvedValueOnce({ ok: true, status: 200, statusText: 'OK' });
@@ -483,7 +487,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
       expect(mockAwsFetch).toHaveBeenCalledTimes(2);
     });
 
-    it('認證失敗（403）應返回錯誤', async () => {
+    it('认证失败（403）应返回错误', async () => {
       mockAwsFetch.mockResolvedValueOnce({
         ok: false,
         status: 403,
@@ -492,20 +496,20 @@ describe('S3 Utils Module (Multi-Destination)', () => {
 
       const result = await testS3Connection(testConfig);
       expect(result.success).toBe(false);
-      expect(result.message).toContain('認證失敗');
+      expect(result.message).toContain('认证失败');
     });
 
-    it('連線超時應返回超時錯誤', async () => {
+    it('连接超时应返回超时错误', async () => {
       const abortError = new Error('The operation was aborted');
       abortError.name = 'AbortError';
       mockAwsFetch.mockRejectedValueOnce(abortError);
 
       const result = await testS3Connection(testConfig);
       expect(result.success).toBe(false);
-      expect(result.message).toContain('超時');
+      expect(result.message).toContain('超时');
     });
 
-    it('寫入階段超時應返回寫入超時錯誤', async () => {
+    it('写入阶段超时应返回写入超时错误', async () => {
       const abortError = new Error('The operation was aborted');
       abortError.name = 'AbortError';
 
@@ -515,7 +519,7 @@ describe('S3 Utils Module (Multi-Destination)', () => {
 
       const result = await testS3Connection(testConfig);
       expect(result.success).toBe(false);
-      expect(result.message).toContain('寫入測試超時');
+      expect(result.message).toContain('写入测试超时');
     });
   });
 });

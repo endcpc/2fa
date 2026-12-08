@@ -16,6 +16,10 @@
 // CRUD 操作處理器
 export { handleGetSecrets, handleAddSecret, handleUpdateSecret, handleDeleteSecret } from './crud.js';
 
+// HOTP 計數器處理器
+export { handleAdvanceHOTPCounter } from './counter.js';
+export { handleCompactHOTPCounters } from './counter.js';
+
 // 批次匯入處理器
 export { handleBatchAddSecrets } from './batch.js';
 
@@ -30,4 +34,4 @@ export { handleExportSecrets } from './export.js';
 export { handleGenerateOTP } from './otp.js';
 
 // 共享工具函式（內部使用或測試）
-export { saveSecretsToKV, getAllSecrets } from './shared.js';
+export { saveSecretsToKV, getAllSecrets, getSecretByIdWithHOTPState } from './shared.js';

@@ -10,7 +10,7 @@ import {
 	handleToggleOneDrive,
 } from '../../src/api/onedrive.js';
 import { createOAuthState } from '../../src/utils/oauth.js';
-import { saveOneDriveSingleConfig } from '../../src/utils/onedrive.js';
+import { completeOneDriveAuthorization, getOneDriveConfigs, saveOneDriveSingleConfig } from '../../src/utils/onedrive.js';
 
 class MockKV {
 	constructor() {
@@ -228,7 +228,7 @@ describe('OneDrive API', () => {
 		const listResponse = await handleGetOneDriveConfigs(createMockRequest({}, 'GET'), env);
 		const listData = await listResponse.json();
 		expect(listData.destinations[0].authorized).toBe(true);
-		// 首次授權 + 連線測試通過後，目標預設啟用，使用者無需再手動開啟開關。
+		// 首次授权 + 连接测试通过后，目标默认启用，用户无需再手动打开开关。
 		expect(listData.destinations[0].enabled).toBe(true);
 		expect(listData.destinations[0].account.email).toBe('user@example.com');
 		expect(listData.destinations[0].status.lastSuccess).toBeNull();
@@ -324,12 +324,48 @@ describe('OneDrive API', () => {
 		const html = await callbackResponse.text();
 
 		expect(callbackResponse.status).toBe(200);
-		expect(html).toContain('當前目標保持啟用');
+		expect(html).toContain('目前目標保持啟用');
 
 		const listResponse = await handleGetOneDriveConfigs(createMockRequest({}, 'GET'), env);
 		const listData = await listResponse.json();
 		expect(listData.destinations[0].authorized).toBe(true);
 		expect(listData.destinations[0].enabled).toBe(true);
+	});
+
+	it('should keep a paused OneDrive destination paused when its edited form is saved and reauthorized', async () => {
+		const createResponse = await handleSaveOneDriveConfig(createMockRequest({ name: 'Work OneDrive', folderPath: '/2FA-Backups' }), env);
+		const { id } = await createResponse.json();
+		await saveOneDriveSingleConfig(env, {
+			id,
+			authorized: true,
+			enabled: false,
+			refreshToken: 'old-refresh-token',
+			accessToken: 'old-access-token',
+			accessTokenExpiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+		});
+
+		// "保存并授权" saves the form first; the OAuth callback then stores the new tokens.
+		const saveResponse = await handleSaveOneDriveConfig(createMockRequest({ id, name: 'Renamed OneDrive', folderPath: '/new-path' }), env);
+		expect(saveResponse.status).toBe(200);
+		expect((await getOneDriveConfigs(env))[0]).toMatchObject({ enabled: false, authorized: true, refreshToken: 'old-refresh-token' });
+
+		await completeOneDriveAuthorization(env, {
+			id,
+			tokenData: {
+				accessToken: 'fresh-access-token',
+				refreshToken: 'fresh-refresh-token',
+				accessTokenExpiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+			},
+			profile: { displayName: 'Drive User', email: 'drive@example.com' },
+		});
+
+		const listData = await (await handleGetOneDriveConfigs(createMockRequest({}, 'GET'), env)).json();
+		expect(listData.destinations[0]).toMatchObject({
+			name: 'Renamed OneDrive',
+			enabled: false,
+			authorized: true,
+			config: { folderPath: '/new-path' },
+		});
 	});
 
 	it('should route expired OneDrive state failures back to the original app origin', async () => {

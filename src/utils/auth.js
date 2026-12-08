@@ -4,9 +4,12 @@
  */
 
 import { createErrorResponse } from './response.js';
-import { checkRateLimit, createRateLimitResponse, getClientIdentifier, RATE_LIMIT_PRESETS } from './rateLimit.js';
+import { getLanguageHeaders, localizeResponseData } from './i18n.js';
+import { checkRateLimit, scopedRateLimitKey, createRateLimitResponse, getClientIdentifier, RATE_LIMIT_PRESETS } from './rateLimit.js';
 import { getAllowedOrigin, getSecurityHeaders } from './security.js';
 import { getLogger } from './logger.js';
+import { getSettings, KV_SETTINGS_KEY, sanitizeLanguage, VALID_LANGUAGES } from './settings.js';
+import { canonicalLanguagePreference } from '../shared/languages.js';
 import {
 	ValidationError,
 	AuthenticationError,
@@ -18,17 +21,16 @@ import {
 	logError,
 } from './errors.js';
 
-// JWT 設定
+// JWT 配置
 const JWT_EXPIRY_DAYS_DEFAULT = 30; // JWT 預設有效期：30天
 const JWT_ALGORITHM = 'HS256';
 
-// Cookie 設定
+// Cookie 配置
 const COOKIE_NAME = 'auth_token';
 
 // KV 儲存鍵
 const KV_USER_PASSWORD_KEY = 'user_password';
 const KV_SETUP_COMPLETED_KEY = 'setup_completed';
-const KV_SETTINGS_KEY = 'settings';
 
 /**
  * 取得 JWT 過期天數（從 KV settings 讀取）
@@ -66,7 +68,7 @@ async function getJwtRefreshThresholdDays(env) {
 	return Math.max(1, Math.floor(expiryDays / 4));
 }
 
-// 密碼設定
+// 密碼配置
 const PASSWORD_MIN_LENGTH = 8;
 const PBKDF2_ITERATIONS = 100000; // PBKDF2 迭代次數
 
@@ -79,7 +81,7 @@ export function validatePasswordStrength(password) {
 	if (!password || password.length < PASSWORD_MIN_LENGTH) {
 		return {
 			valid: false,
-			message: `密碼長度至少為 ${PASSWORD_MIN_LENGTH} 位`,
+			message: `密码长度至少为 ${PASSWORD_MIN_LENGTH} 位`,
 		};
 	}
 
@@ -89,19 +91,19 @@ export function validatePasswordStrength(password) {
 	const hasSymbol = /[^A-Za-z0-9]/.test(password);
 
 	if (!hasUpperCase) {
-		return { valid: false, message: '密碼必須包含至少一個大寫字母' };
+		return { valid: false, message: '密码必须包含至少一个大写字母' };
 	}
 	if (!hasLowerCase) {
-		return { valid: false, message: '密碼必須包含至少一個小寫字母' };
+		return { valid: false, message: '密码必须包含至少一个小写字母' };
 	}
 	if (!hasNumber) {
-		return { valid: false, message: '密碼必須包含至少一個數字' };
+		return { valid: false, message: '密码必须包含至少一个数字' };
 	}
 	if (!hasSymbol) {
-		return { valid: false, message: '密碼必須包含至少一個特殊字元' };
+		return { valid: false, message: '密码必须包含至少一个特殊字符' };
 	}
 
-	return { valid: true, message: '密碼強度符合要求' };
+	return { valid: true, message: '密码强度符合要求' };
 }
 
 /**
@@ -194,7 +196,7 @@ export async function verifyPassword(password, storedHash, env = null) {
 		if (env) {
 			const logger = getLogger(env);
 			logger.error(
-				'密碼驗證失敗',
+				'密码验证失败',
 				{
 					errorMessage: error.message,
 				},
@@ -286,7 +288,7 @@ async function verifyJWT(token, secret, env = null) {
 
 		if (!isValid) {
 			if (logger) {
-				logger.warn('JWT 簽名驗證失敗');
+				logger.warn('JWT 签名验证失败');
 			}
 			return null;
 		}
@@ -300,7 +302,7 @@ async function verifyJWT(token, secret, env = null) {
 		const now = Math.floor(Date.now() / 1000);
 		if (payload.exp && payload.exp < now) {
 			if (logger) {
-				logger.warn('JWT 已過期', {
+				logger.warn('JWT 已过期', {
 					exp: new Date(payload.exp * 1000).toISOString(),
 					now: new Date(now * 1000).toISOString(),
 				});
@@ -312,7 +314,7 @@ async function verifyJWT(token, secret, env = null) {
 	} catch (error) {
 		if (logger) {
 			logger.error(
-				'JWT 驗證失敗',
+				'JWT 验证失败',
 				{
 					errorMessage: error.message,
 				},
@@ -420,7 +422,7 @@ export async function verifyAuth(request, env) {
 
 		if (!storedPasswordHash) {
 			// 未設定密碼，需要首次設定
-			logger.info('未設定使用者密碼，需要首次設定');
+			logger.info('未设置用户密码，需要首次设置');
 			return false;
 		}
 
@@ -441,7 +443,7 @@ export async function verifyAuth(request, env) {
 		if (token.includes('.')) {
 			const payload = await verifyJWT(token, storedPasswordHash, env);
 			if (payload) {
-				logger.debug('JWT 驗證成功', {
+				logger.debug('JWT 验证成功', {
 					exp: new Date(payload.exp * 1000).toISOString(),
 				});
 				return true;
@@ -451,8 +453,8 @@ export async function verifyAuth(request, env) {
 		return false;
 	}
 
-	// ❌ 沒有設定 KV 儲存
-	logger.error('未設定 KV 儲存，拒絕訪問');
+	// ❌ 沒有配置 KV 儲存
+	logger.error('未配置 KV 存储，拒绝访问');
 	return false;
 }
 
@@ -467,14 +469,14 @@ export async function verifyAuthWithDetails(request, env) {
 
 	// 🔑 檢查 KV 中的使用者密碼
 	if (!env.SECRETS_KV) {
-		logger.error('未設定 KV 儲存，拒絕訪問');
+		logger.error('未配置 KV 存储，拒绝访问');
 		return null;
 	}
 
 	const storedPasswordHash = await env.SECRETS_KV.get(KV_USER_PASSWORD_KEY);
 
 	if (!storedPasswordHash) {
-		logger.info('未設定使用者密碼，需要首次設定');
+		logger.info('未设置用户密码，需要首次设置');
 		return null;
 	}
 
@@ -500,7 +502,7 @@ export async function verifyAuthWithDetails(request, env) {
 			const remainingDays = remainingSeconds / (24 * 60 * 60);
 			const needsRefresh = remainingDays < (await getJwtRefreshThresholdDays(env));
 
-			logger.debug('JWT 驗證成功（詳細）', {
+			logger.debug('JWT 验证成功（详细）', {
 				exp: new Date(payload.exp * 1000).toISOString(),
 				remainingDays: remainingDays.toFixed(2),
 				needsRefresh,
@@ -520,13 +522,13 @@ export async function verifyAuthWithDetails(request, env) {
 }
 
 /**
- * 建立未授權回應
+ * 建立未授權響應
  * @param {string} message - 錯誤訊息（可選）
  * @param {Request} request - HTTP 請求物件（用於安全頭）
- * @returns {Response} 401 未授權回應
+ * @returns {Response} 401 未授權響應
  */
-export function createUnauthorizedResponse(message = '未授權訪問', request = null) {
-	return createErrorResponse('身份驗證失敗', message || '請提供有效的訪問令牌。如果您忘記了令牌，請聯絡管理員重新設定。', 401, request);
+export function createUnauthorizedResponse(message = '未授权访问', request = null) {
+	return createErrorResponse('身份验证失败', message || '请提供有效的访问令牌。如果您忘记了令牌，请联系管理员重新配置。', 401, request);
 }
 
 /**
@@ -548,7 +550,7 @@ export async function checkIfSetupRequired(env) {
  * 處理首次設定請求
  * @param {Request} request - HTTP 請求物件
  * @param {Object} env - 環境變數物件
- * @returns {Promise<Response>} 回應
+ * @returns {Promise<Response>} 響應
  */
 export async function handleFirstTimeSetup(request, env) {
 	const logger = getLogger(env);
@@ -556,10 +558,10 @@ export async function handleFirstTimeSetup(request, env) {
 	try {
 		// 🛡️ Rate Limiting: 防止暴力破解
 		const clientIP = getClientIdentifier(request, 'ip');
-		const rateLimitInfo = await checkRateLimit(clientIP, env, RATE_LIMIT_PRESETS.login);
+		const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('setup', clientIP), env, RATE_LIMIT_PRESETS.login);
 
 		if (!rateLimitInfo.allowed) {
-			logger.warn('首次設定速率限制超出', {
+			logger.warn('首次设置速率限制超出', {
 				clientIP,
 				limit: rateLimitInfo.limit,
 				resetAt: rateLimitInfo.resetAt,
@@ -567,17 +569,17 @@ export async function handleFirstTimeSetup(request, env) {
 			return createRateLimitResponse(rateLimitInfo, request);
 		}
 
-		const { password, confirmPassword } = await request.json();
+		const { password, confirmPassword, language } = await request.json();
 
 		// 驗證密碼
 		if (!password || !confirmPassword) {
-			throw new ValidationError('請提供密碼和確認密碼', {
+			throw new ValidationError('请提供密码和确认密码', {
 				missing: !password ? 'password' : 'confirmPassword',
 			});
 		}
 
 		if (password !== confirmPassword) {
-			throw new ValidationError('兩次輸入的密碼不一致', {
+			throw new ValidationError('两次输入的密码不一致', {
 				issue: 'password_mismatch',
 			});
 		}
@@ -585,7 +587,7 @@ export async function handleFirstTimeSetup(request, env) {
 		// 檢查是否已經設定過
 		const existingHash = await env.SECRETS_KV.get(KV_USER_PASSWORD_KEY);
 		if (existingHash) {
-			throw new ConflictError('密碼已設定，無法重複設定。如需修改密碼，請聯絡管理員。', {
+			throw new ConflictError('密码已设置，无法重复设置。如需修改密码，请联系管理员。', {
 				operation: 'first_time_setup',
 				alreadyCompleted: true,
 			});
@@ -600,14 +602,28 @@ export async function handleFirstTimeSetup(request, env) {
 			});
 		}
 
+		if (language !== undefined && !canonicalLanguagePreference(language)) {
+			throw new ValidationError('无效的语言设置', {
+				field: 'language',
+				allowedValues: VALID_LANGUAGES,
+			});
+		}
+
 		// 加密密碼（內部會再次驗證密碼強度）
 		const passwordHash = await hashPassword(password);
+
+		// 先儲存語言，確保設定寫入失敗時仍可重試首次設定；舊客戶端不修改已有偏好。
+		if (language !== undefined) {
+			const settings = await getSettings(env, { omitUnsetLanguage: true });
+			settings.language = sanitizeLanguage(language);
+			await env.SECRETS_KV.put(KV_SETTINGS_KEY, JSON.stringify(settings));
+		}
 
 		// 儲存到 KV
 		await env.SECRETS_KV.put(KV_USER_PASSWORD_KEY, passwordHash);
 		await env.SECRETS_KV.put(KV_SETUP_COMPLETED_KEY, new Date().toISOString());
 
-		logger.info('首次設定完成', {
+		logger.info('首次设置完成', {
 			setupAt: new Date().toISOString(),
 			passwordEncrypted: true,
 		});
@@ -629,17 +645,23 @@ export async function handleFirstTimeSetup(request, env) {
 		const securityHeaders = getSecurityHeaders(request);
 
 		return new Response(
-			JSON.stringify({
-				success: true,
-				message: '密碼設定成功，已自動登入',
-				expiresAt: expiryDate.toISOString(),
-				expiresIn: `${jwtExpiryDays}天`,
-			}),
+			JSON.stringify(
+				localizeResponseData(
+					{
+						success: true,
+						message: '密码设置成功，已自动登录',
+						expiresAt: expiryDate.toISOString(),
+						expiresIn: `${jwtExpiryDays}天`,
+					},
+					request,
+				),
+			),
 			{
 				status: 200,
 				headers: {
 					...securityHeaders,
 					'Content-Type': 'application/json',
+					...getLanguageHeaders(request),
 					'Set-Cookie': createSetCookieHeader(jwtToken, jwtExpiryDays * 24 * 60 * 60),
 					'X-RateLimit-Limit': rateLimitInfo.limit.toString(),
 					'X-RateLimit-Remaining': rateLimitInfo.remaining.toString(),
@@ -648,7 +670,7 @@ export async function handleFirstTimeSetup(request, env) {
 			},
 		);
 	} catch (error) {
-		// 如果是已知的應用錯誤，直接轉換為回應
+		// 如果是已知的應用錯誤，直接轉換為響應
 		if (error instanceof ValidationError || error instanceof ConflictError || error instanceof AuthenticationError) {
 			logError(error, logger, { operation: 'first_time_setup' });
 			return errorToResponse(error, request);
@@ -656,7 +678,7 @@ export async function handleFirstTimeSetup(request, env) {
 
 		// 未知錯誤
 		logger.error(
-			'首次設定失敗',
+			'首次设置失败',
 			{
 				errorMessage: error.message,
 			},
@@ -666,14 +688,14 @@ export async function handleFirstTimeSetup(request, env) {
 		// 檢測 KV 未繫結的情況
 		if (!env.SECRETS_KV) {
 			return createErrorResponse(
-				'設定失敗',
-				'KV 儲存未繫結，請在 Cloudflare Dashboard 或 wrangler.toml 中設定 SECRETS_KV 名稱空間後重試',
+				'设置失败',
+				'KV 存储未绑定，请在 Cloudflare Dashboard 或 wrangler.toml 中配置 SECRETS_KV 命名空间后重试',
 				500,
 				request,
 			);
 		}
 
-		return createErrorResponse('設定失敗', '處理設定請求時發生錯誤', 500, request);
+		return createErrorResponse('设置失败', '处理设置请求时发生错误', 500, request);
 	}
 }
 
@@ -681,7 +703,7 @@ export async function handleFirstTimeSetup(request, env) {
  * 驗證登入請求並返回 JWT
  * @param {Request} request - HTTP 請求物件
  * @param {Object} env - 環境變數物件
- * @returns {Promise<Response|null>} 如果驗證失敗返回錯誤回應，否則返回 null
+ * @returns {Promise<Response|null>} 如果驗證失敗返回錯誤響應，否則返回 null
  */
 export async function handleLogin(request, env) {
 	const logger = getLogger(env);
@@ -689,10 +711,10 @@ export async function handleLogin(request, env) {
 	try {
 		// 🛡️ Rate Limiting: 防止暴力破解
 		const clientIP = getClientIdentifier(request, 'ip');
-		const rateLimitInfo = await checkRateLimit(clientIP, env, RATE_LIMIT_PRESETS.login);
+		const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('login', clientIP), env, RATE_LIMIT_PRESETS.login);
 
 		if (!rateLimitInfo.allowed) {
-			logger.warn('登入速率限制超出', {
+			logger.warn('登录速率限制超出', {
 				clientIP,
 				limit: rateLimitInfo.limit,
 				resetAt: rateLimitInfo.resetAt,
@@ -703,14 +725,14 @@ export async function handleLogin(request, env) {
 		const { credential } = await request.json();
 
 		if (!credential) {
-			throw new ValidationError('請提供密碼', {
+			throw new ValidationError('请提供密码', {
 				missing: 'credential',
 			});
 		}
 
 		// 🔑 KV 密碼認證
 		if (!env.SECRETS_KV) {
-			throw new ConfigurationError('伺服器未設定 KV 儲存，請聯絡管理員', {
+			throw new ConfigurationError('服务器未配置 KV 存储，请联系管理员', {
 				missingConfig: 'SECRETS_KV',
 			});
 		}
@@ -718,7 +740,7 @@ export async function handleLogin(request, env) {
 		const storedPasswordHash = await env.SECRETS_KV.get(KV_USER_PASSWORD_KEY);
 
 		if (!storedPasswordHash) {
-			throw new AuthorizationError('請先完成首次設定', {
+			throw new AuthorizationError('请先完成首次设置', {
 				operation: 'login',
 				setupRequired: true,
 			});
@@ -748,18 +770,24 @@ export async function handleLogin(request, env) {
 		const securityHeaders = getSecurityHeaders(request);
 
 		return new Response(
-			JSON.stringify({
-				success: true,
-				message: '登入成功',
-				token: jwtToken, // 同時在回應 body 中返回 token（供測試和客戶端使用）
-				expiresAt: expiryDate.toISOString(),
-				expiresIn: `${jwtExpiryDays}天`,
-			}),
+			JSON.stringify(
+				localizeResponseData(
+					{
+						success: true,
+						message: '登录成功',
+						token: jwtToken, // 同時在響應 body 中返回 token（供測試和客戶端使用）
+						expiresAt: expiryDate.toISOString(),
+						expiresIn: `${jwtExpiryDays}天`,
+					},
+					request,
+				),
+			),
 			{
 				status: 200,
 				headers: {
 					...securityHeaders,
 					'Content-Type': 'application/json',
+					...getLanguageHeaders(request),
 					'Set-Cookie': createSetCookieHeader(jwtToken, jwtExpiryDays * 24 * 60 * 60),
 					'X-RateLimit-Limit': rateLimitInfo.limit.toString(),
 					'X-RateLimit-Remaining': rateLimitInfo.remaining.toString(),
@@ -768,7 +796,7 @@ export async function handleLogin(request, env) {
 			},
 		);
 	} catch (error) {
-		// 如果是已知的應用錯誤，直接轉換為回應
+		// 如果是已知的應用錯誤，直接轉換為響應
 		if (
 			error instanceof ValidationError ||
 			error instanceof AuthenticationError ||
@@ -781,21 +809,21 @@ export async function handleLogin(request, env) {
 
 		// 未知錯誤
 		logger.error(
-			'登入處理失敗',
+			'登录处理失败',
 			{
 				errorMessage: error.message,
 			},
 			error,
 		);
-		return createErrorResponse('登入失敗', '處理登入請求時發生錯誤', 500, request);
+		return createErrorResponse('登录失败', '处理登录请求时发生错误', 500, request);
 	}
 }
 
 /**
- * 重新整理 JWT Token
+ * 刷新 JWT Token
  * @param {Request} request - HTTP 請求物件
  * @param {Object} env - 環境變數物件
- * @returns {Promise<Response>} 包含新 token 的回應
+ * @returns {Promise<Response>} 包含新 token 的響應
  */
 export async function handleRefreshToken(request, env) {
 	const logger = getLogger(env);
@@ -816,14 +844,14 @@ export async function handleRefreshToken(request, env) {
 
 		// 取得 KV 中的密碼雜湊作為 JWT 金鑰
 		if (!env.SECRETS_KV) {
-			throw new ConfigurationError('伺服器未設定 KV 儲存', {
+			throw new ConfigurationError('服务器未配置 KV 存储', {
 				missingConfig: 'SECRETS_KV',
 			});
 		}
 
 		const storedPasswordHash = await env.SECRETS_KV.get(KV_USER_PASSWORD_KEY);
 		if (!storedPasswordHash) {
-			throw new AuthorizationError('請先完成首次設定', {
+			throw new AuthorizationError('请先完成首次设置', {
 				operation: 'refresh_token',
 				setupRequired: true,
 			});
@@ -856,25 +884,31 @@ export async function handleRefreshToken(request, env) {
 		const securityHeaders = getSecurityHeaders(request);
 
 		return new Response(
-			JSON.stringify({
-				success: true,
-				message: '令牌重新整理成功',
-				token: newToken, // 同時在回應 body 中返回 token（供測試和客戶端使用）
-				expiresAt: expiryDate.toISOString(),
-				expiresIn: `${jwtExpiryDays}天`,
-			}),
+			JSON.stringify(
+				localizeResponseData(
+					{
+						success: true,
+						message: '令牌刷新成功',
+						token: newToken, // 同時在響應 body 中返回 token（供測試和客戶端使用）
+						expiresAt: expiryDate.toISOString(),
+						expiresIn: `${jwtExpiryDays}天`,
+					},
+					request,
+				),
+			),
 			{
 				status: 200,
 				headers: {
 					...securityHeaders, // 🔒 包含 CORS, CSP 等安全頭
 					'Content-Type': 'application/json',
+					...getLanguageHeaders(request),
 					// 🍪 設定新的 HttpOnly Cookie
 					'Set-Cookie': createSetCookieHeader(newToken, jwtExpiryDays * 24 * 60 * 60),
 				},
 			},
 		);
 	} catch (error) {
-		// 如果是已知的應用錯誤，直接轉換為回應
+		// 如果是已知的應用錯誤，直接轉換為響應
 		if (
 			error instanceof ValidationError ||
 			error instanceof AuthenticationError ||
@@ -887,13 +921,13 @@ export async function handleRefreshToken(request, env) {
 
 		// 未知錯誤
 		logger.error(
-			'重新整理令牌失敗',
+			'刷新令牌失败',
 			{
 				errorMessage: error.message,
 			},
 			error,
 		);
-		return createErrorResponse('重新整理失敗', '重新整理令牌時發生錯誤', 500, request);
+		return createErrorResponse('刷新失败', '刷新令牌时发生错误', 500, request);
 	}
 }
 
@@ -901,18 +935,18 @@ export async function handleRefreshToken(request, env) {
  * 處理退出登入請求
  * @param {Request} request - HTTP 請求物件
  * @param {Object} env - 環境變數物件（用於限流）
- * @returns {Response} 清除認證 Cookie 的回應
+ * @returns {Response} 清除認證 Cookie 的響應
  */
 export async function handleLogout(request, env) {
 	if (!isLogoutRequestAllowed(request)) {
-		return createErrorResponse('請求被拒絕', '退出登入請求必須來自同源頁面', 403, request);
+		return createErrorResponse('请求被拒绝', '退出登录请求必须来自同源页面', 403, request);
 	}
 
 	// 🛡️ Rate Limiting: 防止濫用登出端點製造日誌噪音/CSRF 探測
 	// 使用 sensitive 預設（10 次/分鐘）—— 正常使用者登出頻率遠低於此
 	if (env && env.SECRETS_KV) {
 		const clientIP = getClientIdentifier(request, 'ip');
-		const rateLimitInfo = await checkRateLimit(clientIP, env, RATE_LIMIT_PRESETS.sensitive);
+		const rateLimitInfo = await checkRateLimit(scopedRateLimitKey('logout', clientIP), env, RATE_LIMIT_PRESETS.sensitive);
 
 		if (!rateLimitInfo.allowed) {
 			return createRateLimitResponse(rateLimitInfo, request);
@@ -920,15 +954,21 @@ export async function handleLogout(request, env) {
 	}
 
 	return new Response(
-		JSON.stringify({
-			success: true,
-			message: '已退出登入',
-		}),
+		JSON.stringify(
+			localizeResponseData(
+				{
+					success: true,
+					message: '已退出登录',
+				},
+				request,
+			),
+		),
 		{
 			status: 200,
 			headers: {
 				...getSecurityHeaders(request),
 				'Content-Type': 'application/json',
+				...getLanguageHeaders(request),
 				'Cache-Control': 'no-store',
 				'Set-Cookie': createClearCookieHeader(),
 			},
@@ -949,6 +989,7 @@ export function requiresAuth(pathname) {
 		'/api/logout', // 退出登入介面
 		'/api/refresh-token', // Token 重新整理介面（已在內部驗證）
 		'/api/setup', // 首次設定介面
+		'/api/time', // 客戶端 TOTP 時間校準介面
 		'/setup', // 設定頁面
 		'/manifest.json', // PWA manifest
 		'/sw.js', // Service Worker

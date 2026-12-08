@@ -7,7 +7,7 @@
  * 2. 保留定時備份作為兜底（每日檢查一次）
  * 3. 自動清理舊備份（保留數量由使用者設定的 maxBackups 控制，預設100個）
  *
- * 設定選項（BACKUP_CONFIG）：
+ * 配置選項（BACKUP_CONFIG）：
  * - MAX_BACKUPS: 預設最大保留備份數（100），使用者可在設定中自定義（0表示不限制）
  * - AUTO_CLEANUP_ENABLED: 是否啟用自動清理（預設true）
  *
@@ -29,7 +29,7 @@ import { clearPendingDataHash, saveDataHash } from './data-hash.js';
 import { DEFAULT_EXPORT_FORMAT, getDefaultExportFormat } from './settings.js';
 
 /**
- * 備份設定
+ * 備份配置
  */
 const BACKUP_CONFIG = {
 	// 預設最大保留備份數，使用者可在設定中自定義（KV key: settings.maxBackups）
@@ -50,7 +50,7 @@ export async function resolveConfiguredBackupFormat(env, logger) {
 	return getDefaultExportFormat(env, {
 		fallbackOnError: true,
 		onError: (error) => {
-			logger?.warn?.('讀取預設備份格式失敗，已回退為 JSON', {
+			logger?.warn?.('读取默认备份格式失败，已回退为 JSON', {
 				errorMessage: error.message,
 				fallbackFormat: DEFAULT_EXPORT_FORMAT,
 			});
@@ -91,7 +91,7 @@ class BackupManager {
 	async triggerBackup(secrets, options = {}) {
 		const { immediate = false, reason = 'event-driven', ctx, waitForCompletion = false } = options;
 
-		this.logger.info('🔔 收到備份觸發請求', {
+		this.logger.info('🔔 收到备份触发请求', {
 			reason,
 			immediate,
 			secretCount: secrets?.length || 0,
@@ -99,13 +99,13 @@ class BackupManager {
 
 		// 如果未啟用事件驅動備份，跳過
 		if (!BACKUP_CONFIG.EVENT_DRIVEN_ENABLED && !immediate) {
-			this.logger.warn('⏭️ 事件驅動備份未啟用', { reason });
+			this.logger.warn('⏭️ 事件驱动备份未启用', { reason });
 			return null;
 		}
 
 		// 檢查是否正在備份：暫存最新快照，待當前備份完成後自動執行
 		if (this.backupInProgress) {
-			this.logger.debug('⏳ 備份已在進行中，已暫存最新資料等待執行');
+			this.logger.debug('⏳ 备份已在进行中，已暂存最新数据等待执行');
 			return this._queuePendingBackup(secrets, {
 				reason,
 				ctx,
@@ -123,7 +123,7 @@ class BackupManager {
 	 */
 	async executeBackup(secrets, reason = 'manual', ctx) {
 		if (!secrets || secrets.length === 0) {
-			this.logger.info('📭 無金鑰需要備份');
+			this.logger.info('📭 无密钥需要备份');
 			return null;
 		}
 
@@ -131,7 +131,7 @@ class BackupManager {
 		const startTime = Date.now();
 
 		try {
-			this.logger.info('🔄 開始執行備份', {
+			this.logger.info('🔄 开始执行备份', {
 				reason,
 				secretCount: secrets.length,
 			});
@@ -146,12 +146,12 @@ class BackupManager {
 			const { backupKey, backupContent, encrypted: isEncrypted, count: storedCount, metadata } = backupEntry;
 
 			if (isEncrypted) {
-				this.logger.debug('🔒 備份資料已加密');
+				this.logger.debug('🔒 备份数据已加密');
 			} else {
-				this.logger.warn('⚠️ 備份資料以明文儲存（未設定 ENCRYPTION_KEY）');
+				this.logger.warn('⚠️ 备份数据以明文保存（未配置 ENCRYPTION_KEY）');
 			}
 			if (backupEntry.skippedInvalidCount > 0) {
-				this.logger.warn('⚠️ 備份已跳過無效金鑰', {
+				this.logger.warn('⚠️ 备份已跳过无效密钥', {
 					reason,
 					skippedInvalidCount: backupEntry.skippedInvalidCount,
 				});
@@ -160,9 +160,9 @@ class BackupManager {
 			// 儲存備份
 			await putBackupRecord(this.env, backupKey, backupContent, metadata);
 
-			// WebDAV 自動推送（通過 ctx.waitUntil 託管，確保 Worker 回應後推送仍能完成）
+			// WebDAV 自動推送（通過 ctx.waitUntil 託管，確保 Worker 響應後推送仍能完成）
 			const webdavPromise = pushToAllWebDAV(backupKey, backupContent, this.env).catch((err) => {
-				this.logger.warn('WebDAV 推送異常（不影響備份）', {}, err);
+				this.logger.warn('WebDAV 推送异常（不影响备份）', {}, err);
 			});
 			if (ctx) {
 				ctx.waitUntil(webdavPromise);
@@ -170,21 +170,21 @@ class BackupManager {
 
 			// S3 自動推送
 			const s3Promise = pushToAllS3(backupKey, backupContent, this.env).catch((err) => {
-				this.logger.warn('S3 推送異常（不影響備份）', {}, err);
+				this.logger.warn('S3 推送异常（不影响备份）', {}, err);
 			});
 			if (ctx) {
 				ctx.waitUntil(s3Promise);
 			}
 
 			const oneDrivePromise = pushToAllOneDrive(backupKey, backupContent, this.env).catch((err) => {
-				this.logger.warn('OneDrive 推送異常（不影響備份）', {}, err);
+				this.logger.warn('OneDrive 推送异常（不影响备份）', {}, err);
 			});
 			if (ctx) {
 				ctx.waitUntil(oneDrivePromise);
 			}
 
 			const googleDrivePromise = pushToAllGoogleDrive(backupKey, backupContent, this.env).catch((err) => {
-				this.logger.warn('Google Drive 推送異常（不影響備份）', {}, err);
+				this.logger.warn('Google Drive 推送异常（不影响备份）', {}, err);
 			});
 			if (ctx) {
 				ctx.waitUntil(googleDrivePromise);
@@ -198,7 +198,7 @@ class BackupManager {
 
 			const duration = Date.now() - startTime;
 
-			this.logger.info('✅ 備份完成', {
+			this.logger.info('✅ 备份完成', {
 				backupKey,
 				reason,
 				secretCount: storedCount,
@@ -219,12 +219,12 @@ class BackupManager {
 				}
 			} catch (metricsError) {
 				// 效能指標記錄失敗不影響備份
-				this.logger.debug('效能指標記錄失敗', {}, metricsError);
+				this.logger.debug('性能指标记录失败', {}, metricsError);
 			}
 
 			// 非同步清理舊備份（不阻塞）
 			this._cleanupOldBackupsAsync().catch((err) => {
-				this.logger.warn('清理舊備份失敗（不影響主流程）', {}, err);
+				this.logger.warn('清理旧备份失败（不影响主流程）', {}, err);
 			});
 
 			return {
@@ -237,7 +237,7 @@ class BackupManager {
 				duration,
 			};
 		} catch (error) {
-			this.logger.error('❌ 備份失敗', { reason }, error);
+			this.logger.error('❌ 备份失败', { reason }, error);
 
 			// 嘗試捕獲錯誤到監控系統
 			try {
@@ -247,7 +247,7 @@ class BackupManager {
 				}
 			} catch (monitoringError) {
 				// 監控系統錯誤不影響主流程
-				this.logger.debug('監控系統捕獲錯誤失敗', {}, monitoringError);
+				this.logger.debug('监控系统捕获错误失败', {}, monitoringError);
 			}
 
 			throw error;
@@ -256,7 +256,7 @@ class BackupManager {
 
 			const nextPendingBackup = this._dequeuePendingBackup();
 			if (nextPendingBackup) {
-				this.logger.info('🔁 執行暫存的補償備份', {
+				this.logger.info('🔁 执行暂存的补偿备份', {
 					reason: nextPendingBackup.reason,
 					immediate: nextPendingBackup.exact === true,
 				});
@@ -266,7 +266,7 @@ class BackupManager {
 					})
 					.catch((err) => {
 						this._rejectCompletionHandles(nextPendingBackup.completionHandles, err);
-						this.logger.error('補償備份失敗', { reason: nextPendingBackup.reason }, err);
+						this.logger.error('补偿备份失败', { reason: nextPendingBackup.reason }, err);
 					});
 			}
 		}
@@ -380,7 +380,7 @@ class BackupManager {
 		}
 
 		void clearPendingDataHash(this.env, { silent: true });
-		this.logger.debug('已丟棄過期的暫存事件備份，優先保留立即備份', {
+		this.logger.debug('已丢弃过期的暂存事件备份，优先保留立即备份', {
 			supersededReason: pendingBackup.reason,
 			exactReason,
 		});
@@ -395,7 +395,7 @@ class BackupManager {
 	}
 
 	/**
-	 * 從 KV 讀取使用者設定的 maxBackups，回退到 BACKUP_CONFIG.MAX_BACKUPS
+	 * 從 KV 讀取使用者配置的 maxBackups，回退到 BACKUP_CONFIG.MAX_BACKUPS
 	 * @private
 	 */
 	async _getMaxBackups() {
@@ -420,7 +420,7 @@ class BackupManager {
 	async _cleanupOldBackupsAsync() {
 		// 檢查是否啟用自動清理
 		if (!BACKUP_CONFIG.AUTO_CLEANUP_ENABLED) {
-			this.logger.debug('⏭️ 自動清理已停用，跳過');
+			this.logger.debug('⏭️ 自动清理已禁用，跳过');
 			return;
 		}
 
@@ -428,30 +428,30 @@ class BackupManager {
 
 		// 檢查是否設定了備份限制（0表示不限制）
 		if (maxBackups === 0) {
-			this.logger.debug('⏭️ 備份數量不限制（maxBackups=0），跳過清理');
+			this.logger.debug('⏭️ 备份数量不限制（maxBackups=0），跳过清理');
 			return;
 		}
 
 		try {
 			const backupKeys = (await listAllBackupKeys(this.env)).sort((a, b) => b.name.localeCompare(a.name));
 
-			this.logger.debug('🔍 檢查備份檔案', { count: backupKeys.length });
+			this.logger.debug('🔍 检查备份文件', { count: backupKeys.length });
 
 			if (backupKeys.length <= maxBackups) {
-				this.logger.debug('✅ 備份檔案數量正常', {
+				this.logger.debug('✅ 备份文件数量正常', {
 					current: backupKeys.length,
 					max: maxBackups,
 				});
 				return;
 			}
 
-			// 按檔名排序（最新的在前）
+			// 按文件名排序（最新的在前）
 			backupKeys.sort((a, b) => b.name.localeCompare(a.name));
 
 			// 保留最新的備份，刪除其餘的
 			const keysToDelete = backupKeys.slice(maxBackups);
 
-			this.logger.info('🧹 開始清理舊備份', {
+			this.logger.info('🧹 开始清理旧备份', {
 				totalBackups: backupKeys.length,
 				toDelete: keysToDelete.length,
 				toKeep: maxBackups,
@@ -462,34 +462,34 @@ class BackupManager {
 				deleteBackupRecord(this.env, key.name, key.metadata)
 					.then((result) => {
 						if (!result?.success) {
-							this.logger.warn(`刪除備份失敗: ${key.name}`, {}, result?.error);
+							this.logger.warn(`删除备份失败: ${key.name}`, {}, result?.error);
 						}
 					})
 					.catch((err) => {
-						this.logger.warn(`刪除備份失敗: ${key.name}`, {}, err);
+						this.logger.warn(`删除备份失败: ${key.name}`, {}, err);
 					}),
 			);
 
 			await Promise.all(deletePromises);
 
-			this.logger.info('✅ 舊備份清理完成', {
+			this.logger.info('✅ 旧备份清理完成', {
 				deleted: keysToDelete.length,
 				remaining: maxBackups,
 			});
 		} catch (error) {
-			this.logger.error('清理舊備份失敗', {}, error);
+			this.logger.error('清理旧备份失败', {}, error);
 			// 不丟擲錯誤，避免影響主流程
 		}
 	}
 }
 
 /**
- * 全域性備份管理器例項
+ * 全域性備份管理器實例
  */
 let backupManager = null;
 
 /**
- * 取得備份管理器例項
+ * 取得備份管理器實例
  */
 export function getBackupManager(env) {
 	if (!backupManager || backupManager.env !== env) {
@@ -515,7 +515,7 @@ export async function executeImmediateBackup(secrets, env, reason = 'manual') {
 }
 
 /**
- * 匯出設定和類
+ * 匯出配置和類
  */
 export { BACKUP_CONFIG, BackupManager, sanitizeMaxBackups };
 

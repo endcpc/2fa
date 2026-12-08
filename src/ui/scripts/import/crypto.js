@@ -23,7 +23,7 @@ export function getTOTPAuthDecryptCode() {
       // TOTP Authenticator 加密備份是純 Base64 編碼
       // 檢測：只包含 Base64 字元，沒有其他結構
       const trimmed = content.trim();
-      // Base64 字元集: A-Z, a-z, 0-9, +, /, =
+      // Base64 字符集: A-Z, a-z, 0-9, +, /, =
       const base64Regex = /^[A-Za-z0-9+/=]+$/;
       // 不是 JSON, 不是 XML, 不是 HTML, 只是純 Base64
       if (base64Regex.test(trimmed) &&
@@ -89,7 +89,7 @@ export function getTOTPAuthDecryptCode() {
       // 取得第一個 key（它是一個巢狀的 JSON 陣列字串）
       const keys = Object.keys(jsonData);
       if (keys.length === 0) {
-        throw new Error('解密後資料為空');
+        throw new Error(t('transferDecryptedEmpty'));
       }
 
       const entriesJson = keys[0];
@@ -109,7 +109,7 @@ export function getTOTPAuthDecryptCode() {
           }
 
           if (!secret) {
-            console.warn('跳過無金鑰的 TOTP Authenticator 條目 (索引 ' + index + ')');
+            console.warn('跳过无密钥的 TOTP Authenticator 条目 (索引 ' + index + ')');
             return;
           }
 
@@ -136,13 +136,13 @@ export function getTOTPAuthDecryptCode() {
           const otpauthUrl = 'otpauth://totp/' + label + '?' + params.toString();
           otpauthUrls.push(otpauthUrl);
 
-          console.log('TOTP Authenticator 條目 ' + (index + 1) + ':', issuer, name);
+          console.log('TOTP Authenticator 条目 ' + (index + 1) + ':', issuer, name);
         } catch (err) {
-          console.error('解析 TOTP Authenticator 條目失敗 (索引 ' + index + '):', err);
+          console.error('解析 TOTP Authenticator 条目失败 (索引 ' + index + '):', err);
         }
       });
 
-      console.log('成功解析 TOTP Authenticator 格式,共 ' + otpauthUrls.length + ' 條');
+      console.log('成功解析 TOTP Authenticator 格式,共 ' + otpauthUrls.length + ' 条');
       return otpauthUrls;
     }
 
@@ -154,35 +154,35 @@ export function getTOTPAuthDecryptCode() {
       const password = passwordInput ? passwordInput.value : '';
 
       if (!password) {
-        showCenterToast('❌', '請輸入解密密碼');
+        showCenterToast('❌', t('transferDecryptPassword'));
         return;
       }
 
       if (!totpAuthBackupData) {
-        showCenterToast('❌', '未找到 TOTP Authenticator 備份資料');
+        showCenterToast('❌', t('transferTOTPNoBackup'));
         return;
       }
 
       try {
-        showCenterToast('⏳', '正在解密...');
+        showCenterToast('⏳', t('transferDecrypting'));
 
         const otpauthUrls = await decryptTOTPAuthenticatorBackup(totpAuthBackupData, password);
 
         if (otpauthUrls.length === 0) {
-          showCenterToast('⚠️', '解密成功但未找到有效金鑰');
+          showCenterToast('⚠️', t('transferDecryptedNoKeys'));
           return;
         }
 
         document.getElementById('importText').value = otpauthUrls.join('\n');
         previewImport();
 
-        showCenterToast('✅', '解密成功，共 ' + otpauthUrls.length + ' 條');
+        showCenterToast('✅', t('transferDecrypted', { count: otpauthUrls.length }));
       } catch (error) {
-        console.error('TOTP Authenticator 解密失敗:', error);
+        console.error('TOTP Authenticator 解密失败:', error);
         if (error.message && error.message.includes('decrypt')) {
-          showCenterToast('❌', '解密失敗：密碼錯誤');
+          showCenterToast('❌', t('transferWrongPassword'));
         } else {
-          showCenterToast('❌', '解密失敗：' + (error.message || '未知錯誤'));
+          showCenterToast('❌', t('transferDecryptFailed') + (error.message || t('transferUnknownError')));
         }
       }
     }
@@ -346,7 +346,7 @@ export function getFreeOTPDecryptCode() {
     }
 
     /**
-     * 建置 FreeOTP PBKDF2 hash 候選列表
+     * 構建 FreeOTP PBKDF2 hash 候選列表
      * @param {string} algorithm - FreeOTP 備份中的 mAlgorithm
      * @returns {Array<string>} Web Crypto 支援的 hash 名稱候選
      */
@@ -526,7 +526,7 @@ export function getFreeOTPDecryptCode() {
       const normalizedAadCandidates = normalizeFreeOTPAadCandidates(aadCandidates);
 
       if (iv.length === 0) {
-        throw new Error('FreeOTP GCM 引數中缺少 IV');
+        throw new Error(t('transferFreeOTPMissingIV'));
       }
 
       let lastError = null;
@@ -554,7 +554,7 @@ export function getFreeOTPDecryptCode() {
         }
       }
 
-      throw lastError || new Error('FreeOTP GCM 解密失敗');
+      throw lastError || new Error(t('transferFreeOTPGCMFailed'));
     }
 
     /**
@@ -565,13 +565,13 @@ export function getFreeOTPDecryptCode() {
      */
     async function decryptFreeOTPBackup(backupData, password) {
       if (!backupData || !backupData.masterKey) {
-        throw new Error('未找到 masterKey 資料');
+        throw new Error(t('transferMasterKeyMissing'));
       }
 
       const masterKeyData = backupData.masterKey;
       const encryptedMasterKey = masterKeyData.mEncryptedKey;
       if (!encryptedMasterKey) {
-        throw new Error('備份資料中缺少加密的 masterKey');
+        throw new Error(t('transferEncryptedMasterMissing'));
       }
 
       const salt = normalizeFreeOTPByteArray(masterKeyData.mSalt);
@@ -621,7 +621,7 @@ export function getFreeOTPDecryptCode() {
       }
 
       if (!decryptedMasterKeyBuffer) {
-        throw lastMasterKeyError || new Error('FreeOTP masterKey 解密失敗');
+        throw lastMasterKeyError || new Error(t('transferMasterKeyFailed'));
       }
 
       const masterKey = await crypto.subtle.importKey(
@@ -681,7 +681,7 @@ export function getFreeOTPDecryptCode() {
           const protocol = type === 'hotp' ? 'hotp' : 'totp';
           otpauthUrls.push('otpauth://' + protocol + '/' + label + '?' + params.toString());
         } catch (error) {
-          console.warn('FreeOTP token 解密失敗，已跳過:', uuid, error);
+          console.warn('FreeOTP token 解密失败，已跳过:', uuid, error);
         }
       }
 
@@ -696,37 +696,37 @@ export function getFreeOTPDecryptCode() {
       const password = passwordInput ? passwordInput.value : '';
 
       if (!password) {
-        showCenterToast('❌', '請輸入解密密碼');
+        showCenterToast('❌', t('transferDecryptPassword'));
         return;
       }
 
       if (!freeotpBackupData) {
-        showCenterToast('❌', '未找到 FreeOTP 備份資料');
+        showCenterToast('❌', t('transferFreeOTPNoBackup'));
         return;
       }
 
       try {
-        showCenterToast('⏳', '正在解密...');
+        showCenterToast('⏳', t('transferDecrypting'));
 
         const otpauthUrls = await decryptFreeOTPBackup(freeotpBackupData, password);
 
         if (otpauthUrls.length === 0) {
-          showCenterToast('⚠️', '解密成功但未找到有效金鑰');
+          showCenterToast('⚠️', t('transferDecryptedNoKeys'));
           return;
         }
 
         document.getElementById('importText').value = otpauthUrls.join('\n');
         previewImport();
 
-        showCenterToast('✅', '解密成功，共 ' + otpauthUrls.length + ' 條');
+        showCenterToast('✅', t('transferDecrypted', { count: otpauthUrls.length }));
       } catch (error) {
-        console.error('FreeOTP 解密失敗:', error);
+        console.error('FreeOTP 解密失败:', error);
         if (error.name === 'OperationError') {
-          showCenterToast('❌', '解密失敗：密碼錯誤或備份格式不相容');
+          showCenterToast('❌', t('transferWrongPasswordOrFormat'));
         } else if (error.message && error.message.includes('decrypt')) {
-          showCenterToast('❌', '解密失敗：密碼錯誤');
+          showCenterToast('❌', t('transferWrongPassword'));
         } else {
-          showCenterToast('❌', '解密失敗：' + (error.message || '未知錯誤'));
+          showCenterToast('❌', t('transferDecryptFailed') + (error.message || t('transferUnknownError')));
         }
       }
     }

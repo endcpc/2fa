@@ -1,3 +1,5 @@
+import { PROGRESS_GRADIENT, PROGRESS_HEIGHT } from './progress.js';
+
 /**
  * CSS 變數定義模組
  * 實現淺色模式和深色模式的主題變數
@@ -9,11 +11,13 @@ export function getVariables() {
     /* 淺色模式變數定義 */
     :root {
       /* === 主題過渡動畫 === */
-      --theme-transition-duration: 0.3s;
+      --theme-transition-duration: 0.18s;
       --theme-transition:
         background-color var(--theme-transition-duration) ease,
         color var(--theme-transition-duration) ease,
         border-color var(--theme-transition-duration) ease,
+        outline-color var(--theme-transition-duration) ease,
+        accent-color var(--theme-transition-duration) ease,
         box-shadow var(--theme-transition-duration) ease;
 
       /* === 基礎顏色 === */
@@ -50,7 +54,7 @@ export function getVariables() {
       --radius-md: 10px;
       --radius-lg: 16px;
 
-      /* 品牌對映 */
+      /* 品牌映射 */
       --primary: var(--primary-500);
       --primary-rgb: 33, 150, 243;
       --action-btn-bg: var(--primary-600);
@@ -58,7 +62,7 @@ export function getVariables() {
       --action-btn-shadow: 0 4px 12px rgba(33, 150, 243, 0.30);
       --qr-btn-color: var(--primary-600);
       --qr-btn-hover-bg: var(--primary-600);
-      --progress-mini-fill: #8B5CF6;
+      --progress-mini-fill: var(--progress-fill);
 
       /* 功能色 */
       --success-light: #e8f5e8;
@@ -94,6 +98,7 @@ export function getVariables() {
       /* 文字色 */
       --text-primary: #2c3e50;
       --text-secondary: #6c757d;
+      --segmented-option-text: #66717b;
       --text-tertiary: #95a5a6;
       --text-disabled: #adb5bd;
       --text-inverse: #ffffff;
@@ -146,7 +151,7 @@ export function getVariables() {
       --card-hover-border: #3498db;
       --card-hover-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 
-      /* 對話框 */
+      /* 模態框 */
       --modal-bg: #ffffff;
       --modal-border: #e9ecef;
       --modal-overlay: rgba(0, 0, 0, 0.8);
@@ -156,8 +161,9 @@ export function getVariables() {
       --fab-modal-lg-max-width: 680px;
 
       /* 進度條 */
-      --progress-bg: #e9ecef;
-      --progress-fill: linear-gradient(90deg, #4CAF50, #2196F3);
+      --progress-height: ${PROGRESS_HEIGHT};
+      --progress-bg: #e0e0e0;
+      --progress-fill: ${PROGRESS_GRADIENT};
 
       /* 捲軸 */
       --scrollbar-track: transparent;
@@ -170,7 +176,7 @@ export function getVariables() {
       --otp-next-bg-hover: #e9ecef;
       --otp-next-text: #6c757d;
 
-      /* 搜尋框 */
+      /* 搜索框 */
       --search-bg: #ffffff;
       --search-border: #e9ecef;
       --search-border-focus: #3498db;
@@ -194,7 +200,7 @@ export function getVariables() {
       --import-file-bg: var(--primary-50);
       --import-file-border: #17a2b8;
 
-      /* 還原設定 */
+      /* 還原配置 */
       --restore-instructions-bg: var(--warning-light);
       --restore-instructions-border: #ff9800;
       --restore-warning-bg: rgba(255, 255, 255, 0.7);
@@ -266,6 +272,7 @@ export function getVariables() {
       /* 文字色 */
       --text-primary: #ffffff;
       --text-secondary: #a0aec0;
+      --segmented-option-text: #a0aec0;
       --text-tertiary: #718096;
       --text-disabled: #4a5568;
       --text-inverse: #2c3e50;
@@ -314,15 +321,15 @@ export function getVariables() {
       --card-hover-border: #5dade2;
       --card-hover-shadow: 0 4px 12px rgba(93, 173, 226, 0.2);
 
-      /* 對話框 */
+      /* 模態框 */
       --modal-bg: #1a1a1a;
       --modal-border: #333333;
       --modal-overlay: rgba(0, 0, 0, 0.9);
       --modal-header-border: #4a5568;
 
       /* 進度條 */
-      --progress-bg: #333333;
-      --progress-fill: linear-gradient(90deg, #4CAF50, #2196F3);
+      --progress-bg: #424242;
+      --progress-fill: ${PROGRESS_GRADIENT};
 
       /* 捲軸 */
       --scrollbar-track: transparent;
@@ -335,7 +342,7 @@ export function getVariables() {
       --otp-next-bg-hover: rgba(255, 255, 255, 0.1);
       --otp-next-text: #cccccc;
 
-      /* 搜尋框 */
+      /* 搜索框 */
       --search-bg: #1a1a1a;
       --search-border: #404040;
       --search-border-focus: #3498db;
@@ -359,7 +366,7 @@ export function getVariables() {
       --import-file-bg: #1e3a5f;
       --import-file-border: #2196f3;
 
-      /* 還原設定 */
+      /* 還原配置 */
       --restore-instructions-bg: #3a2a1a;
       --restore-instructions-border: #ff9800;
       --restore-warning-bg: rgba(0, 0, 0, 0.3);
@@ -420,6 +427,7 @@ export function getVariables() {
         /* 文字色 */
         --text-primary: #ffffff;
         --text-secondary: #a0aec0;
+        --segmented-option-text: #a0aec0;
         --text-tertiary: #718096;
 
         /* 邊框色 */
@@ -435,35 +443,72 @@ export function getVariables() {
         --input-border: #4a5568;
         --input-text: #ffffff;
 
-        /* 對話框 */
+        /* 模態框 */
         --modal-bg: #1a1a1a;
         --modal-border: #333333;
       }
     }
 
     /* ========== 主題過渡動畫 ========== */
-    html.theme-transition,
-    html.theme-transition *,
-    html.theme-transition *::before,
-    html.theme-transition *::after {
-      transition: var(--theme-transition) !important;
+    /* Animate surfaces and explicit text colors; descendants inherit the result
+       without starting their own trailing transitions. Keep layout motion intact. */
+    html.theme-transition .fluent-app,
+    html.theme-transition .fluent-app :is(
+      .secret-card.theme-viewport-transition, .theme-viewport-transition :is(
+        .service-icon, .secret-text h3, .secret-text p, .secret-type,
+        .otp-code, .otp-next-container, .otp-next-code, .card-menu-trigger,
+        .card-menu-dropdown.show, .card-menu-dropdown.show .menu-item
+      ),
+      .search-input-wrapper, .search-input, .search-icon, .search-clear, .search-stats,
+      .sort-trigger, .sort-dropdown[open] :is(.sort-menu, .sort-menu-label, .sort-menu-divider, .view-mode-segmented, button),
+      .service-group-header.theme-viewport-transition,
+      .theme-viewport-transition :is(.service-group-title, .service-group-count),
+      .action-submenu.show, .action-submenu.show :is(.submenu-item, .item-icon, .item-text),
+      .page-footer, .footer-link, .footer-info, .empty-state, .empty-state h3,
+      .center-toast.show :is(.toast-content, .toast-icon, .toast-message), .dialog-toast,
+      .modal.show, .modal.show :is(
+        .modal-content, .modal-header, .settings-tabs, .settings-section, .settings-divider,
+        .settings-modal-actions, .form-actions, .modal-actions, .login-modal-actions, .confirm-dialog-actions,
+        h2, h3, p, label, input, select, textarea, button, a, small, strong, summary, dt, dd, th, td, pre, code,
+        .theme-option-label, .settings-unit, .settings-desc, .settings-info-box, .settings-result, .change-password-result,
+        .tool-title, .tool-desc, .tool-icon, .tool-description, .section-title, .form-section,
+        .sync-status, .sync-card-title, .sync-card-desc, .sync-card-icon,
+        .dialog-warning, .restore-instructions, .backup-preview-content, .login-modal-error, .confirm-dialog-icon,
+        .result-content, .key-result, .check-result, .time-info, .qr-decode-result, .qr-subtitle-section,
+        .dest-card, .format-icon, .format-ext, .format-compat, .format-section-title,
+        .sub-format-icon, .sub-format-ext, .sub-format-desc, .sub-format-compat, .format-details, .import-format-details,
+        .import-tip-divider, .file-info-badge, .import-preview-compact, .import-progress-panel, .import-progress-percent,
+        .dialog-backup-format .dialog-icon, .dialog-result-icon, .dialog-qr-state,
+        .dialog-qr-error .dialog-icon, .backup-table, .scanner-bottom-actions, .scanner-hint, .video-wrapper
+      )
+    ) {
+      transition: var(--theme-transition), opacity .16s ease, transform .16s ease !important;
       transition-delay: 0s !important;
     }
 
-    /* 應用過渡到主要元素 */
-    body,
-    .card,
-    .secret-card,
-    .modal,
-    .modal-content,
-    input,
-    select,
-    textarea,
-    button,
-    .search-container,
-    .header,
-    .footer {
-      transition: var(--theme-transition);
+    /* Offscreen cards take the new palette immediately, including legacy hover
+       transitions. Visible progress bars keep their normal width animation. */
+    html.theme-transition .fluent-app .secret-card:not(.theme-viewport-transition),
+    html.theme-transition .fluent-app .secret-card:not(.theme-viewport-transition) :not(.progress-top-fill) {
+      transition: none !important;
+    }
+
+    /* Pseudo-elements have their own explicit colors; they do not inherit the
+       transition on the control (notably placeholders and the active tab marker). */
+    html.theme-transition .fluent-app :is(input, textarea)::placeholder,
+    html.theme-transition .fluent-app .settings-tab.active::before,
+    html.theme-transition .fluent-app .service-group-header.theme-viewport-transition::after,
+    html.theme-transition .fluent-app .sort-option.active::before,
+    html.theme-transition .fluent-app .loading-backup::before {
+      transition: var(--theme-transition) !important;
+    }
+
+    /* Explicitly suppress existing component transitions for an immediate change. */
+    html.theme-instant,
+    html.theme-instant *,
+    html.theme-instant *::before,
+    html.theme-instant *::after {
+      transition: none !important;
     }
 
     /* 停用過渡的情況（減少動畫偏好） */

@@ -1,24 +1,153 @@
-﻿/**
+import { serializeBrowserFunction } from './browserSource.js';
+/**
  * Core 核心業務邏輯模組
  * 包含金鑰管理、OTP生成、QR 碼、備份等所有核心功能
  */
 
 import { SERVICE_LOGOS } from '../config/serviceLogos.js';
+import { getOfflineSecretsCode } from './offlineCache.js';
+import { createAccountCommands } from '../runtime/accountCommands.js';
+import { createBrowserClipboardPort } from './browserClipboard.js';
 
 /**
  * 取得 Core 相關程式碼
  * @returns {string} Core JavaScript 程式碼
  */
 export function getCoreCode() {
-	// 將 SERVICE_LOGOS 設定序列化為客戶端程式碼
 	const serviceLogosJSON = JSON.stringify(SERVICE_LOGOS, null, 2);
 
-	return `    // ========== Service Logos 設定 ==========
+	return `${getOfflineSecretsCode()}
+    let accountCommandsInstance = null;
+    let browserClipboardInstance = null;
+    function getBrowserClipboard() {
+      if (!browserClipboardInstance) browserClipboardInstance = (${serializeBrowserFunction(createBrowserClipboardPort)})({ navigator, document });
+      return browserClipboardInstance;
+    }
+    function getAccountCommands() {
+      if (!accountCommandsInstance) accountCommandsInstance = (${serializeBrowserFunction(createAccountCommands)})({
+        accounts: accountStore,
+        otp: { readCopyTarget: (id, slot) => getOtpEngine().readCopyTarget(id, slot),
+          validateCopyTarget: target => getOtpEngine().validateCopyTarget(target) },
+        clipboard: getBrowserClipboard(),
+        online: () => navigator.onLine !== false,
+        origin: () => window.location.origin,
+        unnamedLabel: () => t('transferUnnamed'),
+        reserveCounter: snapshot => reserveHOTPCounter(snapshot, snapshot.sessionGeneration),
+        reconcile: () => loadSecrets(), refresh: () => loadSecrets(),
+        onOperationStart: promise => { saveQueue = promise.then(() => undefined); },
+        feedback: (result, error) => {
+          if (result.status === 'not-started') {
+            const key = result.reason === 'write-busy-reclick' ? 'coreHotpWriteBusy' :
+              result.reason === 'operation-pending-account-changed' ? 'coreHotpAccountChangedPending' :
+              result.reason === 'offline' ? 'coreHotpCopyOffline' :
+              result.reason === 'counter-limit' ? 'coreHotpLimit' : 'coreCodeUpdating';
+            showCenterToast(['offline', 'counter-limit'].includes(result.reason) ? '⚠️' : '⏳', t(key));
+          } else if (result.reservation === 'confirmed' && result.clipboard === 'failed') {
+            showCenterToast('⚠️', t('coreHotpCopyFailedAdvanced'));
+          } else if (result.reservation !== 'not-attempted' && (result.reservation !== 'confirmed' || result.localCommit !== 'committed')) {
+            showCenterToast('⚠️', t(result.clipboard === 'copied' ? 'coreHotpCopiedSyncFailed' : 'coreHotpNotCopiedReconciled') + (error?.message || ''));
+          }
+        },
+        afterCounterCommit: async snapshot => {
+          if (!isSecretSessionCurrent(snapshot.sessionGeneration)) return;
+          cacheSecretsLocally();
+          await getOtpEngine().refreshOne(snapshot.id);
+        }
+      });
+      return accountCommandsInstance;
+    }
+    // ========== Service Logos 配置 ==========
     // 服務名稱到域名的對映資料（從 serviceLogos.js 匯入）
     const SERVICE_LOGOS = ${serviceLogosJSON};
 
     // ========== Service Logo 處理邏輯（唯一實現） ==========
-    // 注意：邏輯只在客戶端實現，伺服器端的 serviceLogos.js 只是純資料設定
+    // 注意：邏輯只在客戶端實現，伺服器端的 serviceLogos.js 只是純資料配置
+    const SECRETS_CACHE_KEY = '2fa-secrets-cache';
+    let secretsCacheWriteFailed = false;
+    let lastSecretsCacheTimestamp = 0;
+    let secretsSnapshotSession = null;
+    let secretsDisplaySession = null;
+    let secretsDisplayFingerprint = null;
+    let secretsDisplayPending = null;
+    let secretsReadInvalid = false;
+    const SECRETS_READ_TIMEOUT_MS = 8000;
+
+    function cacheSecretsLocally() {
+      secretsSnapshotSession = secretSessionGeneration;
+      try {
+        const timestamp = Math.max(Date.now(), lastSecretsCacheTimestamp + 1);
+        // The hidden count travels with the snapshot, so a page opened
+        // offline from it still reports the accounts it cannot show.
+        localStorage.setItem(SECRETS_CACHE_KEY, JSON.stringify({
+          data: secrets,
+          timestamp,
+          hiddenCount: getHiddenSecretsCount()
+        }));
+        lastSecretsCacheTimestamp = timestamp;
+        secretsCacheWriteFailed = false;
+        return true;
+      } catch (error) {
+        secretsCacheWriteFailed = true;
+        console.warn('缓存数据失败:', error);
+        // A quota failure commonly leaves the previous snapshot untouched.
+        // Remove it so the next offline visit cannot resurrect deleted keys.
+        try {
+          localStorage.removeItem(SECRETS_CACHE_KEY);
+        } catch (removeError) {
+          console.warn('清除过期缓存失败:', removeError);
+        }
+        return false;
+      }
+    }
+
+    function commitSecretListChange(nextSecrets, sessionGeneration = secretSessionGeneration) {
+      if (!isSecretSessionCurrent(sessionGeneration)) return false;
+      // In-flight list reads started before this confirmed write must not
+      // replace the new local state or persist their older snapshot afterward.
+      invalidateSecretReads();
+      if (!replaceSecretRecords(nextSecrets, { expectedSession: sessionGeneration, reason: 'mutation', accessVerified: true })) return false;
+      secretsReadInvalid = false;
+      // Only confirmed server writes reach this point.
+      markSecretAccessVerified(sessionGeneration);
+      return cacheSecretsLocally();
+    }
+
+    function getHOTPGenerationSnapshot(secret) {
+      const counter = secret && secret.counter !== undefined ? secret.counter : 0;
+      const nextCounter = counter + 1;
+      if (
+        !secret ||
+        String(secret.type || '').toUpperCase() !== 'HOTP' ||
+        !Number.isSafeInteger(counter) ||
+        counter < 0 ||
+        !Number.isSafeInteger(nextCounter)
+      ) {
+        return null;
+      }
+
+      return {
+        id: String(secret.id),
+        counter,
+        nextCounter,
+        secret: secret.secret,
+        digits: Number(secret.digits) || 6,
+        algorithm: String(secret.algorithm || 'SHA1').toUpperCase(),
+        hotpCounterNamespace: secret.hotpCounterNamespace || null
+      };
+    }
+
+    function matchesHOTPGenerationSnapshot(secret, snapshot) {
+      return !!(
+        secret &&
+        snapshot &&
+        String(secret.id) === String(snapshot.id) &&
+        String(secret.type || '').toUpperCase() === 'HOTP' &&
+        secret.secret === snapshot.secret &&
+        (Number(secret.digits) || 6) === snapshot.digits &&
+        String(secret.algorithm || 'SHA1').toUpperCase() === snapshot.algorithm &&
+        (secret.hotpCounterNamespace || null) === snapshot.hotpCounterNamespace
+      );
+    }
 
     /**
      * 將服務名拆分為單詞陣列（處理空格、連字元、點號等分隔符）
@@ -27,7 +156,7 @@ export function getCoreCode() {
      */
     function splitWords(text) {
       // 將連字元放在字元類最後，避免被解析為範圍運算子
-      return text.toLowerCase().trim().split(/[\\\\s._-]+/).filter(Boolean);
+      return text.toLowerCase().trim().split(/[\\s._-]+/).filter(Boolean);
     }
 
     /**
@@ -61,10 +190,17 @@ export function getCoreCode() {
     function getServiceLogo(serviceName) {
       if (!serviceName) return null;
 
+      // Keep card icons aligned with smart aggregation. The aggregation module
+      // is emitted into the same browser script and owns the canonical resolver.
+      if (typeof resolveServiceDomain === 'function') {
+        const resolvedDomain = resolveServiceDomain(serviceName);
+        return resolvedDomain ? \`/api/favicon/\${resolvedDomain}\` : null;
+      }
+
       const normalizedName = serviceName.toLowerCase().trim();
 
       // 1. 精確匹配（最快）
-      if (SERVICE_LOGOS[normalizedName]) {
+      if (Object.prototype.hasOwnProperty.call(SERVICE_LOGOS, normalizedName)) {
         return \`/api/favicon/\${SERVICE_LOGOS[normalizedName]}\`;
       }
 
@@ -92,509 +228,586 @@ export function getCoreCode() {
       return base32Regex.test(secret.toUpperCase()) && secret.length >= 8;
     }
 
-    // 頁面載入時取得金鑰列表
-    document.addEventListener('DOMContentLoaded', function() {
-        // 先檢查認證狀態
-        if (checkAuth()) {
-          loadSecrets();
-          // Cookie 過期由瀏覽器自動管理，無需定時檢查
-        }
-        initTheme();
-        
-        // 恢復使用者的排序選擇
-        restoreSortPreference();
+    // Validate records before using either a server response or a persisted
+    // snapshot. Keep legacy numeric IDs and omitted default OTP parameters.
+    // A record is rejected when its ID repeats one already accepted in ids.
+    function isUsableSecretRecord(item, ids) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+      const id = item.id;
+      if (!(typeof id === 'string' && id.length > 0) && !(Number.isSafeInteger(id) && id >= 0)) return false;
+      const key = String(id);
+      if (/[\\s"'<>&\\\\]/.test(key) || ids.has(key)) return false;
+      // Older imports could save blank names. Keep these accounts editable;
+      // the card supplies a display label without changing persisted data.
+      if (typeof item.name !== 'string' ||
+          (item.account != null && typeof item.account !== 'string') ||
+          typeof item.secret !== 'string' || !/^[A-Z2-7]+=*$/i.test(item.secret.replace(/\\s/g, '')) ||
+          item.secret.replace(/\\s/g, '').replace(/=+$/, '').length < 2) return false;
+      if (item.type != null && typeof item.type !== 'string') return false;
+      const type = String(item.type || 'TOTP').toUpperCase();
+      const period = Number(item.period || 30);
+      const algorithm = String(item.algorithm || 'SHA1').toUpperCase().replace('-', '');
+      const usable = ['TOTP', 'HOTP'].includes(type) && [6, 8].includes(Number(item.digits || 6)) &&
+        ['SHA1', 'SHA256', 'SHA512'].includes(algorithm) &&
+        (type === 'HOTP' ? Number.isSafeInteger(item.counter ?? 0) && (item.counter ?? 0) >= 0 :
+          Number.isSafeInteger(period) && period > 0);
+      if (usable) ids.add(key);
+      return usable;
+    }
 
-        // 排序 popover 外部點選 / Escape 關閉
-        if (typeof initSortDropdownOutsideClose === 'function') {
-          initSortDropdownOutsideClose();
-        }
+    // Local snapshots stay all-or-nothing: a damaged cache is never partially reused.
+    function isUsableSecretsSnapshot(value) {
+      if (!Array.isArray(value)) return false;
+      const ids = new Set();
+      return value.every(item => isUsableSecretRecord(item, ids));
+    }
 
-        // 頁面載入後立即重新整理所有OTP，確保時間同步
-        setTimeout(() => {
-          if (secrets && secrets.length > 0) {
-            console.log('頁面載入完成，立即重新整理所有OTP');
-            secrets.forEach(secret => {
-              updateOTP(secret.id);
-            });
-          }
-        }, 500);
+    // The server list is authoritative, so one malformed legacy record must not
+    // hide every other account. Unusable records are only left out of this
+    // page: every account write is a single-record or additive request that the
+    // server applies to its own stored list, so hidden records stay there.
+    function filterUsableServerSecrets(value) {
+      if (!Array.isArray(value)) return null;
+      const ids = new Set();
+      const hidden = [];
+      const usable = value.filter(item => {
+        if (isUsableSecretRecord(item, ids)) return true;
+        hidden.push(item);
+        return false;
       });
+      const idCounts = new Map();
+      value.forEach(item => {
+        if (item && typeof item === 'object' && typeof item.id === 'string') idCounts.set(item.id, (idCounts.get(item.id) || 0) + 1);
+      });
+      return { secrets: usable, hiddenCount: hidden.length, hidden: hidden.map(item => describeHiddenSecretRecord(item, idCounts)) };
+    }
 
-    // 載入金鑰列表
+    // What the hidden-accounts notice shows for a record the page left out. The
+    // server deletes the first record with the id, so only a text id that no other
+    // record uses can be deleted from the notice.
+    function describeHiddenSecretRecord(item, idCounts) {
+      const record = item && typeof item === 'object' && !Array.isArray(item) ? item : {};
+      const secret = typeof record.secret === 'string' ? record.secret.replace(/\\s/g, '') : '';
+      const id = record.id;
+      const uniqueTextId = typeof id === 'string' && id.length > 0 && idCounts.get(id) === 1;
+      // Everything isUsableSecretRecord() checks except the OTP parameters.
+      const wellFormed = (uniqueTextId || (Number.isSafeInteger(id) && id >= 0)) &&
+        !/[\\s"'<>&\\\\]/.test(String(id)) && typeof record.name === 'string' &&
+        (record.account == null || typeof record.account === 'string') &&
+        /^[A-Z2-7]+=*$/i.test(secret) && secret.replace(/=+$/, '').length >= 2 &&
+        (record.type == null || typeof record.type === 'string');
+      return {
+        id: uniqueTextId ? id : null,
+        name: typeof record.name === 'string' ? record.name : '',
+        account: typeof record.account === 'string' ? record.account : '',
+        reason: wellFormed ? 'unsupported' : 'invalid',
+      };
+    }
+
+    let hiddenSecretsNotice = null;
+    // Accounts the last server read left out of this session's list. Exports
+    // use the same list, so they report this count too.
+    let hiddenSecretsCount = { session: null, count: 0 };
+    function getHiddenSecretsCount() {
+      return isSecretSessionCurrent(hiddenSecretsCount.session) ? hiddenSecretsCount.count : 0;
+    }
+
+    // The hidden count saved with a local snapshot; parseOfflineSecretsCache
+    // (shared with the extension) reads only the accounts and their time.
+    function readCachedHiddenCount(raw) {
+      try {
+        const count = JSON.parse(raw).hiddenCount;
+        return Number.isSafeInteger(count) && count > 0 ? count : 0;
+      } catch {
+        return 0;
+      }
+    }
+
+    // Details of the hidden accounts, known only after a server read.
+    let hiddenSecretRecords = { session: null, records: [] };
+    function getHiddenSecretRecords() {
+      return isSecretSessionCurrent(hiddenSecretRecords.session) ? hiddenSecretRecords.records : [];
+    }
+
+    function forgetHiddenSecret(id, sessionGeneration) {
+      if (!isSecretSessionCurrent(sessionGeneration)) return;
+      // Like commitSecretListChange: reads started before this confirmed delete
+      // must not bring the account back.
+      invalidateSecretReads();
+      // A read that finished meanwhile may already have left it out.
+      if (!getHiddenSecretRecords().some(record => record.id === id)) return;
+      const records = getHiddenSecretRecords().filter(record => record.id !== id);
+      hiddenSecretRecords = { session: sessionGeneration, records };
+      hiddenSecretsCount = { session: sessionGeneration, count: Math.max(0, getHiddenSecretsCount() - 1) };
+      hiddenSecretsNotice = sessionGeneration + ':' + hiddenSecretsCount.count;
+      cacheSecretsLocally();
+      accountStore.setHidden({ count: getHiddenSecretsCount(), records }, sessionGeneration);
+      if (typeof renderHiddenSecretsNotice === 'function') renderHiddenSecretsNotice();
+    }
+
+    function announceHiddenSecrets(hiddenCount, sessionGeneration, records) {
+      hiddenSecretsCount = { session: sessionGeneration, count: hiddenCount || 0 };
+      if (Array.isArray(records) || !hiddenCount) {
+        hiddenSecretRecords = { session: sessionGeneration, records: Array.isArray(records) ? records : [] };
+      }
+      accountStore.setHidden({ count: hiddenCount || 0, records: getHiddenSecretRecords() }, sessionGeneration);
+      if (typeof renderHiddenSecretsNotice === 'function') renderHiddenSecretsNotice();
+      if (!hiddenCount) {
+        hiddenSecretsNotice = null;
+        return;
+      }
+      // Repeated reads of the same list must not repeat the notice.
+      const notice = sessionGeneration + ':' + hiddenCount;
+      if (hiddenSecretsNotice === notice) return;
+      hiddenSecretsNotice = notice;
+      showCenterToast('⚠️', t('coreInvalidRecordsHidden', { count: hiddenCount }));
+    }
+
+    function showSecretsReadFailure(messageKey) {
+      accountStore.setReadStatus({ state: 'error', refreshState: 'error', errorKey: messageKey });
+      secretsDisplaySession = null;
+      secretsDisplayFingerprint = null;
+      secretsDisplayPending = null;
+
+    }
+
+    function discardInvalidSecretsSnapshot() {
+      secretsReadInvalid = true;
+      secretsSnapshotSession = null;
+      secretsDisplaySession = null;
+      secretsDisplayFingerprint = null;
+      secretsDisplayPending = null;
+      secretRenderGeneration += 1;
+      replaceSecretRecords([], { reason: 'invalid-data' });
+      filteredSecrets = [];
+      try { localStorage.removeItem(SECRETS_CACHE_KEY); } catch { /* Never reuse it in this page. */ }
+    }
+
+    function renderLoadedSecretsIfChanged() {
+      const fingerprint = JSON.stringify(secrets);
+      if (secretsDisplaySession === secretSessionGeneration && secretsDisplayFingerprint === fingerprint) return Promise.resolve();
+      if (secretsDisplayPending && secretsDisplayPending.session === secretSessionGeneration &&
+          secretsDisplayPending.fingerprint === fingerprint) return secretsDisplayPending.promise;
+      const pending = { session: secretSessionGeneration, fingerprint, promise: null };
+      secretsDisplayPending = pending;
+      let rendering;
+      try { rendering = Promise.resolve(getOtpEngine().refresh()); }
+      catch (error) { rendering = Promise.reject(error); }
+      pending.promise = rendering.then(() => {
+        if (secretsDisplayPending === pending) {
+          if (isSecretSessionCurrent(pending.session) && JSON.stringify(secrets) === fingerprint) {
+            secretsDisplaySession = pending.session;
+            secretsDisplayFingerprint = fingerprint;
+          }
+          secretsDisplayPending = null;
+        }
+      }, error => {
+        if (secretsDisplayPending === pending) {
+          secretsDisplaySession = null;
+          secretsDisplayFingerprint = null;
+          secretsDisplayPending = null;
+        }
+        throw error;
+      });
+      return pending.promise;
+    }
+
+    // Show usable local accounts first. The timeout applies only to this read,
+    // including clock readiness, response headers, and the complete JSON body.
     async function loadSecrets() {
-      const CACHE_KEY = '2fa-secrets-cache';
+      const sessionGeneration = secretSessionGeneration;
+      if (!isSecretSessionCurrent(sessionGeneration)) return;
+      const loadGeneration = beginSecretRead();
+      const isCurrentLoad = () => isSecretSessionCurrent(sessionGeneration) && loadGeneration === secretLoadGeneration;
+      let localAvailable = false;
+      let cachedHiddenCount = null;
+      if (!secretsReadInvalid) {
+        if ((secretsSnapshotSession === sessionGeneration || secrets.length > 0) && isUsableSecretsSnapshot(secrets)) {
+          localAvailable = true;
+          secretsSnapshotSession = sessionGeneration;
+        } else if (!secretsCacheWriteFailed) {
+          try {
+            // Web caches must retain every account accepted by the online read.
+            const raw = localStorage.getItem(SECRETS_CACHE_KEY);
+            const cached = parseOfflineSecretsCache(raw, Infinity);
+            if (cached && isUsableSecretsSnapshot(cached.data)) {
+              replaceSecretRecords(cached.data, { expectedSession: sessionGeneration, source: 'local', accessVerified: true,
+                hidden: { count: readCachedHiddenCount(raw), records: [] } });
+              secretsSnapshotSession = sessionGeneration;
+              localAvailable = true;
+              cachedHiddenCount = readCachedHiddenCount(raw);
+            }
+          } catch { /* Continue with the server when browser storage is unavailable. */ }
+        }
+      }
+      if (localAvailable) {
+        markSecretAccessVerified(sessionGeneration);
+        accountStore.setReadStatus({ state: 'ready' });
+      }
+      if (cachedHiddenCount !== null) announceHiddenSecrets(cachedHiddenCount, sessionGeneration);
+      const displaying = localAvailable ? renderLoadedSecretsIfChanged().catch(error => {
+        if (isCurrentLoad()) console.warn('显示本地账户失败:', error);
+      }) : Promise.resolve();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await displaying;
+        if (isCurrentLoad() && !localAvailable) showSecretsReadFailure('coreOfflineRead');
+        if (isCurrentLoad() && localAvailable) accountStore.setReadStatus({ state: 'ready', refreshState: 'idle' });
+        return false;
+      }
+      const controller = new AbortController();
+      let timedOut = false;
+      let timeoutId;
+      const deadline = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+          reject(new Error(t('coreReadTimeout')));
+        }, SECRETS_READ_TIMEOUT_MS);
+      });
       try {
-        const response = await authenticatedFetch('/api/secrets');
-
-        if (response.status === 401) {
-          handleUnauthorized();
-          return;
-        }
-
-        if (!response.ok) {
-          throw new Error('載入失敗: ' + response.statusText);
-        }
-
-        secrets = await response.json();
-
-        // 成功取得資料後，儲存到 localStorage 作為快取
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify({
-            data: secrets,
-            timestamp: Date.now()
-          }));
-        } catch (e) {
-          console.warn('快取資料失敗:', e);
-        }
-
-        await renderSecrets();
+        const reading = (async () => {
+          await ensureServerTimeSynchronized();
+          if (!isCurrentLoad() || controller.signal.aborted) return null;
+          const response = await authenticatedFetch('/api/secrets', { signal: controller.signal });
+          if (!isCurrentLoad() || controller.signal.aborted) return null;
+          if (response.status === 401 || response.status === 403) {
+            handleUnauthorized(sessionGeneration);
+            return null;
+          }
+          if (!response.ok) throw new Error(t('coreReadUnavailable'));
+          markSecretAccessVerified(sessionGeneration);
+          let loadedSecrets;
+          try { loadedSecrets = await response.json(); }
+          catch (error) {
+            if (error && error.name === 'SyntaxError' && !controller.signal.aborted) {
+              throw Object.assign(new Error(t('coreInvalidData')), { invalidData: true });
+            }
+            throw error;
+          }
+          if (!isCurrentLoad() || controller.signal.aborted) return null;
+          const usable = filterUsableServerSecrets(loadedSecrets);
+          if (!usable) {
+            throw Object.assign(new Error(t('coreInvalidData')), { invalidData: true });
+          }
+          return usable;
+        })();
+        const loaded = await Promise.race([reading, deadline]);
+        clearTimeout(timeoutId);
+        if (!isCurrentLoad() || timedOut || loaded === null) return;
+        if (!replaceSecretRecords(loaded.secrets, { expectedSession: sessionGeneration, expectedRead: loadGeneration,
+          source: 'server', accessVerified: true, hidden: { count: loaded.hiddenCount, records: loaded.hidden }, reason: 'server-read' })) return false;
+        secretsReadInvalid = false;
+        if (typeof syncLanguagePreferenceAfterAuth === 'function') void syncLanguagePreferenceAfterAuth();
+        announceHiddenSecrets(loaded.hiddenCount, sessionGeneration, loaded.hidden);
+        cacheSecretsLocally();
+        await renderLoadedSecretsIfChanged();
+        return true;
       } catch (error) {
-        console.error('載入金鑰失敗:', error);
-
-        // 嘗試從快取中讀取資料
-        try {
-          const cached = localStorage.getItem(CACHE_KEY);
-          if (cached) {
-            const { data, timestamp } = JSON.parse(cached);
-            secrets = data;
-
-            // 顯示快取資料
-            await renderSecrets();
-
-            // 提示使用者正在使用快取資料
-            const cacheTime = new Date(timestamp).toLocaleString('zh-TW');
-            showCenterToast('💾', '網路異常，顯示快取資料（' + cacheTime + '）');
-
-            console.log('使用快取資料，快取時間:', cacheTime);
-            return;
-          }
-        } catch (e) {
-          console.warn('讀取快取失敗:', e);
-        }
-
-        // 既沒有網路資料也沒有快取資料，顯示空狀態
-        document.getElementById('loading').style.display = 'none';
-        document.getElementById('emptyState').style.display = 'block';
-      }
-    }
-
-    // 渲染金鑰列表
-    async function renderSecrets() {
-      filteredSecrets = [...secrets];
-      const searchInput = document.getElementById('searchInput');
-      if (searchInput && searchInput.value.trim()) {
-        filterSecrets(searchInput.value);
-      } else {
-        await renderFilteredSecrets();
-      }
-    }
-
-    // 取得服務商顏色
-    function getServiceColor(serviceName) {
-      const colors = [
-        '#007bff', '#28a745', '#dc3545', '#ffc107', '#17a2b8',
-        '#6f42c1', '#e83e8c', '#fd7e14', '#20c997', '#6c757d',
-        '#343a40', '#007bff', '#28a745', '#dc3545', '#ffc107'
-      ];
-      
-      let hash = 0;
-      for (let i = 0; i < serviceName.length; i++) {
-        hash = serviceName.charCodeAt(i) + ((hash << 5) - hash);
-      }
-      
-      return colors[Math.abs(hash) % colors.length];
-    }
-
-    // 建立金鑰卡片
-    function createSecretCard(secret) {
-      const logoUrl = getServiceLogo(secret.name);
-      const isHOTP = secret.type && secret.type.toUpperCase() === 'HOTP';
-
-      return '<div class="secret-card" onclick="copyOTPFromCard(event, &quot;' + secret.id + '&quot;)" title="點選卡片複製驗證碼">' +
-        // TOTP 顯示進度條，HOTP 不顯示
-        (isHOTP ? '' :
-          '<div class="progress-top">' +
-            '<div class="progress-top-fill" id="progress-' + secret.id + '"></div>' +
-          '</div>'
-        ) +
-        '<div class="card-header">' +
-          '<div class="secret-info">' +
-            '<div class="service-icon">' +
-              (logoUrl ?
-                '<img src="' + logoUrl + '" alt="' + secret.name + '" style="width: 30px; height: 30px; object-fit: contain; border-radius: 6px;" onerror="this.style.display=&quot;none&quot;; this.nextElementSibling.style.display=&quot;block&quot;;">' +
-                '<span style="display: none;">' + secret.name.charAt(0).toUpperCase() + '</span>' :
-                '<span>' + secret.name.charAt(0).toUpperCase() + '</span>'
-              ) +
-            '</div>' +
-            '<div class="secret-text">' +
-            '<h3>' + secret.name + (isHOTP ? ' <span style="font-size: 11px; color: var(--text-tertiary); font-weight: 500;">[HOTP]</span>' : '') + '</h3>' +
-            (secret.account ? '<p>' + secret.account + '</p>' : '') +
-            (isHOTP ? '<p style="font-size: 11px; color: var(--text-tertiary); margin-top: 2px;">計數器: ' + (secret.counter || 0) + '</p>' : '') +
-            '</div>' +
-          '</div>' +
-          '<div class="card-menu" onclick="event.stopPropagation(); toggleCardMenu(&quot;' + secret.id + '&quot;)">' +
-            '<div class="menu-dots">⋮</div>' +
-            '<div class="card-menu-dropdown" id="menu-' + secret.id + '">' +
-              '<div class="menu-item" onclick="event.stopPropagation(); showQRCode(&quot;' + secret.id + '&quot;); closeAllCardMenus();">QR 碼</div>' +
-              '<div class="menu-item" onclick="event.stopPropagation(); copyOTPAuthURL(&quot;' + secret.id + '&quot;); closeAllCardMenus();">複製連結</div>' +
-              '<div class="menu-item" onclick="event.stopPropagation(); editSecret(&quot;' + secret.id + '&quot;); closeAllCardMenus();">編輯</div>' +
-              '<div class="menu-item menu-item-danger" onclick="event.stopPropagation(); deleteSecret(&quot;' + secret.id + '&quot;); closeAllCardMenus();">刪除</div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="otp-preview">' +
-          '<div class="otp-main">' +
-            '<div class="otp-code-container">' +
-              '<div class="otp-code" id="otp-' + secret.id + '" onclick="event.stopPropagation(); copyOTP(&quot;' + secret.id + '&quot;)" title="點選複製驗證碼">------</div>' +
-            '</div>' +
-            // HOTP 不顯示"下一個"驗證碼（因為不是時間基準）
-            (isHOTP ? '' :
-              '<div class="otp-next-container" onclick="event.stopPropagation(); copyNextOTP(&quot;' + secret.id + '&quot;)" title="點選複製下一個驗證碼">' +
-                '<div class="otp-next-label">下一個</div>' +
-                '<div class="otp-next-code" id="next-otp-' + secret.id + '">------</div>' +
-              '</div>'
-            ) +
-          '</div>' +
-        '</div>' +
-      '</div>';
-    }
-
-    // 渲染過濾後的金鑰列表
-    async function renderFilteredSecrets() {
-      const loading = document.getElementById('loading');
-      const secretsList = document.getElementById('secretsList');
-      const emptyState = document.getElementById('emptyState');
-
-      loading.style.display = 'none';
-
-      if (currentSearchQuery && filteredSecrets.length === 0) {
-        secretsList.style.display = 'none';
-        emptyState.innerHTML =
-          '<div class="icon">🔍</div>' +
-          '<h3>未找到匹配的金鑰</h3>' +
-          '<p>嘗試使用不同的關鍵字搜尋</p>' +
-          '<button style="margin-top: 15px; padding: 8px 16px; background: #3498db; color: white; border: none; border-radius: 6px; cursor: pointer;" onclick="clearSearch()">清除搜尋</button>';
-        emptyState.style.display = 'block';
-        return;
-      }
-
-      if (secrets.length === 0) {
-        secretsList.style.display = 'none';
-        emptyState.innerHTML =
-          '<div class="icon">🔑</div>' +
-          '<h3>還沒有金鑰</h3>' +
-          '<p>點選上方按鈕新增您的第一個2FA金鑰</p>' +
-          '<div style="margin-top: 20px; font-size: 12px; color: #95a5a6;">' +
-          '快捷鍵：Ctrl+D 除錯模式 | Ctrl+R 重新整理驗證碼<br>' +
-          '資料儲存：Cloudflare Workers KV' +
-          '</div>';
-        emptyState.style.display = 'block';
-        return;
-      }
-
-      emptyState.style.display = 'none';
-      secretsList.style.display = 'grid';
-
-      // 應用排序
-      const sortedSecrets = sortSecrets(filteredSecrets, currentSortType);
-
-      secretsList.innerHTML = sortedSecrets.map(secret => createSecretCard(secret)).join('');
-
-      // 🚀 效能最佳化：併發計算所有OTP
-      const perfStart = performance.now();
-
-      // 併發計算所有金鑰的OTP（等待全部完成）
-      await Promise.all(
-        sortedSecrets.map(secret => updateOTP(secret.id))
-      );
-
-      // 效能監控日誌
-      const perfEnd = performance.now();
-      const duration = (perfEnd - perfStart).toFixed(2);
-      console.log('[效能最佳化] ' + sortedSecrets.length + '個金鑰的OTP併發計算完成，耗時: ' + duration + 'ms');
-
-      // OTP計算完成後再啟動定時器
-      sortedSecrets.forEach(secret => {
-        startOTPInterval(secret.id);
-      });
-
-      Object.keys(otpIntervals).forEach(secretId => {
-        if (!filteredSecrets.find(s => s.id === secretId)) {
-          if (otpIntervals[secretId]) {
-            clearInterval(otpIntervals[secretId]);
-            delete otpIntervals[secretId];
-          }
-        }
-      });
-    }
-
-    // 從卡片點選複製OTP驗證碼
-    async function copyOTPFromCard(event, secretId) {
-      // 檢查點選的目標元素，避免在點選互動元素時觸發
-      const target = event.target;
-      const isInteractiveElement = target.closest('.card-menu') || 
-                                   target.closest('.otp-code') || 
-                                   target.closest('.otp-next-container') ||
-                                   target.closest('.secret-actions') ||
-                                   target.closest('.action-btn');
-      
-      // 如果點選的是互動元素，不執行復制
-      if (isInteractiveElement) {
-        return;
-      }
-      
-      // 執行復制操作
-      await copyOTP(secretId);
-    }
-
-    // 複製OTP驗證碼
-    async function copyOTP(secretId) {
-      // 關閉所有開啟的卡片選單
-      closeAllCardMenus();
-
-      const otpElement = document.getElementById('otp-' + secretId);
-      if (!otpElement) return;
-
-      const otpText = otpElement.textContent;
-      if (otpText === '------') return;
-
-      try {
-        await navigator.clipboard.writeText(otpText);
-        showOTPCopyFeedback(secretId);
-      } catch (err) {
-        const textArea = document.createElement('textarea');
-        textArea.value = otpText;
-        document.body.appendChild(textArea);
-        textArea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textArea);
-        showOTPCopyFeedback(secretId);
-      }
-    }
-
-    function showOTPCopyFeedback(secretId) {
-      const secret = secrets.find(s => s.id === secretId);
-      const serviceName = secret ? secret.name : '驗證碼';
-      
-      showCenterToast('✅', serviceName + ' 驗證碼已複製到剪貼簿');
-    }
-
-    async function copyNextOTP(secretId) {
-      // 關閉所有開啟的卡片選單
-      closeAllCardMenus();
-
-      const nextOtpElement = document.getElementById('next-otp-' + secretId);
-      if (!nextOtpElement) return;
-
-      const nextOtpText = nextOtpElement.textContent;
-      if (nextOtpText === '------') return;
-
-      try {
-        await navigator.clipboard.writeText(nextOtpText);
-        showNextOTPCopyFeedback(secretId);
-      } catch (err) {
-        const textArea = document.createElement('textarea');
-        textArea.value = nextOtpText;
-        document.body.appendChild(textArea);
-        textArea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textArea);
-        showNextOTPCopyFeedback(secretId);
-      }
-    }
-
-    function showNextOTPCopyFeedback(secretId) {
-      const secret = secrets.find(s => s.id === secretId);
-      const serviceName = secret ? secret.name : '驗證碼';
-
-      showCenterToast('⏭️', serviceName + ' 下一個驗證碼已複製到剪貼簿');
-    }
-
-    // 複製OTP連結（otpauth://格式）
-    async function copyOTPAuthURL(secretId) {
-      const secret = secrets.find(s => s.id === secretId);
-      if (!secret) {
-        showCenterToast('❌', '未找到金鑰');
-        return;
-      }
-
-      try {
-        // 建置標籤
-        const serviceName = secret.name.trim();
-        const accountName = secret.account ? secret.account.trim() : '';
-        let label;
-        if (accountName) {
-          label = encodeURIComponent(serviceName) + ':' + encodeURIComponent(accountName);
+        if (!isCurrentLoad()) return;
+        console.warn('读取账户未完成:', error);
+        if (error.invalidData) {
+          discardInvalidSecretsSnapshot();
+          showSecretsReadFailure('coreInvalidData');
+        } else if (!localAvailable) {
+          showSecretsReadFailure('coreConnectionFailed');
         } else {
-          label = encodeURIComponent(serviceName);
+          accountStore.setReadStatus({ state: 'ready', refreshState: 'error', errorKey: 'coreConnectionFailed' });
         }
-
-        // 根據類型建置不同的引數
-        const type = secret.type || 'TOTP';
-        let params;
-
-        switch (type.toUpperCase()) {
-          case 'HOTP':
-            params = new URLSearchParams({
-              secret: secret.secret.toUpperCase(),
-              issuer: serviceName,
-              algorithm: secret.algorithm || 'SHA1',
-              digits: (secret.digits || 6).toString(),
-              counter: (secret.counter || 0).toString()
-            });
-            break;
-          case 'TOTP':
-          default:
-            params = new URLSearchParams({
-              secret: secret.secret.toUpperCase(),
-              issuer: serviceName,
-              algorithm: secret.algorithm || 'SHA1',
-              digits: (secret.digits || 6).toString(),
-              period: (secret.period || 30).toString()
-            });
-            break;
-        }
-
-        // 根據類型選擇正確的scheme
-        const scheme = type.toUpperCase() === 'HOTP' ? 'hotp' : 'totp';
-        const otpauthURL = 'otpauth://' + scheme + '/' + label + '?' + params.toString();
-
-        // 複製到剪貼簿
-        await navigator.clipboard.writeText(otpauthURL);
-        showCenterToast('🔗', secret.name + ' 連結已複製到剪貼簿');
-      } catch (err) {
-        console.error('複製連結失敗:', err);
-        showCenterToast('❌', '複製連結失敗: ' + err.message);
+      } finally {
+        clearTimeout(timeoutId);
       }
     }
 
-    // 切換卡片選單
-    function toggleCardMenu(secretId) {
-      const dropdown = document.getElementById('menu-' + secretId);
-      if (!dropdown) return;
-      
-      document.querySelectorAll('.card-menu-dropdown').forEach(menu => {
-        if (menu.id !== 'menu-' + secretId) {
-          menu.classList.remove('show');
-        }
-      });
-      
-      dropdown.classList.toggle('show');
+    // Older imports could save blank names. Everything that names an account
+    // uses the label its card shows, without changing the saved data.
+    function getSecretDisplayName(secret) {
+      const name = secret && typeof secret.name === 'string' ? secret.name : '';
+      return name.trim() ? name : t('transferUnnamed');
     }
-    
-    function closeAllCardMenus() {
-      document.querySelectorAll('.card-menu-dropdown').forEach(menu => {
-        menu.classList.remove('show');
+
+    function copyHOTPAndAdvanceCounter(secretId) {
+      const sessionGeneration = secretSessionGeneration;
+      const operation = getAccountCommands().copyCurrent(secretId);
+      return operation.then(result => {
+        if (!isSecretSessionCurrent(sessionGeneration)) return false;
+        if (result.status === 'not-started' || result.reservation !== 'confirmed' ||
+            result.localCommit !== 'committed' || result.clipboard !== 'copied') return false;
+        showOTPCopyFeedback(secretId);
+        return true;
       });
     }
 
-    document.addEventListener('click', function(event) {
-      if (!event.target.closest('.card-menu')) {
-        document.querySelectorAll('.card-menu-dropdown').forEach(menu => {
-          menu.classList.remove('show');
-        });
+    function performHOTPCopyAndAdvance(secretId) {
+      return copyHOTPAndAdvanceCounter(secretId);
+    }
+
+    async function reserveHOTPCounter(snapshot, sessionGeneration = secretSessionGeneration) {
+      if (!isSecretSessionCurrent(sessionGeneration)) return;
+      const queuedSecret = secrets.find(item => String(item.id) === String(snapshot.id));
+      const queuedCounter = queuedSecret && queuedSecret.counter !== undefined
+        ? queuedSecret.counter
+        : 0;
+      if (
+        !matchesHOTPGenerationSnapshot(queuedSecret, snapshot) ||
+        queuedCounter !== snapshot.counter
+      ) {
+        throw new Error(t('coreHotpChanged'));
       }
-    });
 
+      const response = await authenticatedFetch(
+        '/api/secrets/' + encodeURIComponent(snapshot.id) + '/counter',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            expectedCounter: snapshot.counter,
+            expectedSecret: snapshot.secret,
+            expectedDigits: snapshot.digits,
+            expectedAlgorithm: snapshot.algorithm,
+            expectedNamespace: snapshot.hotpCounterNamespace
+          })
+        }
+      );
+      if (!isSecretSessionCurrent(sessionGeneration)) return;
+      if (response.status === 401 || response.status === 403) {
+        handleUnauthorized(sessionGeneration);
+        return;
+      }
+      const result = await response.json();
+      if (!isSecretSessionCurrent(sessionGeneration)) return;
 
-    // 編輯金鑰
-    function editSecret(id) {
-      const secret = secrets.find(s => s.id === id);
+      if (!response.ok) {
+        // Validation, missing resources, unsupported methods, conflicts and rate
+        // limits reject before a reservation. A timeout or 5xx can follow a write:
+        // only reconciliation may establish the current counter, never who wrote it.
+        const reservationRejected = [400, 404, 405, 409, 422, 429].includes(response.status);
+        throw Object.assign(new Error(result.message || result.error || t('coreHotpRejected')), { reservationRejected });
+      }
+
+      const queuedOffline = result.queued === true && result.offline === true;
+      if (queuedOffline) {
+        throw new Error(t('coreHotpAdvanceOffline'));
+      }
+      const responseSecret = result.data && result.data.secret;
+      if (
+        (!matchesHOTPGenerationSnapshot(responseSecret, snapshot) ||
+          responseSecret.counter !== snapshot.nextCounter)
+      ) {
+        throw new Error(t('coreHotpInvalidState'));
+      }
+
+      return responseSecret;
+    }
+
+    // 複製驗證器配置 URI（otpauth:// 格式，用於匯入驗證器）
+    async function copyOTPAuthURL(secretId) {
+      const session = secretSessionGeneration;
+      const secret = accountStore.getRecord(secretId);
+      if (!secret) {
+        showCenterToast('❌', t('coreKeyMissing'));
+        return { status: 'not-started', reason: 'account-missing' };
+      }
+      const result = await getAccountCommands().copyURI({ id: secretId, generation: accountStore.getAccountGeneration(secretId) });
+      if (isSecretSessionCurrent(session)) {
+        showCenterToast(result.clipboard === 'copied' ? '🔗' : '❌', result.clipboard === 'copied'
+          ? t('coreCopiedUriService', { name: getSecretDisplayName(secret) }) : t('coreCopyUriFailed'));
+      }
+      return result;
+    }
+
+    async function copyOTPPageURL(secretId) {
+      const session = secretSessionGeneration;
+      const secret = accountStore.getRecord(secretId);
+      if (!secret) {
+        showCenterToast('❌', t('coreKeyMissing'));
+        return { status: 'not-started', reason: 'account-missing' };
+      }
+      const result = await getAccountCommands().copyShareLink({ id: secretId, generation: accountStore.getAccountGeneration(secretId) });
+      if (isSecretSessionCurrent(session)) {
+        showCenterToast(result.clipboard === 'copied' ? '🔗' : '❌', result.clipboard === 'copied'
+          ? t('coreCopiedLinkService', { name: getSecretDisplayName(secret) }) : t('coreCopyLinkFailed'));
+      }
+      return result;
+    }
+
+    function isAccountCommandCurrent(guard) {
+      try { return !guard || typeof guard.isCurrent !== 'function' || guard.isCurrent() === true; }
+      catch { return false; }
+    }
+
+    function editSecret(id, guard = null) {
+      if (!isAccountCommandCurrent(guard)) return { status: 'rejected', reason: 'operation-invalidated' };
+      const secret = accountStore.getRecord(id);
       if (!secret) return;
-      
+      showSecretModal(() => { secretDialogCommandGuard = guard; fillSecretForm(id, secret); });
+    }
+
+    // Reopen an offline add/edit the server rejected. Saving it replaces the
+    // stopped queue entry, so its content is never lost to a cancellation.
+    function showQueuedSecretEditor(detail, guard = null) {
+      if (!isAccountCommandCurrent(guard)) return false;
+      if (!detail || typeof detail.id !== 'string' || !detail.data || typeof detail.data !== 'object') return false;
+      const targetId = detail.type === 'UPDATE' && typeof detail.targetId === 'string' && detail.targetId ? detail.targetId : null;
+      if (detail.type === 'UPDATE' ? !targetId : detail.type !== 'ADD') return false;
+      const data = detail.data;
+      const text = value => typeof value === 'string' ? value : '';
+      const secret = {
+        name: text(data.name),
+        account: text(data.account),
+        secret: text(data.secret),
+        type: text(data.type).toUpperCase() || 'TOTP',
+        digits: data.digits,
+        period: data.period,
+        algorithm: text(data.algorithm).toUpperCase() || 'SHA1',
+        counter: data.counter
+      };
+      // The server reported that the edited account was deleted meanwhile, so
+      // saving adds it as a new account instead of editing a missing one.
+      const targetMissing = detail.type === 'UPDATE' && detail.targetMissing === true;
+      showSecretModal(() => {
+        secretDialogCommandGuard = guard;
+        fillSecretForm(targetMissing ? null : targetId, secret);
+        secretDialogQueuedOperationId = detail.id;
+      });
+      if (targetMissing) showCenterToast('⚠️', t('coreQueuedTargetMissing'));
+      else if (detail.type === 'ADD' && detail.duplicateDiffers === true) showCenterToast('⚠️', t('offlineQueueDuplicateDiffers'));
+      else if (typeof detail.reason === 'string' && detail.reason) showCenterToast('⚠️', detail.reason);
+      return true;
+    }
+
+    // Show a stored value that a select does not offer (for example a 45-second
+    // period) instead of silently reading it back as the default. The option
+    // exists only while this dialog shows that record.
+    function selectSecretFormValue(field, value) {
+      const text = String(value);
+      if (field && field.options && ![...field.options].some(option => option.value === text)) {
+        const option = document.createElement('option');
+        option.value = text;
+        option.textContent = text;
+        option.setAttribute('data-temporary-value', 'true');
+        field.appendChild(option);
+      }
+      if (field) field.value = text;
+    }
+
+    function fillSecretForm(id, secret) {
       editingId = id;
-      document.getElementById('modalTitle').textContent = '編輯金鑰';
-      document.getElementById('submitBtn').textContent = '更新';
-      document.getElementById('secretId').value = id;
+      // The server keeps a period it no longer offers for new accounts when an
+      // edit submits it unchanged with the same type, like this form does.
+      const stored = id ? secrets.find(s => s.id === id) : null;
+      const storedPeriod = stored ? Number(stored.period || 30) : NaN;
+      secretDialogStoredParams = stored && Number.isSafeInteger(storedPeriod) && storedPeriod > 0
+        ? { type: String(stored.type || 'TOTP').toUpperCase(), period: storedPeriod }
+        : null;
+      document.getElementById('secretId').value = id || '';
       document.getElementById('secretName').value = secret.name;
       document.getElementById('secretService').value = secret.account || '';
       document.getElementById('secretKey').value = secret.secret;
-      
+
       // 填充高階引數
-      document.getElementById('secretType').value = secret.type || 'TOTP';
-      document.getElementById('secretDigits').value = secret.digits || 6;
-      document.getElementById('secretPeriod').value = secret.period || 30;
-      document.getElementById('secretAlgorithm').value = secret.algorithm || 'SHA1';
+      // Unlisted stored values stay visible; validation then decides whether
+      // they can be saved instead of the form quietly replacing them.
+      selectSecretFormValue(document.getElementById('secretType'), String(secret.type || 'TOTP').toUpperCase());
+      selectSecretFormValue(document.getElementById('secretDigits'), secret.digits || 6);
+      // HOTP ignores the period, and only HOTP accounts can carry an unusable one.
+      const period = Number(secret.period || 30);
+      selectSecretFormValue(document.getElementById('secretPeriod'), Number.isSafeInteger(period) && period > 0 ? period : 30);
+      selectSecretFormValue(document.getElementById('secretAlgorithm'),
+        String(secret.algorithm || 'SHA1').toUpperCase().replace('-', ''));
       document.getElementById('secretCounter').value = secret.counter || 0;
-      
+
       // 如果有非預設的高階引數，顯示進階選項
       const hasAdvancedOptions = (secret.type && secret.type !== 'TOTP') ||
-                                (secret.digits && secret.digits !== 6) || 
-                                (secret.period && secret.period !== 30) || 
+                                (secret.digits && secret.digits !== 6) ||
+                                (secret.period && secret.period !== 30) ||
                                 (secret.algorithm && secret.algorithm !== 'SHA1') ||
                                 (secret.counter && secret.counter !== 0);
-      
-      const checkbox = document.getElementById('showAdvanced');
-      if (hasAdvancedOptions) {
-        checkbox.checked = true;
-        toggleAdvancedOptions();
-      } else {
-        checkbox.checked = false;
-        toggleAdvancedOptions();
-      }
-      
-      const modal = document.getElementById('secretModal');
-      modal.style.display = 'flex';
-      setTimeout(() => modal.classList.add('show'), 10);
-      disableBodyScroll();
+
+      document.getElementById('showAdvanced').checked = Boolean(hasAdvancedOptions);
+      toggleAdvancedOptions();
     }
     
-    async function deleteSecret(id) {
-      const secret = secrets.find(s => s.id === id);
-      if (!secret) return;
+    async function deleteSecret(id, guard = null) {
+      const sessionGeneration = secretSessionGeneration;
+      if (!isSecretSessionCurrent(sessionGeneration)) return { status: 'session-invalidated' };
+      const secret = accountStore.getRecord(id);
+      if (!secret) return { status: 'rejected', reason: 'account-missing' };
+      const accountGeneration = accountStore.getAccountGeneration(id);
+      const invalidBeforeSend = () => !isSecretSessionCurrent(sessionGeneration)
+        ? { status: 'session-invalidated' }
+        : !isAccountCommandCurrent(guard) ? { status: 'rejected', reason: 'operation-invalidated' }
+        : accountStore.getAccountGeneration(id) !== accountGeneration ? { status: 'rejected', reason: 'account-changed' } : null;
+      const initiallyInvalid = invalidBeforeSend();
+      if (initiallyInvalid) return initiallyInvalid;
 
+      const displayName = getSecretDisplayName(secret);
       const confirmed = await showConfirmDialog({
-        title: '刪除金鑰',
-        message: '確定要刪除 "' + secret.name + '" 嗎？\\n該操作無法撤銷。',
-        confirmText: '刪除',
-        cancelText: '取消',
+        i18n: { title: 'deleteSecretTitle', message: 'deleteSecretConfirm', confirmText: 'delete', cancelText: 'cancel', params: { name: displayName } },
+        title: t('deleteSecretTitle'),
+        message: t('deleteSecretConfirm', { name: displayName }),
+        confirmText: t('delete'),
+        cancelText: t('cancel'),
         danger: true
       });
-      if (!confirmed) {
-        return;
-      }
+      const invalidAfterConfirmation = invalidBeforeSend();
+      if (invalidAfterConfirmation) return invalidAfterConfirmation;
+      if (!confirmed) return { status: 'cancelled' };
 
       // 🔒 刪除操作也使用佇列，避免與編輯操作產生競態條件
-      saveQueue = saveQueue.then(async () => {
+      saveQueue = queueSecretWrite('delete', id, sessionGeneration, async () => {
+        const invalid = invalidBeforeSend();
+        if (invalid) return invalid;
         try {
-          console.log('🗑️ [儲存佇列] 提交刪除請求:', secret.name);
+          console.log('🗑️ [保存队列] 提交删除请求:', secret.name);
 
-          const response = await authenticatedFetch('/api/secrets/' + id, {
+          // Ids may contain / % ? #; the server decodes the last path segment.
+          const response = await authenticatedFetch('/api/secrets/' + encodeURIComponent(id), {
             method: 'DELETE'
           });
+          if (!isSecretSessionCurrent(sessionGeneration)) return { status: 'session-invalidated' };
+          if (response.status === 401) {
+            handleUnauthorized(sessionGeneration);
+            return { status: 'session-invalidated' };
+          }
 
           if (response.ok) {
             const result = await response.json();
+            if (!isSecretSessionCurrent(sessionGeneration)) return { status: 'session-invalidated' };
 
-            // 檢查是否為離線排隊回應
+            // 檢查是否為離線排隊響應
             if (result.queued && result.offline) {
-              console.log('📥 [離線模式] 刪除操作已排隊，等待同步:', result.operationId);
-              showCenterToast('📥', result.message || '操作已儲存，網路恢復後自動同步');
+              console.log('📥 [离线模式] 删除操作已排队，等待同步:', result.operationId);
+              showCenterToast('📥', t('coreQueued'));
 
               // 離線模式下，暫時不更新本地狀態，等待同步完成後由 PWA 模組重新整理
-              return;
+              return { status: 'queued-offline' };
             }
 
-            // 正常線上回應，立即刪除本地資料
-            secrets = secrets.filter(s => s.id !== id);
-            await renderSecrets();
+            // 正常線上響應，立即刪除本地資料
+            const cached = commitSecretListChange(secrets.filter(s => String(s.id) !== String(id)), sessionGeneration);
+            await renderLoadedSecretsIfChanged();
+            if (!isSecretSessionCurrent(sessionGeneration)) return { status: 'session-invalidated' };
+            if (!cached) showCenterToast('⚠️', t('coreDeletedNoCache'));
 
-            if (otpIntervals[id]) {
-              clearInterval(otpIntervals[id]);
-              delete otpIntervals[id];
-            }
 
-            console.log('✅ [儲存佇列] 刪除成功:', secret.name);
+            console.log('✅ [保存队列] 删除成功:', secret.name);
+            return { status: 'committed' };
           } else {
-            showCenterToast('❌', '刪除失敗，請重試');
+            showCenterToast('❌', t('coreDeleteRetry'));
+            return { status: 'rejected', reason: 'server-rejected' };
           }
         } catch (error) {
-          console.error('❌ [儲存佇列] 刪除失敗:', error);
-          showCenterToast('❌', '刪除失敗：' + error.message);
+          if (!isSecretSessionCurrent(sessionGeneration)) return { status: 'session-invalidated' };
+          console.error('❌ [保存队列] 删除失败:', error);
+          showCenterToast('❌', t('coreDeleteFailed') + error.message);
+          return { status: 'rejected', reason: 'transport-unknown' };
         }
       }).catch(err => {
-        console.error('❌ [儲存佇列] 佇列執行錯誤:', err);
+        if (!isSecretSessionCurrent(sessionGeneration)) return { status: 'session-invalidated' };
+        console.error('❌ [保存队列] 队列执行错误:', err);
+        return { status: 'rejected', reason: 'queue-failed' };
       });
+      return saveQueue;
     }
     
     // QR 碼解析工具
@@ -633,8 +846,79 @@ export function getCoreCode() {
       showKeyGeneratorModal();
     }
     
+    // Mirror the server's addSecretSchema/validateBase32 rules. An offline save
+    // is only queued when the server will accept it after reconnecting.
+    function keepsStoredPeriod({ type, period }, stored) {
+      return Boolean(stored) && period === stored.period && String(type).toUpperCase() === stored.type;
+    }
+
+    function getSecretFormError({ name, secret, type, digits, period, algorithm, counter }, stored = null) {
+      if (!name || !secret) return { message: t('coreRequiredFields'), field: name ? 'secretKey' : 'secretName' };
+      if (name.length > 50) return { message: t('coreNameTooLong', { 0: name.length }), field: 'secretName' };
+      const compactSecret = secret.replace(/\\s/g, '');
+      if (!/^[A-Z2-7]+=*$/.test(compactSecret)) return { message: t('coreSecretInvalid'), field: 'secretKey' };
+      if (compactSecret.length < 8) return { message: t('coreSecretTooShort', { 0: compactSecret.length }), field: 'secretKey' };
+      if (!['TOTP', 'HOTP'].includes(String(type).toUpperCase())) return { message: t('coreTypeInvalid'), field: 'secretType' };
+      if (![6, 8].includes(digits)) return { message: t('coreDigitsInvalid'), field: 'secretDigits' };
+      if (![30, 60, 120].includes(period) && !keepsStoredPeriod({ type, period }, stored)) {
+        return { message: t('corePeriodInvalid'), field: 'secretPeriod' };
+      }
+      if (!['SHA1', 'SHA256', 'SHA512'].includes(String(algorithm).toUpperCase())) {
+        return { message: t('coreAlgorithmInvalid'), field: 'secretAlgorithm' };
+      }
+      if (!Number.isSafeInteger(counter) || counter < 0) return { message: t('coreCounterRange'), field: 'secretCounter' };
+      return null;
+    }
+
+    // A corrected queued change was saved or queued again; drop the stopped copy.
+    function replaceStoppedQueuedChange(submission) {
+      if (!submission.replacesOperationId || typeof discardReplacedOfflineQueueOperation !== 'function') return;
+      submission.replaced = true;
+      void discardReplacedOfflineQueueOperation(submission.replacesOperationId);
+    }
+
+    // Claim the stopped change this save replaces. Returns false when another
+    // tab is handling it; the dialog then stays open and nothing is saved, so
+    // the change is never applied twice.
+    async function claimStoppedQueuedChange(submission, ownsDialog) {
+      if (!submission.replacesOperationId || typeof claimOfflineQueueOperation !== 'function') return true;
+      const claim = await claimOfflineQueueOperation(submission.replacesOperationId);
+      submission.claimed = claim === 'claimed';
+      if (claim !== 'busy' && claim !== 'gone') return true;
+      const message = claim === 'busy' ? 'coreQueuedChangeBusy' : 'coreQueuedChangeGone';
+      // The stopped copy no longer exists; saving again submits an ordinary change.
+      const queuedOperationId = claim === 'gone' ? null : submission.replacesOperationId;
+      if (ownsDialog()) {
+        showCenterToast('⚠️', t(message));
+        if (secretDialogQueuedOperationId === submission.replacesOperationId) {
+          secretDialogQueuedOperationId = queuedOperationId;
+        }
+      } else if (isSecretSessionCurrent(submission.sessionGeneration)) {
+        if (!secretDialogOpen) {
+          // The dialog was closed while saving: reopen the correction instead
+          // of dropping it silently.
+          showSecretModal(() => {
+            fillSecretForm(submission.editingId, submission.data);
+            secretDialogQueuedOperationId = queuedOperationId;
+          });
+          showCenterToast('⚠️', t(message));
+        } else {
+          // Another dialog is open now and is left alone. A busy change can
+          // still be edited again from the queue; a handled one cannot.
+          showCenterToast('⚠️', t(claim === 'busy' ? 'coreQueuedChangeBusy' : 'coreQueuedCorrectionDiscarded'));
+        }
+      }
+      return false;
+    }
+
     async function handleSubmit(event) {
       event.preventDefault();
+      const sessionGeneration = secretSessionGeneration;
+      if (!isSecretSessionCurrent(sessionGeneration)) return;
+      if (!secretDialogOpen) return;
+      if (secretDialogSubmission) return secretDialogSubmission.promise;
+      const commandGuard = secretDialogCommandGuard;
+      if (!isAccountCommandCurrent(commandGuard)) return { status: 'rejected', reason: 'operation-invalidated' };
 
       const name = document.getElementById('secretName').value.trim();
       const account = document.getElementById('secretService').value.trim();
@@ -642,43 +926,72 @@ export function getCoreCode() {
 
       // 取得高階引數
       const type = document.getElementById('secretType').value || 'TOTP';
-      const digits = parseInt(document.getElementById('secretDigits').value) || 6;
-      const period = parseInt(document.getElementById('secretPeriod').value) || 30;
+      // Read the selected value as is; an unexpected value is reported by
+      // validation instead of being replaced with a default.
+      const numberField = (fieldId, fallback) => {
+        const value = document.getElementById(fieldId).value;
+        return value === '' ? fallback : Number(value);
+      };
+      const digits = numberField('secretDigits', 6);
+      let period = numberField('secretPeriod', 30);
+      const stored = editingId ? secretDialogStoredParams : null;
       const algorithm = document.getElementById('secretAlgorithm').value || 'SHA1';
-      const counter = parseInt(document.getElementById('secretCounter').value) || 0;
+      const counterValue = document.getElementById('secretCounter').value;
+      const enteredCounter = counterValue === '' ? 0 : Number(counterValue);
+      // TOTP ignores the hidden counter field; never let it reject the save.
+      const counter = type.toUpperCase() === 'HOTP' || (Number.isSafeInteger(enteredCounter) && enteredCounter >= 0)
+        ? enteredCounter : 0;
 
-      if (!name || !secret) {
-        showCenterToast('❌', '請填寫服務名稱和金鑰');
+      // HOTP does not use the period. An unlisted value left in the hidden field
+      // after switching an account to HOTP falls back to the default.
+      if (type.toUpperCase() === 'HOTP' && ![30, 60, 120].includes(period) && !keepsStoredPeriod({ type, period }, stored)) {
+        period = 30;
+      }
+
+      const invalid = getSecretFormError({ name, secret, type, digits, period, algorithm, counter }, stored);
+      if (invalid) {
+        // Keep the dialog open with the entered values, online or offline.
+        showCenterToast('❌', invalid.message);
+        const field = document.getElementById(invalid.field);
+        if (field && typeof field.focus === 'function') field.focus();
         return;
       }
 
       const submitBtn = document.getElementById('submitBtn');
-      const originalText = submitBtn.textContent;
-      submitBtn.textContent = '儲存中...';
+      // Capture the submitted record and form before joining the write queue.
+      // The user can close this dialog and edit another account while it waits.
+      const submission = {
+        sessionGeneration,
+        generation: secretDialogGeneration,
+        editingId,
+        replacesOperationId: secretDialogQueuedOperationId,
+        guard: commandGuard,
+        data: { name, account, secret, type, digits, period, algorithm, counter }
+      };
+      secretDialogSubmission = submission;
+      const ownsDialog = () => isSecretSessionCurrent(submission.sessionGeneration) && secretDialogOpen &&
+        secretDialogGeneration === submission.generation && secretDialogSubmission === submission;
+      syncSecretDialogTranslations();
       submitBtn.disabled = true;
 
       // 🔒 關鍵修復：使用佇列確保儲存操作序列執行，避免併發覆蓋
       // 當快速連續編輯多個金鑰時，後端的讀-修改-寫操作會產生race condition
       // 通過Promise鏈式呼叫，確保前一個儲存完成後再執行下一個
-      saveQueue = saveQueue.then(async () => {
+      saveQueue = queueSecretWrite(submission.editingId ? 'edit' : 'add', submission.editingId, submission.sessionGeneration, async () => {
+        if (!isSecretSessionCurrent(submission.sessionGeneration)) return;
         try {
+          if (!isAccountCommandCurrent(submission.guard)) return { status: 'rejected', reason: 'operation-invalidated' };
+          if (!(await claimStoppedQueuedChange(submission, ownsDialog))) return;
+          if (!isSecretSessionCurrent(submission.sessionGeneration)) return;
+          if (!isAccountCommandCurrent(submission.guard)) return { status: 'rejected', reason: 'operation-invalidated' };
           let response;
-          const data = {
-            name,
-            account: account,
-            secret,
-            type,
-            digits,
-            period,
-            algorithm,
-            counter
-          };
+          const data = submission.data;
 
-          const action = editingId ? '更新' : '新增';
-          console.log('🔄 [儲存佇列] 提交儲存請求:', action, name, { period, digits, algorithm });
+          const action = submission.editingId ? '更新' : '新增';
+          console.log('🔄 [保存队列] 提交保存请求:', action, name, { period, digits, algorithm });
 
-          if (editingId) {
-            response = await authenticatedFetch('/api/secrets/' + editingId, {
+          if (submission.editingId) {
+            response = await authenticatedFetch('/api/secrets/' + encodeURIComponent(submission.editingId), {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(data)
@@ -691,171 +1004,82 @@ export function getCoreCode() {
             });
           }
 
+          if (!isSecretSessionCurrent(submission.sessionGeneration)) return;
+          if (response.status === 401) {
+            handleUnauthorized(submission.sessionGeneration);
+            return;
+          }
           if (response.ok) {
             const result = await response.json();
+            if (!isSecretSessionCurrent(submission.sessionGeneration)) return;
 
-            // 檢查是否為離線排隊回應
+            // 檢查是否為離線排隊響應
             if (result.queued && result.offline) {
-              console.log('📥 [離線模式] 操作已排隊，等待同步:', result.operationId);
-              showCenterToast('📥', result.message || '操作已儲存，網路恢復後自動同步');
+              console.log('📥 [离线模式] 操作已排队，等待同步:', result.operationId);
+              replaceStoppedQueuedChange(submission);
+              if (ownsDialog()) showCenterToast('📥', t('coreQueued'));
 
               // 離線模式下，暫時不更新本地狀態，等待同步完成後由 PWA 模組重新整理
-              hideSecretModal();
+              if (ownsDialog()) hideSecretModal();
               return;
             }
 
-            // 正常線上回應，更新本地狀態
-            console.log('✅ [儲存佇列] 儲存成功:', result.data ? result.data.secret.name : result.name, '- period:', result.data ? result.data.secret.period : result.period);
+            // 正常線上響應，更新本地狀態
+            console.log('✅ [保存队列] 保存成功:', result.data ? result.data.secret.name : result.name, '- period:', result.data ? result.data.secret.period : result.period);
 
-            if (editingId) {
-              const index = secrets.findIndex(s => s.id === editingId);
-              if (index !== -1) {
-                secrets[index] = result.data ? result.data.secret : result;
-                console.log('✅ [本地更新] 金鑰已更新:', secrets[index].name, '- period:', secrets[index].period);
-              }
-            } else {
-              secrets.push(result.data ? result.data.secret : result);
+            const savedSecret = result.data ? result.data.secret : result;
+            if (!savedSecret || typeof savedSecret.id !== 'string' || !savedSecret.id ||
+                (submission.editingId && savedSecret.id !== submission.editingId)) {
+              throw new Error(t('coreSaveMismatch'));
             }
+            // A concurrent list response may already include a newly created
+            // account before the POST response reaches this page.
+            const cached = commitSecretListChange(secrets.some(item => item.id === savedSecret.id)
+              ? secrets.map(item => item.id === savedSecret.id ? savedSecret : item)
+              : [...secrets, savedSecret], submission.sessionGeneration);
+            replaceStoppedQueuedChange(submission);
 
-            await renderSecrets();
-            hideSecretModal();
+            await renderLoadedSecretsIfChanged();
+            if (!isSecretSessionCurrent(submission.sessionGeneration)) return;
+            if (ownsDialog()) {
+              if (!cached) showCenterToast('⚠️', t('coreSavedNoCache'));
+              hideSecretModal();
+            }
           } else {
             const error = await response.json();
-            const errorMessage = error.message || error.error || '儲存失敗，請重試';
-            showCenterToast('❌', errorMessage);
+            if (!isSecretSessionCurrent(submission.sessionGeneration)) return;
+            const errorMessage = error.message || error.error || t('coreSaveRetry');
+            if (ownsDialog()) showCenterToast('❌', errorMessage);
           }
         } catch (error) {
-          console.error('❌ [儲存佇列] 儲存失敗:', error);
-          showCenterToast('❌', '儲存失敗：' + error.message);
+          if (!isSecretSessionCurrent(submission.sessionGeneration)) return;
+          console.error('❌ [保存队列] 保存失败:', error);
+          if (ownsDialog()) showCenterToast('❌', t('coreSaveFailed') + error.message);
         } finally {
-          submitBtn.textContent = originalText;
-          submitBtn.disabled = false;
+          // Not saved: the stopped change stays available to this and other tabs.
+          if (submission.claimed && !submission.replaced && typeof releaseOfflineQueueOperation === 'function') {
+            void releaseOfflineQueueOperation(submission.replacesOperationId);
+          }
+          if (ownsDialog()) {
+            secretDialogSubmission = null;
+            syncSecretDialogTranslations();
+            submitBtn.disabled = false;
+          }
         }
       }).catch(err => {
+        if (!isSecretSessionCurrent(submission.sessionGeneration)) return;
         // 佇列執行失敗的最終兜底
-        console.error('❌ [儲存佇列] 佇列執行錯誤:', err);
-        submitBtn.textContent = originalText;
-        submitBtn.disabled = false;
+        console.error('❌ [保存队列] 队列执行错误:', err);
+        if (ownsDialog()) {
+          secretDialogSubmission = null;
+          syncSecretDialogTranslations();
+          submitBtn.disabled = false;
+        }
       });
+      submission.promise = saveQueue;
+      return saveQueue;
     }
 
 
-    // 鍵盤快捷鍵
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') {
-        hideSecretModal();
-        hideQRModal();
-        hideQRScanner();
-        hideImportModal();
-      }
-      
-      if (e.ctrlKey && e.key === 'd') {
-        e.preventDefault();
-        debugMode = !debugMode;
-        console.log('Debug mode ' + (debugMode ? 'enabled' : 'disabled'));
-        
-        const debugInfo = document.createElement('div');
-        debugInfo.style.cssText = 
-          'position: fixed;' +
-          'top: 20px;' +
-          'right: 20px;' +
-          'background: ' + (debugMode ? '#27ae60' : '#e74c3c') + ';' +
-          'color: white;' +
-          'padding: 10px 15px;' +
-          'border-radius: 6px;' +
-          'z-index: 9999;' +
-          'font-size: 14px;';
-        debugInfo.textContent = '除錯模式: ' + (debugMode ? '開啟' : '關閉');
-        document.body.appendChild(debugInfo);
-        
-        setTimeout(() => {
-          if (debugInfo.parentNode) {
-            debugInfo.parentNode.removeChild(debugInfo);
-          }
-        }, 2000);
-      }
-      
-      if (e.ctrlKey && e.key === 'r') {
-        e.preventDefault();
-        console.log('Manually refreshing all OTP codes');
-        secrets.forEach(secret => {
-          updateOTP(secret.id);
-        });
-        
-        const refreshInfo = document.createElement('div');
-        refreshInfo.style.cssText = 
-          'position: fixed;' +
-          'top: 20px;' +
-          'right: 20px;' +
-          'background: #3498db;' +
-          'color: white;' +
-          'padding: 10px 15px;' +
-          'border-radius: 6px;' +
-          'z-index: 9999;' +
-          'font-size: 14px;';
-        refreshInfo.textContent = '已手動重新整理所有驗證碼';
-        document.body.appendChild(refreshInfo);
-        
-        setTimeout(() => {
-          if (refreshInfo.parentNode) {
-            refreshInfo.parentNode.removeChild(refreshInfo);
-          }
-        }, 2000);
-      }
-    });
-
-    // 頁面解除安裝時清理定時器
-    window.addEventListener('beforeunload', function() {
-      Object.values(otpIntervals).forEach(interval => {
-        clearInterval(interval);
-      });
-    });
-
-    // 🛡️ 安全機制：定期檢查所有驗證碼是否需要更新
-    // 防止定時器失效導致驗證碼過期
-    // 每5秒檢查一次（不會影響效能）
-    setInterval(() => {
-      if (document.hidden) {
-        // 如果頁面在後臺，跳過檢查（節省資源）
-        return;
-      }
-
-      const currentTime = Math.floor(Date.now() / 1000);
-      
-      secrets.forEach(secret => {
-        // 只檢查TOTP類型
-        if (secret.type && secret.type.toUpperCase() === 'HOTP') {
-          return;
-        }
-
-        const otpElement = document.getElementById('otp-' + secret.id);
-        if (!otpElement) return;
-
-        // 檢查驗證碼是否為預設值（未初始化或更新失敗）
-        if (otpElement.textContent === '------') {
-          console.warn('⚠️  [安全檢查] 發現未初始化的驗證碼:', secret.name);
-          updateOTP(secret.id);
-          return;
-        }
-
-        // 檢查當前時間視窗，判斷驗證碼是否應該更新
-        const timeStep = secret.period || 30;
-        const currentWindow = Math.floor(currentTime / timeStep);
-        
-        // 在時間視窗剛切換時（前3秒），強制重新整理驗證碼
-        const secondsInWindow = currentTime % timeStep;
-        if (secondsInWindow <= 2) {
-          // 避免重複重新整理：檢查上次重新整理時間
-          const lastRefreshKey = 'lastRefresh-' + secret.id;
-          const lastRefreshWindow = window[lastRefreshKey];
-          
-          if (lastRefreshWindow !== currentWindow) {
-            console.log('🔄 [安全檢查] 時間視窗已切換，重新整理驗證碼:', secret.name, '視窗:', currentWindow);
-            updateOTP(secret.id);
-            window[lastRefreshKey] = currentWindow;
-          }
-        }
-      });
-    }, 5000); // 每5秒檢查一次
 `;
 }

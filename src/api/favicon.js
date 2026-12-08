@@ -8,7 +8,7 @@ import { createErrorResponse } from '../utils/response.js';
 import { getLogger } from '../utils/logger.js';
 
 /**
- * Favicon API 上游源設定
+ * Favicon API 上游源配置
  * 按優先順序排序，失敗時自動降級到下一個源
  *
  * 🌐 源選擇說明：
@@ -45,14 +45,14 @@ const FAVICON_SOURCES = [
  * @param {Request} request - HTTP 請求物件
  * @param {Object} env - 環境變數
  * @param {string} domain - 域名
- * @returns {Response} favicon 圖片回應
+ * @returns {Response} favicon 圖片響應
  */
 export async function handleFaviconProxy(request, env, domain) {
 	const logger = getLogger(env);
 
 	// 驗證域名格式
 	if (!domain || !isValidDomain(domain)) {
-		return createErrorResponse('無效域名', '請提供有效的域名', 400, request);
+		return createErrorResponse('无效域名', '请提供有效的域名', 400, request);
 	}
 
 	// 嘗試從多個源取得 favicon
@@ -61,7 +61,7 @@ export async function handleFaviconProxy(request, env, domain) {
 	for (const source of FAVICON_SOURCES) {
 		try {
 			const faviconUrl = source.url(domain);
-			logger.debug(`嘗試從 ${source.name} 取得 favicon`, { domain, url: faviconUrl });
+			logger.debug(`尝试从 ${source.name} 获取 favicon`, { domain, url: faviconUrl });
 
 			// 使用 AbortController 實現超時
 			const controller = new AbortController();
@@ -78,11 +78,11 @@ export async function handleFaviconProxy(request, env, domain) {
 
 				clearTimeout(timeoutId);
 
-				// 檢查回應狀態
+				// 檢查響應狀態
 				if (response.ok && response.headers.get('content-type')?.startsWith('image/')) {
-					logger.info(`成功從 ${source.name} 取得 favicon`, { domain });
+					logger.info(`成功从 ${source.name} 获取 favicon`, { domain });
 
-					// 克隆回應並新增快取頭
+					// 克隆響應並新增快取頭
 					return new Response(response.body, {
 						status: response.status,
 						statusText: response.statusText,
@@ -95,28 +95,28 @@ export async function handleFaviconProxy(request, env, domain) {
 					});
 				}
 
-				// 非圖片回應或錯誤狀態，嘗試下一個源
-				lastError = new Error(`${source.name} 返回非成功狀態: ${response.status}`);
-				logger.warn(`${source.name} 取得失敗`, { domain, status: response.status });
+				// 非圖片響應或錯誤狀態，嘗試下一個源
+				lastError = new Error(`${source.name} 返回非成功状态: ${response.status}`);
+				logger.warn(`${source.name} 获取失败`, { domain, status: response.status });
 			} catch (fetchError) {
 				clearTimeout(timeoutId);
 
 				if (fetchError.name === 'AbortError') {
-					lastError = new Error(`${source.name} 請求超時`);
-					logger.warn(`${source.name} 請求超時`, { domain, timeout: source.timeout });
+					lastError = new Error(`${source.name} 请求超时`);
+					logger.warn(`${source.name} 请求超时`, { domain, timeout: source.timeout });
 				} else {
 					lastError = fetchError;
-					logger.warn(`${source.name} 請求失敗`, { domain, error: fetchError.message });
+					logger.warn(`${source.name} 请求失败`, { domain, error: fetchError.message });
 				}
 			}
 		} catch (error) {
 			lastError = error;
-			logger.error(`${source.name} 處理失敗`, { domain, error: error.message });
+			logger.error(`${source.name} 处理失败`, { domain, error: error.message });
 		}
 	}
 
 	// 所有源都失敗，返回錯誤
-	logger.error('所有 favicon 源都失敗', { domain, lastError: lastError?.message });
+	logger.error('所有 favicon 源都失败', { domain, lastError: lastError?.message });
 
 	// 返回 404，但不返回錯誤 JSON（讓客戶端的 img onerror 處理）
 	return new Response('', {

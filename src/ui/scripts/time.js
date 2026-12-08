@@ -1,0 +1,375 @@
+/**
+ * Browser clock synchronization module.
+ * Keeps TOTP generation aligned with the Worker clock without sending secrets.
+ */
+import { getOfflineClockCode } from './offlineCache.js';
+
+/**
+ * Get the browser clock synchronization code.
+ * @returns {string} Clock synchronization JavaScript code
+ */
+export function getTimeCode() {
+	return `${getOfflineClockCode()}
+    // ========== Trusted clock synchronization ==========
+    const CLOCK_SYNC_STORAGE_KEY = '2fa-clock-sync-v1';
+    const CLOCK_SYNC_CACHE_VERSION = 2;
+    const CLOCK_SYNC_SAMPLE_COUNT = 3;
+    const CLOCK_SYNC_TIMEOUT_MS = 2500;
+    const CLOCK_SYNC_MAX_RTT_MS = 2000;
+    const CLOCK_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
+    const CLOCK_SYNC_SAMPLE_WALL_DRIFT_TOLERANCE_MS = 1000;
+    const CLOCK_SYNC_MIN_SERVER_TIME_MS = Date.UTC(2000, 0, 1);
+    const CLOCK_SYNC_MAX_SERVER_TIME_MS = Date.UTC(2100, 0, 1);
+
+    class TrustedClock {
+      constructor() {
+        this.status = 'local';
+        this.offsetMs = null;
+        this.syncedAtServerMs = null;
+        this.rttMs = null;
+        this.anchorServerMs = null;
+        this.anchorMonotonicMs = null;
+        this.anchorLocalWallMs = null;
+        this.localWallAtSyncMs = null;
+        this.monotonicEpochAtSyncMs = null;
+        this.generation = 0;
+        this.syncPromise = null;
+        this.syncAttemptId = 0;
+        this.activeSampleControllers = new Set();
+        this.started = false;
+        this.loadCachedOffset();
+      }
+
+      monotonicNow() {
+        return performance.now();
+      }
+
+      monotonicEpochNow() {
+        if (!Number.isFinite(performance.timeOrigin)) return null;
+        return performance.timeOrigin + this.monotonicNow();
+      }
+
+      now() {
+        if (Number.isFinite(this.anchorServerMs) && Number.isFinite(this.anchorMonotonicMs)) {
+          return this.anchorServerMs + (this.monotonicNow() - this.anchorMonotonicMs);
+        }
+        return Date.now();
+      }
+
+      establishAnchor(serverTimeMs, monotonicTimeMs = this.monotonicNow(), localWallTimeMs = Date.now()) {
+        this.anchorServerMs = serverTimeMs;
+        this.anchorMonotonicMs = monotonicTimeMs;
+        this.anchorLocalWallMs = localWallTimeMs;
+      }
+
+      isValidServerTime(value) {
+        return Number.isFinite(value) && value >= CLOCK_SYNC_MIN_SERVER_TIME_MS && value < CLOCK_SYNC_MAX_SERVER_TIME_MS;
+      }
+
+      loadCachedOffset() {
+        if (typeof localStorage === 'undefined') return;
+
+        try {
+          const raw = localStorage.getItem(CLOCK_SYNC_STORAGE_KEY);
+          if (!raw) return;
+
+          const wallNow = Date.now();
+          const cached = parseOfflineClockCache(raw, wallNow, this.monotonicEpochNow());
+          if (!cached) {
+            localStorage.removeItem(CLOCK_SYNC_STORAGE_KEY);
+            return;
+          }
+
+          this.offsetMs = cached.offsetMs;
+          this.syncedAtServerMs = cached.syncedAtServerMs;
+          this.rttMs = cached.rttMs;
+          this.localWallAtSyncMs = cached.localWallAtSyncMs;
+          this.monotonicEpochAtSyncMs = cached.monotonicEpochAtSyncMs;
+          this.establishAnchor(wallNow + cached.offsetMs);
+          this.status = 'cached';
+          this.generation += 1;
+        } catch (error) {
+          console.warn('读取时间校准缓存失败:', error);
+          try {
+            localStorage.removeItem(CLOCK_SYNC_STORAGE_KEY);
+          } catch {
+            // Storage may be unavailable in restricted browsing modes.
+          }
+        }
+      }
+
+      persistOffset() {
+        if (
+          typeof localStorage === 'undefined' ||
+          !Number.isFinite(this.offsetMs) ||
+          !this.isValidServerTime(this.syncedAtServerMs) ||
+          !this.isValidServerTime(this.localWallAtSyncMs) ||
+          !this.isValidServerTime(this.monotonicEpochAtSyncMs)
+        ) {
+          return;
+        }
+
+        try {
+          localStorage.setItem(CLOCK_SYNC_STORAGE_KEY, JSON.stringify({
+            version: CLOCK_SYNC_CACHE_VERSION,
+            offsetMs: this.offsetMs,
+            syncedAtServerMs: this.syncedAtServerMs,
+            rttMs: this.rttMs,
+            localWallAtSyncMs: this.localWallAtSyncMs,
+            monotonicEpochAtSyncMs: this.monotonicEpochAtSyncMs
+          }));
+        } catch (error) {
+          console.warn('保存时间校准缓存失败:', error);
+        }
+      }
+
+      async takeSample() {
+        const controller = new AbortController();
+        this.activeSampleControllers.add(controller);
+        const timeoutId = setTimeout(() => controller.abort(), CLOCK_SYNC_TIMEOUT_MS);
+        const wallStartMs = Date.now();
+        const monotonicStartMs = this.monotonicNow();
+
+        try {
+          const response = await fetch('/api/time', {
+            method: 'GET',
+            cache: 'no-store',
+            credentials: 'same-origin',
+            signal: controller.signal
+          });
+
+          if (!response.ok) {
+            throw new Error(t('clockHttpError', { status: response.status }));
+          }
+          const data = await response.json();
+          const monotonicEndMs = this.monotonicNow();
+          const wallEndMs = Date.now();
+          const rttMs = monotonicEndMs - monotonicStartMs;
+          const wallElapsedMs = wallEndMs - wallStartMs;
+
+          if (!Number.isFinite(rttMs) || rttMs < 0 || rttMs > CLOCK_SYNC_MAX_RTT_MS) {
+            throw new Error(t('clockLatencyError'));
+          }
+          if (
+            !Number.isFinite(wallElapsedMs) ||
+            wallElapsedMs < 0 ||
+            Math.abs(wallElapsedMs - rttMs) > CLOCK_SYNC_SAMPLE_WALL_DRIFT_TOLERANCE_MS
+          ) {
+            throw new Error(t('clockJumpError'));
+          }
+
+          if (!data || !this.isValidServerTime(data.serverTimeMs)) {
+            throw new Error(t('clockInvalidTime'));
+          }
+
+          const localMidpointMs = wallStartMs + rttMs / 2;
+          return {
+            rttMs,
+            offsetMs: data.serverTimeMs - localMidpointMs,
+            serverAtReceiveMs: data.serverTimeMs + rttMs / 2,
+            monotonicAtReceiveMs: monotonicEndMs,
+            localWallAtReceiveMs: wallEndMs
+          };
+        } finally {
+          clearTimeout(timeoutId);
+          this.activeSampleControllers.delete(controller);
+        }
+      }
+
+      abortActiveSamples() {
+        this.activeSampleControllers.forEach(controller => controller.abort());
+      }
+
+      isSampleCurrent(sample, wallNowMs, monotonicNowMs) {
+        const wallElapsedMs = wallNowMs - sample.localWallAtReceiveMs;
+        const monotonicElapsedMs = monotonicNowMs - sample.monotonicAtReceiveMs;
+        return (
+          Number.isFinite(wallElapsedMs) &&
+          Number.isFinite(monotonicElapsedMs) &&
+          monotonicElapsedMs >= 0 &&
+          Math.abs(wallElapsedMs - monotonicElapsedMs) <= CLOCK_SYNC_SAMPLE_WALL_DRIFT_TOLERANCE_MS
+        );
+      }
+
+      async performSync(attemptId) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          this.markSyncFailure();
+          return false;
+        }
+
+        const results = await Promise.allSettled(
+          Array.from({ length: CLOCK_SYNC_SAMPLE_COUNT }, () => this.takeSample())
+        );
+
+        if (attemptId !== this.syncAttemptId) return false;
+
+        const wallNowMs = Date.now();
+        const monotonicNowMs = this.monotonicNow();
+        const samples = results
+          .filter(result => result.status === 'fulfilled')
+          .map(result => result.value)
+          .filter(sample => this.isSampleCurrent(sample, wallNowMs, monotonicNowMs))
+          .sort((a, b) => a.rttMs - b.rttMs);
+
+        if (samples.length === 0) {
+          this.markSyncFailure();
+          return false;
+        }
+
+        const best = samples[0];
+        this.offsetMs = best.offsetMs;
+        this.rttMs = best.rttMs;
+        this.establishAnchor(best.serverAtReceiveMs, best.monotonicAtReceiveMs, best.localWallAtReceiveMs);
+        this.syncedAtServerMs = this.now();
+        this.localWallAtSyncMs = Date.now();
+        this.monotonicEpochAtSyncMs = this.monotonicEpochNow();
+        this.status = 'synced';
+        this.generation += 1;
+        this.persistOffset();
+        refreshTOTPsAfterClockChange();
+        notifyTrustedClockEnvironment('clock-synced');
+        return true;
+      }
+
+      markSyncFailure() {
+        this.status = Number.isFinite(this.offsetMs) ? 'cached' : 'local';
+        notifyTrustedClockEnvironment('clock-sync-failed');
+      }
+
+      hasClockDiscontinuity() {
+        if (!Number.isFinite(this.anchorLocalWallMs) || !Number.isFinite(this.anchorMonotonicMs)) return false;
+        const wallElapsedMs = Date.now() - this.anchorLocalWallMs;
+        const monotonicElapsedMs = this.monotonicNow() - this.anchorMonotonicMs;
+        return Math.abs(wallElapsedMs - monotonicElapsedMs) > CLOCK_SYNC_SAMPLE_WALL_DRIFT_TOLERANCE_MS;
+      }
+
+      recoverFromClockDiscontinuity() {
+        if (!this.hasClockDiscontinuity()) return false;
+
+        if (Number.isFinite(this.offsetMs)) {
+          this.establishAnchor(Date.now() + this.offsetMs);
+          this.status = 'cached';
+        } else {
+          this.anchorServerMs = null;
+          this.anchorMonotonicMs = null;
+          this.anchorLocalWallMs = null;
+          this.status = 'local';
+        }
+        this.generation += 1;
+        refreshTOTPsAfterClockChange();
+        notifyTrustedClockEnvironment('clock-discontinuity');
+        return true;
+      }
+
+      sync() {
+        if (this.syncPromise) return this.syncPromise;
+
+        const attemptId = ++this.syncAttemptId;
+        const task = this.performSync(attemptId).catch(error => {
+          if (attemptId !== this.syncAttemptId) return false;
+          console.warn('时间校准失败:', error);
+          this.markSyncFailure();
+          return false;
+        });
+
+        this.syncPromise = task.finally(() => {
+          this.syncPromise = null;
+        });
+        return this.syncPromise;
+      }
+
+      async ensureReady() {
+        if (this.status === 'cached') {
+          this.sync();
+          return true;
+        }
+        if (this.status === 'synced') return true;
+        return this.sync();
+      }
+
+      async handleResume() {
+        const interruptedSync = this.syncPromise;
+        this.recoverFromClockDiscontinuity();
+        if (interruptedSync) {
+          this.syncAttemptId += 1;
+          this.abortActiveSamples();
+          await interruptedSync;
+        }
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          this.markSyncFailure();
+          return false;
+        }
+        return this.sync();
+      }
+
+      start() {
+        if (this.started) return;
+        this.started = true;
+
+        if (typeof window !== 'undefined') {
+          window.addEventListener('online', () => this.handleResume());
+          window.addEventListener('offline', () => this.markSyncFailure());
+          window.addEventListener('pageshow', event => {
+            if (event.persisted) this.handleResume();
+          });
+          window.setInterval(() => {
+            const isVisible = typeof document === 'undefined' || !document.hidden;
+            const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+            if (isVisible && isOnline) this.sync();
+          }, CLOCK_SYNC_INTERVAL_MS);
+        }
+
+        if (typeof document !== 'undefined') {
+          document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) this.handleResume();
+          });
+        }
+
+        this.sync();
+      }
+    }
+
+    const trustedClock = new TrustedClock();
+
+    function getCorrectedNowMs() {
+      return trustedClock.now();
+    }
+
+    function getTrustedClockGeneration() {
+      return trustedClock.generation;
+    }
+
+    function getTrustedMonotonicNowMs() {
+      return trustedClock.monotonicNow();
+    }
+
+    function initializeTrustedClock() {
+      trustedClock.start();
+    }
+
+    function ensureServerTimeSynchronized() {
+      return trustedClock.ensureReady();
+    }
+
+    function syncServerTime() {
+      return trustedClock.sync();
+    }
+
+    // Initial cached state is read by runtime construction. Subsequent clock
+    // transitions must also reach subscribers when there are no OTP commits.
+    function notifyTrustedClockEnvironment(reason) {
+      try {
+        if (typeof notifyThemeRuntimeEnvironment === 'function') notifyThemeRuntimeEnvironment(reason);
+      } catch (error) {
+        console.warn('时间状态通知失败:', error);
+      }
+    }
+
+    function refreshTOTPsAfterClockChange() {
+      if (typeof clearAllOTPAnimations === 'function') clearAllOTPAnimations();
+      if (typeof getOtpEngine === 'function') return getOtpEngine().clockChanged();
+    }
+
+`;
+}

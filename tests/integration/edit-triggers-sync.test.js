@@ -1,7 +1,7 @@
 /**
  * Verify that editing a secret triggers remote-sync fan-out (WebDAV/S3/OneDrive/Google Drive).
  * This test exists to guard the behavior requested in the bug report:
- *   "編輯金鑰中的帳戶名稱時，WebDAV/S3/OneDrive/GoogleDrive 也要同步觸發"
+ *   "编辑密钥中的账户名称时，WebDAV/S3/OneDrive/GoogleDrive 也要同步触发"
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -34,7 +34,7 @@ vi.mock('../../src/utils/s3.js', () => s3Mock);
 vi.mock('../../src/utils/onedrive.js', () => onedriveMock);
 vi.mock('../../src/utils/gdrive.js', () => gdriveMock);
 
-const { BackupManager, triggerBackup } = await import('../../src/utils/backup.js');
+const { BackupManager } = await import('../../src/utils/backup.js');
 const { saveSecretsToKV } = await import('../../src/api/secrets/shared.js');
 
 function createEnv() {

@@ -1,11 +1,10 @@
 /**
  * 錯誤監控和追蹤系統
- * 支援 Sentry 整合、自定義錯誤追蹤、效能監控
+ * 自定義錯誤追蹤、效能監控
  */
 
-/* global Sentry */
-
 import { getLogger } from './logger.js';
+import { APP_VERSION } from './version.js';
 
 /**
  * 錯誤嚴重程度級別
@@ -19,35 +18,20 @@ export const ErrorSeverity = {
 };
 
 /**
- * 監控設定類
+ * 監控配置類
  */
 class MonitoringConfig {
 	constructor(options = {}) {
-		// Sentry 設定
-		this.sentryDsn = options.sentryDsn || null;
-		this.sentryEnabled = options.sentryEnabled && this.sentryDsn;
-		this.sentryEnvironment = options.sentryEnvironment || 'production';
-		this.sentryRelease = options.sentryRelease || null;
-
-		// 取樣率設定
-		this.errorSampleRate = options.errorSampleRate || 1.0; // 100% 錯誤取樣
-		this.traceSampleRate = options.traceSampleRate || 0.1; // 10% 效能追蹤
-
-		// 效能監控設定
+		// 效能監控配置
 		this.enablePerformanceMonitoring = options.enablePerformanceMonitoring !== false;
-		this.slowRequestThreshold = options.slowRequestThreshold || 3000; // 3秒
+		// 顯式校驗數值：既保留合法的 0（耗時 > 0ms 的請求均視為慢請求），又讓 NaN / 負數 / 非數字回退預設值
+		this.slowRequestThreshold =
+			Number.isFinite(options.slowRequestThreshold) && options.slowRequestThreshold >= 0 ? options.slowRequestThreshold : 3000; // 3秒
 
-		// 自定義設定
+		// 自定義配置
 		this.environment = options.environment || 'production';
 		this.serviceName = options.serviceName || '2fa';
-		this.version = options.version || '1.5.0';
-	}
-
-	/**
-	 * 是否應該取樣（基於取樣率）
-	 */
-	shouldSample(rate = 1.0) {
-		return Math.random() < rate;
+		this.version = options.version || APP_VERSION;
 	}
 }
 
@@ -55,68 +39,9 @@ class MonitoringConfig {
  * 錯誤監控類
  */
 class ErrorMonitor {
-	constructor(config) {
+	constructor(config, env = null) {
 		this.config = config;
-		this.logger = getLogger();
-		this.sentryInitialized = false;
-	}
-
-	/**
-	 * 初始化 Sentry（如果設定）
-	 */
-	async initSentry() {
-		if (!this.config.sentryEnabled || this.sentryInitialized) {
-			return;
-		}
-
-		try {
-			// Sentry for Cloudflare Workers 初始化
-			// 注意：需要安裝 @sentry/cloudflare-workers
-			if (typeof Sentry !== 'undefined') {
-				Sentry.init({
-					dsn: this.config.sentryDsn,
-					environment: this.config.sentryEnvironment,
-					release: this.config.sentryRelease,
-					tracesSampleRate: this.config.traceSampleRate,
-					beforeSend: (event) => this._beforeSendSentry(event),
-				});
-
-				this.sentryInitialized = true;
-				this.logger.info('✅ Sentry initialized', {
-					environment: this.config.sentryEnvironment,
-					release: this.config.sentryRelease,
-				});
-			} else {
-				this.logger.warn('⚠️ Sentry SDK not loaded');
-			}
-		} catch (error) {
-			this.logger.error('Failed to initialize Sentry', {}, error);
-		}
-	}
-
-	/**
-	 * Sentry beforeSend 鉤子（過濾敏感資訊）
-	 * @private
-	 */
-	_beforeSendSentry(event) {
-		// 移除敏感資料
-		if (event.request) {
-			if (event.request.headers) {
-				delete event.request.headers['authorization'];
-				delete event.request.headers['cookie'];
-				delete event.request.headers['x-api-key'];
-			}
-			if (event.request.cookies) {
-				event.request.cookies = {};
-			}
-		}
-
-		// 取樣檢查
-		if (!this.config.shouldSample(this.config.errorSampleRate)) {
-			return null; // 丟棄此事件
-		}
-
-		return event;
+		this.logger = getLogger(env);
 	}
 
 	/**
@@ -134,25 +59,6 @@ class ErrorMonitor {
 			},
 			error,
 		);
-
-		// 傳送到 Sentry
-		if (this.config.sentryEnabled && this.sentryInitialized) {
-			try {
-				if (typeof Sentry !== 'undefined') {
-					Sentry.captureException(error, {
-						level: severity,
-						tags: {
-							service: this.config.serviceName,
-							version: this.config.version,
-							environment: this.config.environment,
-						},
-						extra: context,
-					});
-				}
-			} catch (sentryError) {
-				this.logger.warn('Failed to send error to Sentry', {}, sentryError);
-			}
-		}
 
 		return {
 			errorId: this._generateErrorId(),
@@ -176,23 +82,6 @@ class ErrorMonitor {
 			level,
 			...context,
 		});
-
-		if (this.config.sentryEnabled && this.sentryInitialized) {
-			try {
-				if (typeof Sentry !== 'undefined') {
-					Sentry.captureMessage(message, {
-						level,
-						tags: {
-							service: this.config.serviceName,
-							version: this.config.version,
-						},
-						extra: context,
-					});
-				}
-			} catch (error) {
-				this.logger.warn('Failed to send message to Sentry', {}, error);
-			}
-		}
 	}
 
 	/**
@@ -212,55 +101,6 @@ class ErrorMonitor {
 			category,
 			...data,
 		});
-
-		if (this.config.sentryEnabled && this.sentryInitialized) {
-			try {
-				if (typeof Sentry !== 'undefined') {
-					Sentry.addBreadcrumb({
-						message,
-						category,
-						data,
-						timestamp: Date.now() / 1000,
-					});
-				}
-			} catch {
-				// 靜默失敗
-			}
-		}
-	}
-
-	/**
-	 * 設定使用者上下文
-	 */
-	setUser(userId, email = null, username = null) {
-		if (this.config.sentryEnabled && this.sentryInitialized) {
-			try {
-				if (typeof Sentry !== 'undefined') {
-					Sentry.setUser({
-						id: userId,
-						email,
-						username,
-					});
-				}
-			} catch {
-				// 靜默失敗
-			}
-		}
-	}
-
-	/**
-	 * 清除使用者上下文
-	 */
-	clearUser() {
-		if (this.config.sentryEnabled && this.sentryInitialized) {
-			try {
-				if (typeof Sentry !== 'undefined') {
-					Sentry.setUser(null);
-				}
-			} catch {
-				// 靜默失敗
-			}
-		}
 	}
 }
 
@@ -268,9 +108,9 @@ class ErrorMonitor {
  * 效能監控類
  */
 class PerformanceMonitor {
-	constructor(config) {
+	constructor(config, env = null) {
 		this.config = config;
-		this.logger = getLogger();
+		this.logger = getLogger(env);
 		this.metrics = new Map();
 	}
 
@@ -399,11 +239,11 @@ class PerformanceMonitor {
  * 統一的監控管理器
  */
 class MonitoringManager {
-	constructor(config) {
+	constructor(config, env = null) {
 		this.config = config;
-		this.errorMonitor = new ErrorMonitor(config);
-		this.performanceMonitor = new PerformanceMonitor(config);
-		this.logger = getLogger();
+		this.errorMonitor = new ErrorMonitor(config, env);
+		this.performanceMonitor = new PerformanceMonitor(config, env);
+		this.logger = getLogger(env);
 	}
 
 	/**
@@ -411,14 +251,9 @@ class MonitoringManager {
 	 */
 	async initialize() {
 		this.logger.info('🚀 Initializing monitoring system', {
-			sentryEnabled: this.config.sentryEnabled,
 			performanceEnabled: this.config.enablePerformanceMonitoring,
 			environment: this.config.environment,
 		});
-
-		if (this.config.sentryEnabled) {
-			await this.errorMonitor.initSentry();
-		}
 	}
 
 	/**
@@ -482,40 +317,52 @@ class MonitoringManager {
 }
 
 /**
- * 預設監控例項
+ * 預設監控實例
  */
 let defaultMonitoring = null;
+let defaultMonitoringConfigured = false; // 單例是否已用執行時 env 完成配置
 
 /**
- * 取得預設監控例項
+ * 根據環境變數解析監控配置
+ * @private
+ */
+function resolveMonitoringOptions(env) {
+	return {
+		enablePerformanceMonitoring: env?.ENABLE_PERFORMANCE_MONITORING !== 'false',
+		slowRequestThreshold: parseInt(env?.SLOW_REQUEST_THRESHOLD ?? '3000'),
+		environment: env?.ENVIRONMENT || 'production',
+		serviceName: '2fa',
+		version: env?.VERSION || APP_VERSION,
+	};
+}
+
+/**
+ * 取得預設監控實例
+ *
+ * 與 getLogger 同理：單例可能先被無 env 的快捷方法呼叫建立，
+ * 因此首次攜帶 env 的呼叫會就地更新 config，
+ * 保證已持有該 config 引用的 ErrorMonitor / PerformanceMonitor 同樣生效。
  */
 export function getMonitoring(env = null) {
 	if (!defaultMonitoring) {
-		const config = new MonitoringConfig({
-			sentryDsn: env?.SENTRY_DSN || null,
-			sentryEnabled: !!env?.SENTRY_DSN,
-			sentryEnvironment: env?.ENVIRONMENT || 'production',
-			sentryRelease: env?.VERSION || '1.5.0',
-			errorSampleRate: parseFloat(env?.ERROR_SAMPLE_RATE || '1.0'),
-			traceSampleRate: parseFloat(env?.TRACE_SAMPLE_RATE || '0.1'),
-			enablePerformanceMonitoring: env?.ENABLE_PERFORMANCE_MONITORING !== 'false',
-			slowRequestThreshold: parseInt(env?.SLOW_REQUEST_THRESHOLD || '3000'),
-			environment: env?.ENVIRONMENT || 'production',
-			serviceName: '2fa',
-			version: env?.VERSION || '1.5.0',
-		});
-
-		defaultMonitoring = new MonitoringManager(config);
+		defaultMonitoring = new MonitoringManager(new MonitoringConfig(resolveMonitoringOptions(env)), env);
+		defaultMonitoringConfigured = Boolean(env);
+	} else if (env && !defaultMonitoringConfigured) {
+		Object.assign(defaultMonitoring.config, new MonitoringConfig(resolveMonitoringOptions(env)));
+		// 內部監控器持有的 logger 也可能是無 env 建立的單例，一併觸發其配置更新
+		getLogger(env);
+		defaultMonitoringConfigured = true;
 	}
 
 	return defaultMonitoring;
 }
 
 /**
- * 重置預設監控例項（主要用於測試）
+ * 重置預設監控實例（主要用於測試）
  */
 export function resetMonitoring() {
 	defaultMonitoring = null;
+	defaultMonitoringConfigured = false;
 }
 
 /**
@@ -537,7 +384,7 @@ export const monitoring = {
 	},
 
 	/**
-	 * 新增麵包屑
+	 * 添加面包屑
 	 */
 	addBreadcrumb: (message, category, data) => {
 		return getMonitoring().getErrorMonitor().addBreadcrumb(message, category, data);
@@ -566,7 +413,7 @@ export const monitoring = {
 };
 
 /**
- * 匯出類和設定
+ * 匯出類和配置
  */
 export { MonitoringConfig, MonitoringManager, ErrorMonitor, PerformanceMonitor };
 
@@ -592,7 +439,7 @@ export { MonitoringConfig, MonitoringManager, ErrorMonitor, PerformanceMonitor }
  * // ... 執行查詢 ...
  * monitoring.getPerformanceMonitor().endTrace(traceId, { rows: 10 });
  *
- * // 麵包屑
+ * // 面包屑
  * monitoring.getErrorMonitor().addBreadcrumb('User clicked button', 'user-action', {
  *   buttonId: 'add-secret'
  * });

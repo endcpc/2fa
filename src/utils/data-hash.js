@@ -72,7 +72,7 @@ export async function generateDataHash(secrets, env = null) {
 			type: item.type,
 			secretLength: item.secret?.length || 0,
 		}));
-		logger.debug('雜湊計算資料樣本', { sampleData });
+		logger.debug('哈希计算数据样本', { sampleData });
 	}
 
 	const encoder = new TextEncoder();
@@ -82,7 +82,7 @@ export async function generateDataHash(secrets, env = null) {
 	const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 
 	if (logger) {
-		logger.debug('SHA-256 雜湊生成', {
+		logger.debug('SHA-256 哈希生成', {
 			hashPreview: `${hashHex.substring(0, 16)}...`,
 			secretCount: secrets.length,
 		});
@@ -108,7 +108,7 @@ export async function getPendingDataHash(env) {
 	try {
 		return parsePendingDataHashPayload(await env.SECRETS_KV.get(PENDING_BACKUP_HASH_KEY, 'text'));
 	} catch (error) {
-		getLogger(env).warn('讀取待完成資料雜湊失敗', {}, error);
+		getLogger(env).warn('读取待完成数据哈希失败', {}, error);
 		return null;
 	}
 }
@@ -119,13 +119,13 @@ export async function stageDataHash(env, secrets) {
 	try {
 		const hash = await generateDataHash(secrets, env);
 		await env.SECRETS_KV.put(PENDING_BACKUP_HASH_KEY, buildPendingDataHashPayload(hash));
-		logger.info('待完成資料雜湊已儲存', {
+		logger.info('待完成数据哈希已保存', {
 			hashPreview: `${hash.substring(0, 16)}...`,
 			secretCount: secrets.length,
 		});
 		return hash;
 	} catch (error) {
-		logger.error('儲存待完成資料雜湊失敗', {}, error);
+		logger.error('保存待完成数据哈希失败', {}, error);
 		return null;
 	}
 }
@@ -140,10 +140,10 @@ export async function clearPendingDataHash(env, options = {}) {
 	try {
 		await env.SECRETS_KV.delete(PENDING_BACKUP_HASH_KEY);
 		if (options.silent !== true) {
-			logger.debug('待完成資料雜湊已清理');
+			logger.debug('待完成数据哈希已清理');
 		}
 	} catch (error) {
-		logger.warn('清理待完成資料雜湊失敗', {}, error);
+		logger.warn('清理待完成数据哈希失败', {}, error);
 	}
 }
 
@@ -153,7 +153,7 @@ export async function saveDataHash(env, secrets, options = {}) {
 	const reason = typeof options.reason === 'string' ? options.reason : null;
 
 	if (skippedInvalidCount > 0) {
-		logger.warn('備份不完整，保留現有資料雜湊', {
+		logger.warn('备份不完整，保留现有数据哈希', {
 			reason,
 			skippedInvalidCount,
 			secretCount: secrets.length,
@@ -175,18 +175,18 @@ export async function saveDataHash(env, secrets, options = {}) {
 		if (!pendingHashEntry?.hash || pendingHashEntry.hash === hash || pendingSupersededByBackup) {
 			await clearPendingDataHash(env, { silent: true });
 		} else {
-			logger.debug('保留更新後的待完成資料雜湊', {
+			logger.debug('保留更新后的待完成数据哈希', {
 				hashPreview: `${hash.substring(0, 16)}...`,
 				pendingHashPreview: `${pendingHashEntry.hash.substring(0, 16)}...`,
 			});
 		}
-		logger.info('資料雜湊值已儲存', {
+		logger.info('数据哈希值已保存', {
 			hashPreview: `${hash.substring(0, 16)}...`,
 			secretCount: secrets.length,
 		});
 		return true;
 	} catch (error) {
-		logger.error('儲存資料雜湊值失敗', {}, error);
+		logger.error('保存数据哈希值失败', {}, error);
 		return false;
 	}
 }

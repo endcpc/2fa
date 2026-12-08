@@ -1,5 +1,5 @@
 /**
- * 建置釋出版本的單檔案 Worker
+ * 構建釋出版本的單檔案 Worker
  *
  * 這個指令碼將所有模組打包成單個 JS 檔案，方便使用者直接部署到 Cloudflare Workers
  *
@@ -7,24 +7,24 @@
  * node scripts/build-release.js [--minify] [--output=dist/worker.js]
  */
 
-import { build } from 'esbuild';
+import { buildRuntime } from './build-runtime.js';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
-import { join, dirname } from 'path';
+import { join, dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const rootDir = join(__dirname, '..');
 
-// 解析命令列引數
+// 解析命令列引數（--output 可以是相對倉庫根目錄的路徑或絕對路徑）
 const args = process.argv.slice(2);
 const shouldMinify = args.includes('--minify');
 const outputArg = args.find(arg => arg.startsWith('--output='));
 const outputPath = outputArg
-  ? join(rootDir, outputArg.split('=')[1])
+  ? resolve(rootDir, outputArg.slice('--output='.length))
   : join(rootDir, 'dist', 'worker.js');
 
-console.log('🚀 開始建置 Release 版本...\n');
+console.log('🚀 开始构建 Release 版本...\n');
 
 async function buildRelease() {
   try {
@@ -39,30 +39,23 @@ async function buildRelease() {
       readFileSync(join(rootDir, 'package.json'), 'utf-8')
     );
 
-    // 生成版本資訊
+    // 生成版本信息
     const buildDate = new Date().toISOString();
     const version = packageJson.version;
-    const serviceWorkerVersion = `v${version}-${buildDate.replace(/[^\d]/g, '').slice(0, 14)}`;
 
-    console.log('📦 專案資訊：');
-    console.log(`   名稱: ${packageJson.name}`);
+
+    console.log('📦 项目信息：');
+    console.log(`   名称: ${packageJson.name}`);
     console.log(`   版本: ${version}`);
-    console.log(`   建置時間: ${buildDate}\n`);
+    console.log(`   构建时间: ${buildDate}\n`);
 
-    // 使用 esbuild 打包
-    console.log('⚙️  正在打包模組...');
-    const result = await build({
-      entryPoints: [join(rootDir, 'src', 'worker.js')],
-      bundle: true,
-      format: 'esm',
-      target: 'es2022',
-      platform: 'neutral',
-      mainFields: ['browser', 'module', 'main'],
-      outfile: outputPath,
-      minify: shouldMinify,
-      sourcemap: false,
-      banner: {
-        js: `/**
+    // The shared builder embeds globalThis.__BUILD_SW_VERSION__ and resolves
+    // mainFields: ['browser', 'module', 'main'] for every supported entry point.
+    const runtime = await buildRuntime({ rootDir, minify: shouldMinify });
+    const serviceWorkerVersion = runtime.buildId;
+    // The banner goes outside the hashed bundle, so the build identity does not
+    // change. scripts/publish-release.js checks its @version against the tag.
+    const banner = `/**
  * 2FA Manager - Cloudflare Worker (Release Build)
  *
  * @name ${packageJson.name}
@@ -74,25 +67,17 @@ async function buildRelease() {
  * This is a bundled release version for easy deployment.
  * For source code, visit: https://github.com/wuzf/2fa
  */
-`,
-      },
-      define: {
-        'process.env.VERSION': JSON.stringify(version),
-        'process.env.BUILD_DATE': JSON.stringify(buildDate),
-        'globalThis.__BUILD_SW_VERSION__': JSON.stringify(serviceWorkerVersion),
-      },
-      external: [],
-      logLevel: 'info',
-    });
+`;
+    writeFileSync(outputPath, banner + runtime.code, 'utf8');
 
     // 取得檔案大小
     const outputContent = readFileSync(outputPath, 'utf-8');
     const fileSizeKB = (Buffer.byteLength(outputContent, 'utf-8') / 1024).toFixed(2);
 
-    console.log('\n✅ 建置成功！');
-    console.log(`   輸出檔案: ${outputPath}`);
-    console.log(`   檔案大小: ${fileSizeKB} KB`);
-    console.log(`   壓縮模式: ${shouldMinify ? '已啟用' : '未啟用'}`);
+    console.log('\n✅ 构建成功！');
+    console.log(`   输出文件: ${outputPath}`);
+    console.log(`   文件大小: ${fileSizeKB} KB`);
+    console.log(`   压缩模式: ${shouldMinify ? '已启用' : '未启用'}`);
 
     // 生成後設資料檔案
     const metadataPath = outputPath.replace('.js', '.metadata.json');
@@ -102,122 +87,131 @@ async function buildRelease() {
       author: packageJson.author,
       license: packageJson.license,
       buildDate: buildDate,
+      buildId: runtime.buildId,
       minified: shouldMinify,
       fileSizeKB: parseFloat(fileSizeKB),
       repository: packageJson.repository?.url || 'https://github.com/wuzf/2fa',
     };
 
     writeFileSync(metadataPath, JSON.stringify(metadata, null, 2));
-    console.log(`   後設資料檔案: ${metadataPath}`);
+    console.log(`   元数据文件: ${metadataPath}`);
 
     // 生成部署說明
     const readmePath = join(outputDir, 'DEPLOY.md');
-    const deployReadme = `# 2FA Manager - 部署說明
+    const deployReadme = `# 2FA Manager - 部署说明
 
-## 📦 釋出版本
+## 📦 发布版本
 
 - **版本**: ${version}
-- **建置時間**: ${buildDate}
-- **檔案大小**: ${fileSizeKB} KB
+- **构建时间**: ${buildDate}
+- **文件大小**: ${fileSizeKB} KB
 
 ## 🚀 部署到 Cloudflare Workers
 
-### 方法 1: 使用 Cloudflare Dashboard (推薦)
+### 方法 1: 使用 Cloudflare Dashboard (推荐)
 
-1. 登入 [Cloudflare Dashboard](https://dash.cloudflare.com/)
-2. 選擇 "Workers & Pages" → "Create application" → "Create Worker"
-3. 點選 "Edit Code"
-4. 複製 \`worker.js\` 的全部內容
-5. 貼上到編輯器中，替換預設程式碼
-6. 點選 "Save and Deploy"
+1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)
+2. 选择 "Workers & Pages" → "Create application" → "Create Worker"
+3. 点击 "Edit Code"
+4. 复制 \`worker.js\` 的全部内容
+5. 粘贴到编辑器中，替换默认代码
+6. 点击 "Save and Deploy"
 
 ### 方法 2: 使用 Wrangler CLI
 
 \`\`\`bash
-# 安裝 wrangler (如果還沒安裝)
+# 安装 wrangler (如果还没安装)
 npm install -g wrangler
 
-# 登入 Cloudflare
+# 登录 Cloudflare
 wrangler login
 
 # 部署 worker
 wrangler deploy worker.js
 \`\`\`
 
-## ⚙️ 設定環境變數
+## ⚙️ 配置环境变量
 
-部署後需要設定以下環境變數：
+首次部署后需要配置以下存储和环境变量。升级已有实例时，继续使用原 Worker、\`SECRETS_KV\` 绑定和 \`ENCRYPTION_KEY\`，无需创建新库或迁移数据。
 
-### 1. 建立 KV Namespace
+### 1. 创建 KV Namespace
+
+仅首次部署且尚无账户库时创建；已有实例直接复用原 KV。
 
 \`\`\`bash
-wrangler kv:namespace create SECRETS_KV
+wrangler kv namespace create SECRETS_KV
 \`\`\`
 
 或在 Dashboard 中：
 - Workers & Pages → KV → Create namespace
-- 名稱：SECRETS_KV
+- 名称：SECRETS_KV
 
-### 2. 繫結 KV Namespace
+### 2. 绑定 KV Namespace
 
-在 Worker 設定中繫結 KV：
+在 Worker 设置中绑定 KV：
 - Variable name: \`SECRETS_KV\`
-- KV namespace: 選擇剛建立的 namespace
+- KV namespace: 首次部署选择刚创建的 namespace；升级时保留原 namespace
 
-### 3. 設定金鑰（推薦）
+### 2.5 同时修改的保护（Durable Object）
+
+仓库中的 \`wrangler.toml\` 还声明了 Durable Object \`SECRETS_STORE\`：读写密钥的请求都交给它依次处理，避免多台设备同时修改时互相覆盖。一键部署、Workers Builds 和 \`npm run deploy\` 会自动创建它。
+
+直接粘贴 \`worker.js\` 或不带配置执行 \`wrangler deploy worker.js\` 时不会创建这个绑定。账户功能可用，但多设备同时修改保护不可用。主题安装、发布和跨设备保存需要补齐此绑定。主题数据保存在 Durable Object，删除或迁移前须导出完整外观；账户备份不包含主题。
+
+### 3. 配置密钥（推荐）
 
 \`\`\`bash
-# 生成加密金鑰
+# 生成加密密钥
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
-# 設定金鑰
+# 设置密钥
 wrangler secret put ENCRYPTION_KEY
 \`\`\`
 
 或在 Dashboard 中：
-- Worker 設定 → Variables → Add variable
+- Worker 设置 → Variables → Add variable
 - Variable name: \`ENCRYPTION_KEY\`
 - Type: Secret
-- Value: [你的 32 位元組 base64 金鑰]
+- Value: [你的 32 字节 base64 密钥]
 
-### 4. 按需設定雲盤 OAuth（可選）
+### 4. 按需配置云盘 OAuth（可选）
 
-如果你準備啟用 OneDrive / Google Drive 遠端備份，還需要額外設定：
+如果你准备启用 OneDrive / Google Drive 远程备份，还需要额外配置：
 
 - \`ONEDRIVE_CLIENT_ID\`
 - \`ONEDRIVE_CLIENT_SECRET\`
 - \`GOOGLE_DRIVE_CLIENT_ID\`
 - \`GOOGLE_DRIVE_CLIENT_SECRET\`
-- \`OAUTH_REDIRECT_BASE_URL\`（使用自定義域名時推薦顯式設定，例如 \`https://2fa.example.com\`）
+- \`OAUTH_REDIRECT_BASE_URL\`（使用自定义域名时推荐显式配置，例如 \`https://2fa.example.com\`）
 
-完成變數設定後，再參考網盤備份設定指南：
+完成变量配置后，再参考网盘备份配置指南：
 
 - https://github.com/wuzf/2fa/blob/main/docs/CLOUD_DRIVE_SETUP.md
 
 ### 5. Service Worker 版本
 
-當前 release 建置已內嵌 Service Worker 版本回退值：
+当前 release 构建已内嵌 Service Worker 版本回退值：
 
 - \`${serviceWorkerVersion}\`
 
-即使你直接把 \`dist/worker.js\` 貼上到 Cloudflare Dashboard 部署，PWA 快取版本也會隨本次建置一起更新。
+即使你直接把 \`dist/worker.js\` 粘贴到 Cloudflare Dashboard 部署，PWA 缓存版本也会随本次构建一起更新。
 
-## 🔒 安全建議
+## 🔒 安全建议
 
-1. **必須設定加密金鑰**: 使用 \`ENCRYPTION_KEY\` 保護儲存的 2FA 金鑰
-2. **設定訪問密碼**: 首次訪問時會提示設定密碼
-3. **使用 HTTPS**: Cloudflare Workers 預設使用 HTTPS
-4. **定期備份**: 使用應用內的備份功能定期匯出資料
-5. **保留原始加密金鑰**: 丟失 \`ENCRYPTION_KEY\` 後無法解密已有金鑰、備份和遠端同步憑據
+1. **必须设置加密密钥**: 使用 \`ENCRYPTION_KEY\` 保护存储的 2FA 密钥
+2. **设置访问密码**: 首次访问时会提示设置密码
+3. **使用 HTTPS**: Cloudflare Workers 默认使用 HTTPS
+4. **定期备份**: 使用应用内的备份功能定期导出数据
+5. **保留原始加密密钥**: 丢失 \`ENCRYPTION_KEY\` 后无法解密已有密钥、备份和远程同步凭据
 
-## 📚 更多資訊
+## 📚 更多信息
 
-- [專案主頁](https://github.com/wuzf/2fa)
-- [完整文件](https://github.com/wuzf/2fa/blob/main/README.md)
+- [项目主页](https://github.com/wuzf/2fa)
+- [完整文档](https://github.com/wuzf/2fa/blob/main/README.md)
 - [部署指南](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md)
-- [網盤備份設定指南](https://github.com/wuzf/2fa/blob/main/docs/CLOUD_DRIVE_SETUP.md)
+- [网盘备份配置指南](https://github.com/wuzf/2fa/blob/main/docs/CLOUD_DRIVE_SETUP.md)
 
-## 📝 版本資訊
+## 📝 版本信息
 
 \`\`\`json
 ${JSON.stringify(metadata, null, 2)}
@@ -225,16 +219,16 @@ ${JSON.stringify(metadata, null, 2)}
 `;
 
     writeFileSync(readmePath, deployReadme);
-    console.log(`   部署說明: ${readmePath}`);
+    console.log(`   部署说明: ${readmePath}`);
 
-    console.log('\n🎉 建置完成！\n');
-    console.log('📖 接下來的步驟：');
-    console.log('   1. 檢視 dist/DEPLOY.md 瞭解部署說明');
-    console.log('   2. 將 dist/worker.js 部署到 Cloudflare Workers');
-    console.log('   3. 設定 KV namespace 和環境變數\n');
+    console.log('\n🎉 构建完成！\n');
+    console.log('📖 接下来的步骤：');
+    console.log('   1. 查看 dist/DEPLOY.md 了解部署说明');
+    console.log('   2. 将 dist/worker.js 部署到 Cloudflare Workers');
+    console.log('   3. 配置 KV namespace 和环境变量\n');
 
   } catch (error) {
-    console.error('\n❌ 建置失敗：', error);
+    console.error('\n❌ 构建失败：', error);
     process.exit(1);
   }
 }

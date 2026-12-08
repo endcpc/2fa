@@ -6,23 +6,23 @@
 
 ## 目錄
 
-1. [背景介紹](#1-背景介紹)
-2. [問題現象](#2-問題現象)
-3. [排查過程](#3-排查過程)
-   - [第一輪：以為是 HTTP 方法不支援](#31-第一輪以為是-http-方法不支援)
-   - [第二輪：以為是缺少 User-Agent](#32-第二輪以為是缺少-user-agent)
-   - [第三輪：加除錯資訊，發現 Cloudflare](#33-第三輪加除錯資訊發現-cloudflare)
-   - [第四輪：海外 VPS 驗證，修正根因](#34-第四輪海外-vps-驗證修正根因)
+1. [背景介紹](#1-背景介绍)
+2. [問題現象](#2-问题现象)
+3. [排查過程](#3-排查过程)
+   - [第一輪：以為是 HTTP 方法不支援](#31-第一轮以为是-http-方法不支持)
+   - [第二輪：以為是缺少 User-Agent](#32-第二轮以为是缺少-user-agent)
+   - [第三輪：加除錯資訊，發現 Cloudflare](#33-第三轮加调试信息发现-cloudflare)
+   - [第四輪：海外 VPS 驗證，修正根因](#34-第四轮海外-vps-验证修正根因)
 4. [根因分析](#4-根因分析)
-5. [知識點詳解](#5-知識點詳解)
-   - [什麼是 HTTP 520 錯誤？](#51-什麼是-http-520-錯誤)
-   - [什麼是 Cloudflare CDN？](#52-什麼是-cloudflare-cdn)
-   - [什麼是 Cloudflare Workers？](#53-什麼是-cloudflare-workers)
-   - [什麼是 WebDAV？](#54-什麼是-webdav)
-   - [如何判斷一個網站是否在 Cloudflare 後面？](#55-如何判斷一個網站是否在-cloudflare-後面)
-6. [最終解決方案](#6-最終解決方案)
-7. [教訓與收穫](#7-教訓與收穫)
-8. [參考資料](#8-參考資料)
+5. [知識點詳解](#5-知识点详解)
+   - [什麼是 HTTP 520 錯誤？](#51-什么是-http-520-错误)
+   - [什麼是 Cloudflare CDN？](#52-什么是-cloudflare-cdn)
+   - [什麼是 Cloudflare Workers？](#53-什么是-cloudflare-workers)
+   - [什麼是 WebDAV？](#54-什么是-webdav)
+   - [如何判斷一個網站是否在 Cloudflare 後面？](#55-如何判断一个网站是否在-cloudflare-后面)
+6. [最終解決方案](#6-最终解决方案)
+7. [教訓與收穫](#7-教训与收获)
+8. [參考資料](#8-参考资料)
 
 ---
 
@@ -40,9 +40,9 @@
 
 我們想給這個工具加一個「WebDAV 自動推送」功能：每次備份時，自動把備份檔案推送到使用者的 WebDAV 網盤（比如堅果雲），這樣即使 Cloudflare KV 資料丟失，使用者也有一份備份在自己的網盤裡。
 
-### 使用者的設定
+### 使用者的配置
 
-| 設定項        | 值                                        |
+| 配置項        | 值                                        |
 | ------------- | ----------------------------------------- |
 | WebDAV 伺服器 | `https://dav.jianguoyun.com/dav` (堅果雲) |
 | 使用者名稱    | `user@example.com`                        |
@@ -72,7 +72,7 @@
 **做了什麼：** 在 `PROPFIND` 失敗後，加了回退邏輯，先試 `PROPFIND`，如果返回 405（方法不允許），就改用 `OPTIONS` 方法。
 
 ```
-PROPFIND 失敗(405) → 回退到 OPTIONS
+PROPFIND 失败(405) → 回退到 OPTIONS
 ```
 
 **結果：** 部署後依然報 520。因為 520 ≠ 405，回退邏輯沒被觸發。
@@ -80,7 +80,7 @@ PROPFIND 失敗(405) → 回退到 OPTIONS
 **修正：** 把 520 也加入回退條件。
 
 ```
-PROPFIND 失敗(405 或 520) → 回退到 OPTIONS
+PROPFIND 失败(405 或 520) → 回退到 OPTIONS
 ```
 
 **結果：** 依然失敗。OPTIONS 方法也返回 520。
@@ -98,14 +98,14 @@ PROPFIND 失敗(405 或 520) → 回退到 OPTIONS
 ```javascript
 const WEBDAV_USER_AGENT = '2FA-Manager/1.0 (Cloudflare Workers; WebDAV Client)';
 
-// 每個 fetch 呼叫都加上：
+// 每个 fetch 调用都加上：
 headers: {
     Authorization: authHeader,
     'User-Agent': WEBDAV_USER_AGENT,
 }
 ```
 
-同時擴充套件了測試方法，改為依次嘗試三種方法：
+同時擴充功能了測試方法，改為依次嘗試三種方法：
 
 ```
 PROPFIND → HEAD → GET
@@ -119,7 +119,7 @@ PROPFIND → HEAD → GET
 
 ### 3.3 第三輪：加除錯資訊，發現 Cloudflare
 
-**做了什麼：** 在 `testWebDAVConnection` 函式中加入了除錯程式碼，捕獲每次請求的完整回應資訊（狀態碼、回應頭、回應體前 200 字元），一併返回給前端。
+**做了什麼：** 在 `testWebDAVConnection` 函式中加入了除錯程式碼，捕獲每次請求的完整響應資訊（狀態碼、響應頭、響應體前 200 字元），一併返回給前端。
 
 然後在瀏覽器控制台直接呼叫測試 API：
 
@@ -144,7 +144,7 @@ console.log(JSON.stringify(data, null, 2));
 ```json
 {
 	"success": false,
-	"message": "連線失敗：所有測試方法均不可用，請檢查伺服器地址和網路",
+	"message": "连接失败：所有测试方法均不可用，请检查服务器地址和网络",
 	"debug": [
 		{
 			"method": "PROPFIND",
@@ -179,12 +179,12 @@ console.log(JSON.stringify(data, null, 2));
 
 **關鍵發現：**
 
-回應頭中出現了兩個決定性的欄位：
+響應頭中出現了兩個決定性的欄位：
 
 - `"server": "cloudflare"` → 請求經過了 Cloudflare 的基礎設施
 - `"cf-ray": "...-LAX"` → 請求經過了 Cloudflare 的洛杉磯（LAX）節點
 
-**初步結論（後來被修正）：** 堅果雲使用了 Cloudflare CDN，CDN 看不懂 WebDAV 的 207 回應，所以返回 520。
+**初步結論（後來被修正）：** 堅果雲使用了 Cloudflare CDN，CDN 看不懂 WebDAV 的 207 響應，所以返回 520。
 
 但這個結論對嗎？我們決定用海外 VPS 進一步驗證。
 
@@ -192,30 +192,30 @@ console.log(JSON.stringify(data, null, 2));
 
 ### 3.4 第四輪：海外 VPS 驗證，修正根因
 
-**為什麼要再驗證？** 第三輪得出的結論是「Cloudflare CDN 看不懂 WebDAV 回應」。但如果這是真的，那麼任何通過 Cloudflare CDN 訪問堅果雲的客戶端都應該失敗。我們用一臺洛杉磯的 VPS 來驗證。
+**為什麼要再驗證？** 第三輪得出的結論是「Cloudflare CDN 看不懂 WebDAV 響應」。但如果這是真的，那麼任何通過 Cloudflare CDN 訪問堅果雲的客戶端都應該失敗。我們用一臺洛杉磯的 VPS 來驗證。
 
 **做了什麼：** 在美國洛杉磯的 VPS（RackNerd）上執行了三組測試。
 
 **測試 1：國內直連 vs 海外訪問**
 
 ```bash
-# 國內電腦
+# 国内电脑
 $ curl -sI https://dav.jianguoyun.com | head -3
 HTTP/1.1 403 Forbidden
-Server: nginx                    ← 國內直連堅果雲 nginx，不經過 CF
+Server: nginx                    ← 国内直连坚果云 nginx，不经过 CF
 
-# 洛杉磯 VPS
+# 洛杉矶 VPS
 $ curl -sI https://dav.jianguoyun.com | head -3
 HTTP/2 403
 server: nginx                    ← 等等... 海外也是 nginx？！
 ```
 
-**意外發現：** 雖然 DNS 解析到了 Cloudflare IP，但 `server` 頭顯示的是 `nginx`，不是 `cloudflare`。Cloudflare 在這裡是作為負載均衡器（Load Balancer）透傳請求，沒有改寫回應頭。
+**意外發現：** 雖然 DNS 解析到了 Cloudflare IP，但 `server` 頭顯示的是 `nginx`，不是 `cloudflare`。Cloudflare 在這裡是作為負載均衡器（Load Balancer）透傳請求，沒有改寫響應頭。
 
 **測試 2：帶認證的 WebDAV 請求**
 
 ```bash
-# 洛杉磯 VPS - PROPFIND 請求
+# 洛杉矶 VPS - PROPFIND 请求
 $ curl -sI -X PROPFIND \
     -H "Authorization: Basic $(echo -n 'user@example.com:YOUR_APP_PASSWORD' | base64)" \
     -H "Depth: 0" \
@@ -226,7 +226,7 @@ server: nginx
 content-type: text/xml; charset=UTF-8
 ```
 
-**關鍵發現：** 從海外 VPS 通過 Cloudflare CDN 訪問堅果雲 WebDAV，**PROPFIND 返回 207 完全正常**！這直接推翻了「CDN 看不懂 WebDAV 回應」的假設。
+**關鍵發現：** 從海外 VPS 通過 Cloudflare CDN 訪問堅果雲 WebDAV，**PROPFIND 返回 207 完全正常**！這直接推翻了「CDN 看不懂 WebDAV 響應」的假設。
 
 **測試 3：DNS 解析鏈路**
 
@@ -258,17 +258,17 @@ DNS CNAME 鏈中的 `cloudflarelb` 明確表明堅果雲使用 Cloudflare 作為
 當你在國內的電腦或手機上使用堅果雲 WebDAV 時：
 
 ```
-你的裝置 (國內)
-  → 堅果雲源伺服器 (國內 nginx)
-  ✅ 直連，正常工作
+你的设备 (国内)
+  → 坚果云源服务器 (国内 nginx)
+  ✅ 直连，正常工作
 ```
 
 當你從海外 VPS（如洛杉磯）使用堅果雲 WebDAV 時：
 
 ```
 海外 VPS
-  → Cloudflare 負載均衡 (堅果雲的 LB)
-    → 堅果雲源伺服器
+  → Cloudflare 负载均衡 (坚果云的 LB)
+    → 坚果云源服务器
   ✅ 正常返回 207，WebDAV 工作正常
 ```
 
@@ -277,17 +277,17 @@ DNS CNAME 鏈中的 `cloudflarelb` 明確表明堅果雲使用 Cloudflare 作為
 當 Cloudflare Workers 去連線堅果雲時：
 
 ```
-你的瀏覽器
-  → Cloudflare Workers (你的 2FA 應用)  ← 第一層 Cloudflare
-    → Cloudflare LB (堅果雲的負載均衡)  ← 第二層 Cloudflare
-      → 堅果雲源伺服器 (國內)
+你的浏览器
+  → Cloudflare Workers (你的 2FA 应用)  ← 第一层 Cloudflare
+    → Cloudflare LB (坚果云的负载均衡)  ← 第二层 Cloudflare
+      → 坚果云源服务器 (国内)
 ```
 
 形成了 **Cloudflare → Cloudflare → 源站** 的「套娃」結構。
 
 ### 為什麼會失敗？
 
-這是排查中最關鍵的發現：**Cloudflare CDN 本身能正確傳遞 WebDAV 的 207 回應**（海外 VPS 用 curl 通過同一條 DNS 鏈路訪問完全正常）。
+這是排查中最關鍵的發現：**Cloudflare CDN 本身能正確傳遞 WebDAV 的 207 響應**（海外 VPS 用 curl 通過同一條 DNS 鏈路訪問完全正常）。
 
 520 的真正原因是 **Cloudflare Workers 的 `fetch()` 請求另一個 Cloudflare 代理的域名時，觸發了 Cloudflare 內部的路由衝突或迴環檢測機制**。
 
@@ -304,16 +304,16 @@ DNS CNAME 鏈中的 `cloudflarelb` 明確表明堅果雲使用 Cloudflare 作為
 
 ```
 ┌─────────────┐     ┌──────────────────┐     ┌──────────────────┐     ┌──────────────┐
-│   你的瀏覽器  │──→ │ Cloudflare Workers │──→ │  Cloudflare LB    │──→ │  堅果雲源伺服器 │
-│             │     │ (你的 2FA 應用)    │     │ (堅果雲的負載均衡) │     │   (國內)      │
+│   你的浏览器  │──→ │ Cloudflare Workers │──→ │  Cloudflare LB    │──→ │  坚果云源服务器 │
+│             │     │ (你的 2FA 应用)    │     │ (坚果云的负载均衡) │     │   (国内)      │
 └─────────────┘     └──────────────────┘     └──────────────────┘     └──────────────┘
                            │                        │                        │
-                      發出 PROPFIND            Cloudflare 內部            正常返回 207
-                      HEAD/GET 請求            路由衝突，返回 520          XML 目錄列表
-                           │                        │                   （但根本到不了這裡）
+                      发出 PROPFIND            Cloudflare 内部            正常返回 207
+                      HEAD/GET 请求            路由冲突，返回 520          XML 目录列表
+                           │                        │                   （但根本到不了这里）
                            │←─── HTTP 520 ──────────│
                            │
-                      所有方法都失敗
+                      所有方法都失败
 ```
 
 ### 對比實驗：為什麼海外 VPS 沒問題？
@@ -328,7 +328,7 @@ DNS CNAME 鏈中的 `cloudflarelb` 明確表明堅果雲使用 Cloudflare 作為
 
 ### 為什麼國內直連沒問題？
 
-從國內網路訪問 `dav.jianguoyun.com` 時，DNS 解析到堅果雲的國內 nginx 伺服器 IP（不經過 Cloudflare），WebDAV 回應直接返回給客戶端，完全不涉及 Cloudflare。
+從國內網路訪問 `dav.jianguoyun.com` 時，DNS 解析到堅果雲的國內 nginx 伺服器 IP（不經過 Cloudflare），WebDAV 響應直接返回給客戶端，完全不涉及 Cloudflare。
 
 ---
 
@@ -343,17 +343,17 @@ DNS CNAME 鏈中的 `cloudflarelb` 明確表明堅果雲使用 Cloudflare 作為
 | 200     | 成功                   | HTTP 標準             |
 | 404     | 頁面未找到             | HTTP 標準             |
 | 500     | 伺服器內部錯誤         | HTTP 標準             |
-| **520** | **源站返回了未知回應** | **Cloudflare 自定義** |
+| **520** | **源站返回了未知響應** | **Cloudflare 自定義** |
 | 521     | 源站拒絕連線           | Cloudflare 自定義     |
 | 522     | 連線源站超時           | Cloudflare 自定義     |
 | 523     | 源站不可達             | Cloudflare 自定義     |
-| 524     | 源站回應超時           | Cloudflare 自定義     |
+| 524     | 源站響應超時           | Cloudflare 自定義     |
 
 Cloudflare 官方對 520 的描述：
 
 > Error 520 occurs when the origin server returns an **empty, unknown, or unexpected response** to Cloudflare.
 
-翻譯：當源站返回了空的、未知的或意外的回應時，Cloudflare 就返回 520。
+翻譯：當源站返回了空的、未知的或意外的響應時，Cloudflare 就返回 520。
 
 **官方文件地址：**
 [https://developers.cloudflare.com/support/troubleshooting/cloudflare-errors/troubleshooting-cloudflare-5xx-errors/#error-520](https://developers.cloudflare.com/support/troubleshooting/cloudflare-errors/troubleshooting-cloudflare-5xx-errors/#error-520)
@@ -374,10 +374,10 @@ Cloudflare 官方對 520 的描述：
 當你訪問一個使用了 Cloudflare CDN 的網站時，實際的訪問路徑是：
 
 ```
-你 → Cloudflare CDN 節點 → 源站伺服器
+你 → Cloudflare CDN 节点 → 源站服务器
 ```
 
-Cloudflare 在中間「代理」了請求和回應。大部分時候這能加速訪問，並且能正確傳遞各種 HTTP 回應（包括 WebDAV 的 207 回應）。但當請求來自 Cloudflare 自身的基礎設施（如 Workers）時，可能觸發內部路由衝突（比如我們遇到的 520）。
+Cloudflare 在中間「代理」了請求和響應。大部分時候這能加速訪問，並且能正確傳遞各種 HTTP 響應（包括 WebDAV 的 207 響應）。但當請求來自 Cloudflare 自身的基礎設施（如 Workers）時，可能觸發內部路由衝突（比如我們遇到的 520）。
 
 ---
 
@@ -400,7 +400,7 @@ Cloudflare 在中間「代理」了請求和回應。大部分時候這能加速
 
 ### 5.4 什麼是 WebDAV？
 
-**WebDAV（Web Distributed Authoring and Versioning）** 是 HTTP 協議的擴充套件，讓你可以通過網路像操作本地檔案一樣管理遠端檔案（上傳、下載、建立資料夾、列目錄等）。
+**WebDAV（Web Distributed Authoring and Versioning）** 是 HTTP 協議的擴充功能，讓你可以通過網路像操作本地檔案一樣管理遠端檔案（上傳、下載、建立資料夾、列目錄等）。
 
 它在標準 HTTP 方法（GET、POST、PUT、DELETE）基礎上增加了幾個專有方法：
 
@@ -412,7 +412,7 @@ Cloudflare 在中間「代理」了請求和回應。大部分時候這能加速
 | `MOVE`        | 移動/重新命名檔案 | 類似 `mv`     |
 | `LOCK/UNLOCK` | 鎖定/解鎖檔案     | 防止併發修改  |
 
-WebDAV 回應也有自己的格式，比如 `207 Multi-Status` 狀態碼配合 XML 回應體。經過實測驗證，**Cloudflare CDN/LB 能正確傳遞這些回應**（海外 VPS 通過 Cloudflare 訪問堅果雲 PROPFIND 返回 207 完全正常）。520 錯誤的原因並非 CDN 看不懂 WebDAV 回應，而是 Workers 內部的路由衝突機制。
+WebDAV 響應也有自己的格式，比如 `207 Multi-Status` 狀態碼配合 XML 響應體。經過實測驗證，**Cloudflare CDN/LB 能正確傳遞這些響應**（海外 VPS 通過 Cloudflare 訪問堅果雲 PROPFIND 返回 207 完全正常）。520 錯誤的原因並非 CDN 看不懂 WebDAV 響應，而是 Workers 內部的路由衝突機制。
 
 堅果雲、NextCloud、Alist 等工具都支援 WebDAV 協議。
 
@@ -425,15 +425,15 @@ WebDAV 回應也有自己的格式，比如 `207 Multi-Status` 狀態碼配合 X
 1. 開啟瀏覽器，按 F12 開啟開發者工具
 2. 切換到 Network（網路）面板
 3. 重新整理頁面
-4. 點選第一個請求，檢視 Response Headers（回應頭）
+4. 點選第一個請求，檢視 Response Headers（響應頭）
 5. 找這兩個欄位：
 
 ```
-server: cloudflare              ← 看到這個就確認了
-cf-ray: 9d58d8a4a2c8dcfa-LAX    ← Cloudflare 請求 ID，LAX 是節點代號
+server: cloudflare              ← 看到这个就确认了
+cf-ray: 9d58d8a4a2c8dcfa-LAX    ← Cloudflare 请求 ID，LAX 是节点代号
 ```
 
-#### 方法二：命令列 curl
+#### 方法二：命令行 curl
 
 ```bash
 curl -sI https://dav.jianguoyun.com | grep -i "server\|cf-ray"
@@ -476,30 +476,30 @@ nslookup dav.jianguoyun.com
 清理了所有除錯程式碼，在 `testWebDAVConnection` 函式中加入了 520 專用檢測：
 
 ```javascript
-// 跟蹤是否所有請求都返回 520
+// 跟踪是否所有请求都返回 520
 let all520 = true;
 
 for (const { method, headers } of methods) {
-	// ... 傳送請求 ...
+	// ... 发送请求 ...
 
 	if (response.status !== 520) {
 		all520 = false;
 	}
 
-	// 520/405 繼續嘗試下一個方法
+	// 520/405 继续尝试下一个方法
 	if (response.status === 520 || response.status === 405) {
 		continue;
 	}
 }
 
-// 所有請求都返回 520：給使用者明確的提示
+// 所有请求都返回 520：给用户明确的提示
 if (all520) {
 	return {
 		success: false,
 		message:
-			'該 WebDAV 伺服器使用了 Cloudflare CDN，' +
-			'Cloudflare Workers 內部請求會觸發路由衝突（錯誤 520）。' +
-			'請使用未經 Cloudflare 代理的 WebDAV 服務，如自建 NextCloud、Alist 等。',
+			'该 WebDAV 服务器使用了 Cloudflare CDN，' +
+			'Cloudflare Workers 内部请求会触发路由冲突（错误 520）。' +
+			'请使用未经 Cloudflare 代理的 WebDAV 服务，如自建 NextCloud、Alist 等。',
 	};
 }
 ```
@@ -526,11 +526,11 @@ Cloudflare 官方提供了幾個繞過方案，但大部分對第三方服務（
 **原理：**
 
 ```
-之前（失敗）：Workers fetch() [CF IP] → Cloudflare LB → 堅果雲 → 520
-現在（成功）：Workers fetch() → 你的 VPS [普通 IP] → 堅果雲 → 207 ✅
+之前（失败）：Workers fetch() [CF IP] → Cloudflare LB → 坚果云 → 520
+现在（成功）：Workers fetch() → 你的 VPS [普通 IP] → 坚果云 → 207 ✅
 ```
 
-**VPS 上的 nginx 設定：**
+**VPS 上的 nginx 配置：**
 
 ```nginx
 server {
@@ -562,7 +562,7 @@ server {
 
 放棄 WebDAV，用 Cloudflare R2（S3 相容的物件儲存）存備份。R2 和 Workers 同屬 Cloudflare 內部網路，通過 binding 直連，不走 HTTP，完全不存在路由衝突問題。
 
-**wrangler.toml 設定：**
+**wrangler.toml 配置：**
 
 ```toml
 [[r2_buckets]]
@@ -573,14 +573,14 @@ bucket_name = "2fa-backups"
 **程式碼示例：**
 
 ```javascript
-// 儲存備份
+// 存储备份
 await env.BACKUP_BUCKET.put(backupKey, backupContent);
 
-// 讀取備份
+// 读取备份
 const object = await env.BACKUP_BUCKET.get(backupKey);
 const content = await object.text();
 
-// 列出所有備份
+// 列出所有备份
 const list = await env.BACKUP_BUCKET.list({ prefix: 'backup_' });
 ```
 
@@ -626,8 +626,8 @@ const list = await env.BACKUP_BUCKET.list({ prefix: 'backup_' });
 | 1. 先猜測   | 猜是 HTTP 方法不支援             | 猜測可以作為起點，但不能只靠猜              |
 | 2. 加回退   | 加了 PROPFIND → OPTIONS 回退     | 修了一個可能的原因，但沒驗證根因            |
 | 3. 繼續猜   | 猜是缺少 User-Agent              | 多種方法都失敗時，要懷疑更底層的原因        |
-| 4. 加除錯   | 返回完整的回應頭和回應體         | **看資料說話**，發現了 Cloudflare 的介入    |
-| 5. 初步結論 | 以為是 CDN 看不懂 WebDAV 回應    | 看起來合理，但未經驗證的結論可能是錯的      |
+| 4. 加除錯   | 返回完整的響應頭和響應體         | **看資料說話**，發現了 Cloudflare 的介入    |
+| 5. 初步結論 | 以為是 CDN 看不懂 WebDAV 響應    | 看起來合理，但未經驗證的結論可能是錯的      |
 | 6. 交叉驗證 | 用海外 VPS curl 同一域名         | **推翻了初步結論**，發現 CDN 能正確傳遞 207 |
 | 7. 修正根因 | 確認是 Workers → CF 內部路由衝突 | 多維度驗證才能得到正確結論                  |
 
@@ -635,7 +635,7 @@ const list = await env.BACKUP_BUCKET.list({ prefix: 'backup_' });
 
 1. **先看資料，再下結論。** 頭兩輪排查都是在猜測，浪費了時間。第三輪加了除錯資訊後，一眼就看到了 `server: cloudflare`。
 
-2. **結論需要交叉驗證。** 看到 `server: cloudflare` 後，我們最初以為是「CDN 看不懂 WebDAV 回應」。但用海外 VPS 做對比實驗後發現，同樣經過 Cloudflare 的 curl 請求完全正常（207），直接推翻了這個假設。**如果沒有這一步驗證，我們會帶著錯誤的根因給使用者錯誤的建議。**
+2. **結論需要交叉驗證。** 看到 `server: cloudflare` 後，我們最初以為是「CDN 看不懂 WebDAV 響應」。但用海外 VPS 做對比實驗後發現，同樣經過 Cloudflare 的 curl 請求完全正常（207），直接推翻了這個假設。**如果沒有這一步驗證，我們會帶著錯誤的根因給使用者錯誤的建議。**
 
 3. **當所有變種都失敗時，問題不在變種本身。** PROPFIND、HEAD、GET 全部返回 520，說明問題不在 HTTP 方法，而在更底層（網路路徑）。
 
@@ -652,7 +652,7 @@ const list = await env.BACKUP_BUCKET.list({ prefix: 'backup_' });
 - [Cloudflare Workers 文件](https://developers.cloudflare.com/workers/)
 - [WebDAV 協議 (RFC 4918)](https://datatracker.ietf.org/doc/html/rfc4918)
 - [堅果雲 WebDAV 文件](https://help.jianguoyun.com/?p=2064)
-- [Cloudflare Community Forum](https://community.cloudflare.com) — 搜尋 "520 error" 可找到更多案例
+- [Cloudflare Community Forum](https://community.cloudflare.com) — 搜索 "520 error" 可找到更多案例
 
 ---
 

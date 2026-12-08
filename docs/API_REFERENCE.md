@@ -2,15 +2,17 @@
 
 ## 📋 目錄
 
-- [認證](#認證)
-- [端點列表](#端點列表)
-- [金鑰管理 API](#金鑰管理-api)
+- [認證](#认证)
+- [端點列表](#端点列表)
+- [金鑰管理 API](#密钥管理-api)
+- [時間校準 API](#时间校准-api)
 - [OTP 生成 API](#otp-生成-api)
-- [備份管理 API](#備份管理-api)
-- [雲盤同步 API](#雲盤同步-api)
-- [首次設定與系統設定 API](#首次設定與系統設定-api)
-- [認證 API](#認證-api)
-- [錯誤程式碼](#錯誤程式碼)
+- [備份管理 API](#备份管理-api)
+- [WebDAV 與 S3 同步 API](#webdav-与-s3-同步-api)
+- [雲盤同步 API](#云盘同步-api)
+- [首次設定與系統設定 API](#首次设置与系统设置-api)
+- [認證 API](#认证-api)
+- [錯誤程式碼](#错误代码)
 - [Rate Limiting](#rate-limiting)
 
 ---
@@ -37,6 +39,7 @@ Cookie: auth_token=<JWT_TOKEN>
 - `GET /icon-*.png` - PWA 圖示
 - `POST /api/login` - 登入
 - `POST /api/logout` - 退出登入
+- `GET /api/time` - 客戶端時間校準
 - `GET /otp` - OTP 使用說明
 - `GET /otp/{secret}` - OTP 生成
 - `GET /api/favicon/{domain}` - Favicon 代理
@@ -67,35 +70,35 @@ Cookie: auth_token=<JWT_TOKEN>
 
 - `credential`: 通過網頁介面設定的管理員密碼
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
 	"success": true,
-	"message": "登入成功",
+	"message": "登录成功",
 	"token": "<JWT_TOKEN>",
 	"expiresAt": "2026-05-17T10:30:00.000Z",
 	"expiresIn": "30天"
 }
 ```
 
-**回應頭**:
+**響應頭**:
 
 ```http
 Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800; Path=/
 ```
 
-**失敗回應** (401 Unauthorized):
+**失敗響應** (401 Unauthorized):
 
 ```json
 {
-	"error": "認證失敗",
-	"message": "訪問令牌無效",
+	"error": "认证失败",
+	"message": "访问令牌无效",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
 
-### Token 重新整理
+### Token 刷新
 
 **端點**: `POST /api/refresh-token`
 
@@ -103,19 +106,19 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=6
 
 **描述**: 重新整理當前 Token，延長過期時間。請求中需要攜帶有效 `auth_token` Cookie，或通過 `Authorization: Bearer <token>` 頭向後相容。
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
 	"success": true,
-	"message": "令牌重新整理成功",
+	"message": "令牌刷新成功",
 	"token": "<NEW_JWT_TOKEN>",
 	"expiresAt": "2026-05-17T10:30:00.000Z",
 	"expiresIn": "30天"
 }
 ```
 
-**回應頭**:
+**響應頭**:
 
 ```http
 Set-Cookie: auth_token=<NEW_JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=604800; Path=/
@@ -125,42 +128,59 @@ Set-Cookie: auth_token=<NEW_JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-A
 
 ## 端點列表
 
-| 端點                                        | 方法   | 認證 | 限流    | 描述                         |
-| ------------------------------------------- | ------ | ---- | ------- | ---------------------------- |
-| `/api/setup`                                | POST   | ❌   | 5/min   | 首次設定                     |
-| [/api/secrets](#取得所有金鑰)               | GET    | ✅   | 60/min  | 取得所有金鑰                 |
-| [/api/secrets](#新增新金鑰)                 | POST   | ✅   | 60/min  | 新增新金鑰                   |
-| [/api/secrets/{id}](#更新金鑰)              | PUT    | ✅   | 60/min  | 更新指定金鑰                 |
-| [/api/secrets/{id}](#刪除金鑰)              | DELETE | ✅   | 60/min  | 刪除指定金鑰                 |
-| [/api/secrets/batch](#批次新增金鑰)         | POST   | ✅   | 20/5m   | 批次新增金鑰                 |
-| [/api/secrets/export](#批次匯出金鑰)        | POST   | ✅   | 10/min  | 匯出標準 TXT/JSON/CSV/HTML   |
-| [/api/backup](#手動觸發備份)                | POST   | ✅   | 5/min   | 手動觸發備份                 |
-| [/api/backup](#取得備份列表)                | GET    | ✅   | 30/min  | 取得備份列表                 |
-| [/api/backup/export/{backupKey}](#匯出備份) | GET    | ✅   | 10/min  | 匯出指定備份                 |
-| [/api/backup/restore](#恢復備份)            | POST   | ✅   | 5/min   | 恢復或預覽指定備份           |
-| `/api/change-password`                      | POST   | ✅   | 10/min  | 修改密碼                     |
-| `/api/settings`                             | GET    | ✅   | -       | 取得系統設定                 |
-| `/api/settings`                             | POST   | ✅   | 10/min  | 儲存系統設定                 |
-| `/api/onedrive/config`                      | GET    | ✅   | 30/min  | 取得 OneDrive 目標           |
-| `/api/onedrive/config`                      | POST   | ✅   | 10/min  | 儲存 OneDrive 目標           |
-| `/api/onedrive/config?id={id}`              | DELETE | ✅   | 10/min  | 刪除 OneDrive 目標           |
-| `/api/onedrive/toggle`                      | POST   | ✅   | 10/min  | 啟用或停用 OneDrive 目標     |
-| `/api/onedrive/oauth/start`                 | POST   | ✅   | 10/min  | 啟動 OneDrive OAuth          |
-| `/api/onedrive/oauth/callback`              | GET    | ❌   | -       | OneDrive OAuth 回撥          |
-| `/api/gdrive/config`                        | GET    | ✅   | 30/min  | 取得 Google Drive 目標       |
-| `/api/gdrive/config`                        | POST   | ✅   | 10/min  | 儲存 Google Drive 目標       |
-| `/api/gdrive/config?id={id}`                | DELETE | ✅   | 10/min  | 刪除 Google Drive 目標       |
-| `/api/gdrive/toggle`                        | POST   | ✅   | 10/min  | 啟用或停用 Google Drive 目標 |
-| `/api/gdrive/oauth/start`                   | POST   | ✅   | 10/min  | 啟動 Google Drive OAuth      |
-| `/api/gdrive/oauth/callback`                | GET    | ❌   | -       | Google Drive OAuth 回撥      |
-| [/api/login](#取得認證-token)               | POST   | ❌   | 5/min   | 使用者登入                   |
-| [/api/logout](#退出登入)                    | POST   | ❌   | 10/min  | 退出登入（清除 Cookie）      |
-| [/api/refresh-token](#token-重新整理)       | POST   | ✅   | -       | 重新整理 Token               |
-| [/otp/{secret}](#otp-生成)                  | GET    | ❌   | 100/min | 公開 OTP 生成                |
+限流列表示當前應用程式碼實際呼叫的限流規則；`-` 表示沒有顯式呼叫應用限流。各類操作分別計數，計數方式見 [Rate Limiting](#rate-limiting)。
+
+| 端點                                               | 方法   | 認證 | 限流   | 描述                         |
+| -------------------------------------------------- | ------ | ---- | ------ | ---------------------------- |
+| `/api/setup`                                       | POST   | ❌   | 5/min  | 首次設定                     |
+| [/api/time](#获取服务端时间)                       | GET    | ❌   | -      | 取得 Worker Unix 毫秒時間    |
+| [/api/secrets](#获取所有密钥)                      | GET    | ✅   | -      | 取得所有金鑰                 |
+| [/api/secrets](#添加新密钥)                        | POST   | ✅   | -      | 新增新金鑰                   |
+| [/api/secrets/{id}](#更新密钥)                     | PUT    | ✅   | -      | 更新指定金鑰                 |
+| [/api/secrets/{id}](#删除密钥)                     | DELETE | ✅   | 10/min | 刪除指定金鑰                 |
+| [/api/secrets/{id}/counter](#递增-hotp-计数器)     | POST   | ✅   | -      | 遞增 HOTP 計數器             |
+| [/api/secrets/counters/compact](#压实-hotp-计数器) | POST   | ✅   | -      | 回滾前壓實 HOTP 計數器       |
+| [/api/secrets/batch](#批量添加密钥)                | POST   | ✅   | 20/5m  | 批次新增金鑰                 |
+| [/api/secrets/export](#批量导出密钥)               | POST   | ✅   | 10/min | 匯出標準 TXT/JSON/CSV/HTML   |
+| [/api/backup](#手动触发备份)                       | POST   | ✅   | 10/min | 手動觸發備份                 |
+| [/api/backup](#获取备份列表)                       | GET    | ✅   | -      | 取得備份列表                 |
+| [/api/backup/export/{backupKey}](#导出备份)        | GET    | ✅   | -      | 匯出指定備份                 |
+| [/api/backup/restore](#恢复备份)                   | POST   | ✅   | -      | 恢復或預覽指定備份           |
+| `/api/change-password`                             | POST   | ✅   | 10/min | 修改密碼                     |
+| `/api/settings`                                    | GET    | ✅   | -      | 取得系統設定                 |
+| `/api/settings`                                    | POST   | ✅   | 10/min | 儲存系統設定                 |
+| `/api/webdav/config`                               | GET    | ✅   | -      | 取得 WebDAV 目標             |
+| `/api/webdav/config`                               | POST   | ✅   | 10/min | 新增或更新 WebDAV 目標       |
+| `/api/webdav/config?id={id}`                       | DELETE | ✅   | 10/min | 刪除 WebDAV 目標             |
+| `/api/webdav/test`                                 | POST   | ✅   | 10/min | 測試 WebDAV 連線和寫入       |
+| `/api/webdav/toggle`                               | POST   | ✅   | 10/min | 啟用或停用 WebDAV 目標       |
+| `/api/s3/config`                                   | GET    | ✅   | -      | 取得 S3 目標                 |
+| `/api/s3/config`                                   | POST   | ✅   | 10/min | 新增或更新 S3 目標           |
+| `/api/s3/config?id={id}`                           | DELETE | ✅   | 10/min | 刪除 S3 目標                 |
+| `/api/s3/test`                                     | POST   | ✅   | 10/min | 測試 S3 連線和寫入           |
+| `/api/s3/toggle`                                   | POST   | ✅   | 10/min | 啟用或停用 S3 目標           |
+| `/api/onedrive/config`                             | GET    | ✅   | -      | 取得 OneDrive 目標           |
+| `/api/onedrive/config`                             | POST   | ✅   | 10/min | 儲存 OneDrive 目標           |
+| `/api/onedrive/config?id={id}`                     | DELETE | ✅   | 10/min | 刪除 OneDrive 目標           |
+| `/api/onedrive/toggle`                             | POST   | ✅   | 10/min | 啟用或停用 OneDrive 目標     |
+| `/api/onedrive/oauth/start`                        | POST   | ✅   | 10/min | 啟動 OneDrive OAuth          |
+| `/api/onedrive/oauth/callback`                     | GET    | ❌   | -      | OneDrive OAuth 回撥          |
+| `/api/gdrive/config`                               | GET    | ✅   | -      | 取得 Google Drive 目標       |
+| `/api/gdrive/config`                               | POST   | ✅   | 10/min | 儲存 Google Drive 目標       |
+| `/api/gdrive/config?id={id}`                       | DELETE | ✅   | 10/min | 刪除 Google Drive 目標       |
+| `/api/gdrive/toggle`                               | POST   | ✅   | 10/min | 啟用或停用 Google Drive 目標 |
+| `/api/gdrive/oauth/start`                          | POST   | ✅   | 10/min | 啟動 Google Drive OAuth      |
+| `/api/gdrive/oauth/callback`                       | GET    | ❌   | -      | Google Drive OAuth 回撥      |
+| [/api/login](#获取认证-token)                      | POST   | ❌   | 5/min  | 使用者登入                   |
+| [/api/logout](#退出登录)                           | POST   | ❌   | 10/min | 退出登入（清除 Cookie）      |
+| [/api/refresh-token](#token-刷新)                  | POST   | ✅   | -      | 刷新 Token                   |
+| [/otp/{secret}](#生成-otp)                         | GET    | ❌   | -      | 公開 OTP 生成                |
 
 ---
 
 ## 金鑰管理 API
+
+同時到達的新增、編輯、刪除、批次匯入、HOTP 計數器遞增和恢復備份按到達順序依次執行，每個請求都基於前一個請求儲存後的資料，不會互相覆蓋。
 
 ### 取得所有金鑰
 
@@ -178,7 +198,7 @@ Host: 2fa.example.com
 Cookie: auth_token=<JWT_TOKEN>
 ```
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 [
@@ -198,12 +218,15 @@ Cookie: auth_token=<JWT_TOKEN>
 ```
 
 **欄位說明**:
-| 欄位 | 類型 | 說明 |
+| 欄位 | 型別 | 說明 |
 |------|------|------|
 | `id` | String (UUID) | 金鑰唯一識別符號 |
 | `name` | String | 服務名稱（如 "GitHub"） |
 | `account` | String | 帳戶名稱（可選） |
 | `secret` | String | Base32 編碼的金鑰 |
+| `type` / `digits` / `period` / `algorithm` | String / Number / Number / String | OTP 引數，見[新增新金鑰](#添加新密钥) |
+| `counter` | Number | 僅 HOTP。返回的是疊加 sidecar 後的**有效計數器**，見[遞增 HOTP 計數器](#递增-hotp-计数器) |
+| `hotpCounterNamespace` | String (UUID) | 僅 HOTP，可選。編輯時變更了金鑰、位數或演算法後由服務端生成，用於隔離不同生成引數的計數器；客戶端只需原樣透傳 |
 
 ---
 
@@ -226,13 +249,13 @@ Cookie: auth_token=<JWT_TOKEN>
 ```
 
 **欄位說明**:
-| 欄位 | 類型 | 必填 | 說明 |
+| 欄位 | 型別 | 必填 | 說明 |
 |------|------|------|------|
 | `name` | String | ✅ | 服務名稱，不能為空 |
 | `account` | String | ❌ | 帳戶名稱，可選 |
 | `secret` | String | ✅ | Base32 格式的金鑰，至少 8 個字元 |
 
-**成功回應** (201 Created):
+**成功響應** (201 Created):
 
 ```json
 {
@@ -243,31 +266,42 @@ Cookie: auth_token=<JWT_TOKEN>
 		"account": "user@example.com",
 		"secret": "JBSWY3DPEHPK3PXP"
 	},
-	"message": "金鑰新增成功"
+	"message": "密钥添加成功"
 }
 ```
 
-**錯誤回應**:
+**錯誤響應**:
 
 **400 Bad Request** - 引數驗證失敗:
 
 ```json
 {
-	"error": "引數錯誤",
-	"message": "服務名稱不能為空",
+	"error": "参数错误",
+	"message": "服务名称不能为空",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
 
-**409 Conflict** - 金鑰已存在:
+**409 Conflict** - 金鑰已存在。服務名稱、帳戶和金鑰都相同才算重複，金鑰比較時忽略空白和大小寫:
 
 ```json
 {
-	"error": "金鑰已存在",
-	"message": "相同服務名稱和帳戶的金鑰已存在",
+	"error": "ConflictError",
+	"message": "服务\"GitHub\" (账户: user@example.com) 已存在",
+	"statusCode": 409,
+	"details": {
+		"operation": "addSecret",
+		"name": "GitHub",
+		"account": "user@example.com",
+		"identical": true
+	},
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
+
+- `details.identical` 為 `true`，表示現有記錄與請求的 OTP 引數一致，生成的驗證碼相同。比較型別、位數和演算法；TOTP 另比較週期，HOTP 不比較計數器。客戶端重放一次已成功的新增（例如離線佇列）時，可以把這種 409 視為已完成。
+- `details.identical` 為 `false`，表示已有同名、同帳戶、同金鑰的記錄，但引數不同。此時請求沒有生效，客戶端不能視為已完成。
+- 請求中的型別和演算法會先轉為大寫，省略的欄位取預設值（TOTP、6 位、30 秒、SHA1）。現有記錄按網頁端的規則讀取：缺失、空串或 0 視為預設值，`sha-256` 等同 `SHA256`，網頁端無法使用的值（例如位數 `"abc"`）視為不一致。
 
 **Base32 驗證規則**:
 
@@ -288,9 +322,18 @@ Cookie: auth_token=<JWT_TOKEN>
 
 **URL 引數**:
 
-- `id` (UUID): 金鑰的唯一識別符號
+- `id` (String): 金鑰的唯一識別符號，通常是 UUID。客戶端必須用 `encodeURIComponent` 編碼一次後放入路徑，服務端只解碼一次；含 `/`、`%`、`?`、`#` 的舊 ID 因此也能正常定址。編碼不合法時返回 400「無效路徑」。ID 為 `.` 或 `..` 時會被 URL 規範化，無法定址。
 
-**請求體**:
+**部分更新**: `name` 和 `secret` 必填。其餘欄位省略或為 `null` 時沿用記錄當前儲存的值，合併後的整條記錄再按下面的規則校驗，因此省略一個欄位與原樣提交它的現存值效果相同。
+
+- `account`、`type`、`digits`、`algorithm` 總是沿用現存值。要清空帳戶，請提交空字串 `""`。
+- `period` 和 `counter` 只在型別不變時沿用：TOTP 沿用週期，HOTP 沿用週期；HOTP 的計數器只在金鑰、位數、演算法都未變化時沿用當前值，更換其中任一項而省略 `counter` 時從 0 開始（新引數對應新的計數序列）。切換型別時，省略的週期和計數器取新增時的預設值 30 和 0，因為原值屬於另一種型別。
+- 現存值按網頁端的規則讀取：型別和演算法不區分大小寫，`sha-256` 等同 `SHA256`；位數、週期缺失、為空串或 0 時視為未設定。記錄未設定的欄位取新增時的預設值（TOTP、6 位、30 秒、SHA1、計數器 0）。HOTP 不使用週期，現存週期不是整數時按 30 處理。
+- 現存值不符合校驗規則時（例如從備份恢復的 5 位驗證碼），省略該欄位也會返回 400。客戶端需要提交一個受支援的值。
+
+**週期校驗**: 請求體按「新增新金鑰」的規則校驗，週期只接受 30、60、120 秒。唯一的例外是：記錄儲存著其他週期（例如從備份恢復的 45 秒），請求的型別與記錄相同並原樣提交或省略這個週期時，視為保留原值，允許修改其他欄位。TOTP 記錄的現存週期須為正整數；HOTP 不使用週期，原樣提交時現存週期為任意整數（包括 0）都可以保留。把週期改成另一個非標準值，或在保留非標準週期的同時切換型別，仍會被拒絕。
+
+**請求體**（只修改名稱、帳戶和金鑰，其他引數保持不變）:
 
 ```json
 {
@@ -300,7 +343,7 @@ Cookie: auth_token=<JWT_TOKEN>
 }
 ```
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
@@ -311,18 +354,47 @@ Cookie: auth_token=<JWT_TOKEN>
 		"account": "newuser@example.com",
 		"secret": "NEWBASE32SECRETKEY"
 	},
-	"message": "金鑰更新成功"
+	"message": "密钥更新成功"
 }
 ```
 
-**錯誤回應**:
+**錯誤響應**:
+
+**400 Bad Request** - 路徑中的 ID 編碼不合法（刪除和遞增計數器介面相同）:
+
+```json
+{
+	"error": "无效路径",
+	"message": "路径中的密钥ID编码无效",
+	"timestamp": "2025-10-24T10:30:00.000Z"
+}
+```
 
 **404 Not Found** - 金鑰不存在:
 
 ```json
 {
-	"error": "金鑰不存在",
-	"message": "找不到指定的金鑰",
+	"error": "密钥不存在",
+	"message": "找不到指定的密钥",
+	"timestamp": "2025-10-24T10:30:00.000Z"
+}
+```
+
+**409 Conflict** - HOTP 計數器不能通過編輯降低：
+
+當金鑰、位數、演算法都未變化時，請求體中的 `counter` 不能低於服務端當前有效值（計數器只允許通過[遞增介面](#递增-hotp-计数器)前進）。客戶端應重新拉取金鑰列表後再提交編輯。需要把計數器歸零時，請刪除後重新新增，或同時更換金鑰。
+
+```json
+{
+	"error": "ConflictError",
+	"message": "HOTP计数器已推进，不能通过编辑操作降低计数器",
+	"statusCode": 409,
+	"details": {
+		"operation": "updateSecret",
+		"secretId": "550e8400-e29b-41d4-a716-446655440000",
+		"requestedCounter": 3,
+		"currentCounter": 12
+	},
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -339,9 +411,9 @@ Cookie: auth_token=<JWT_TOKEN>
 
 **URL 引數**:
 
-- `id` (UUID): 金鑰的唯一識別符號
+- `id` (String): 金鑰的唯一識別符號，編碼約定與[更新金鑰](#更新密钥)相同
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
@@ -349,21 +421,139 @@ Cookie: auth_token=<JWT_TOKEN>
 	"data": {
 		"id": "550e8400-e29b-41d4-a716-446655440000"
 	},
-	"message": "金鑰刪除成功"
+	"message": "密钥删除成功"
 }
 ```
 
-**錯誤回應**:
+**錯誤響應**:
 
 **404 Not Found** - 金鑰不存在:
 
 ```json
 {
-	"error": "金鑰不存在",
-	"message": "找不到指定的金鑰",
+	"error": "密钥不存在",
+	"message": "找不到指定的密钥",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
+
+---
+
+### 遞增 HOTP 計數器
+
+**端點**: `POST /api/secrets/{id}/counter`
+
+**認證**: ✅ 需要
+
+**描述**: 將指定 HOTP 金鑰的計數器加 1。請求體攜帶客戶端當前看到的生成引數快照，服務端逐項比對通過後才遞增；任何一項不一致都返回 409，客戶端應重新拉取金鑰列表後重試，不要盲目重發。
+
+自 1.8.0 起，遞增結果寫入獨立的 KV 鍵 `hotp-counter:{epoch}:{id}[:{namespace}]`（下稱 sidecar），不再改寫加密主文件 `secrets`。`GET /api/secrets` 返回的 `counter` 已經是疊加 sidecar 後的有效值；編輯、備份、雲盤推送等所有讀路徑同樣使用有效值。回滾到 1.8.0 之前的版本前必須先執行[壓實](#压实-hotp-计数器)。
+
+**URL 引數**:
+
+- `id` (String): 金鑰的唯一識別符號，編碼約定與[更新金鑰](#更新密钥)相同
+
+**請求體**:
+
+```json
+{
+	"expectedNamespace": null,
+	"expectedCounter": 5,
+	"expectedSecret": "JBSWY3DPEHPK3PXP",
+	"expectedDigits": 6,
+	"expectedAlgorithm": "SHA1"
+}
+```
+
+| 欄位                | 型別           | 必填 | 說明                                                                |
+| ------------------- | -------------- | ---- | ------------------------------------------------------------------- |
+| `expectedNamespace` | String \| null | 否   | 金鑰物件的 `hotpCounterNamespace`；金鑰沒有該欄位時傳 `null` 或省略 |
+| `expectedCounter`   | Number         | 是   | 客戶端當前看到的計數器值（非負安全整數）                            |
+| `expectedSecret`    | String         | 是   | Base32 金鑰                                                         |
+| `expectedDigits`    | Number         | 是   | `6` 或 `8`                                                          |
+| `expectedAlgorithm` | String         | 是   | `SHA1` / `SHA256` / `SHA512`                                        |
+
+**成功響應** (200 OK):
+
+```json
+{
+	"success": true,
+	"message": "HOTP计数器递增成功",
+	"data": {
+		"secret": {
+			"id": "550e8400-e29b-41d4-a716-446655440000",
+			"name": "GitHub",
+			"account": "user@example.com",
+			"secret": "JBSWY3DPEHPK3PXP",
+			"type": "HOTP",
+			"digits": 6,
+			"period": 30,
+			"algorithm": "SHA1",
+			"counter": 6
+		},
+		"id": "550e8400-e29b-41d4-a716-446655440000",
+		"counter": 6,
+		"idempotent": false
+	}
+}
+```
+
+**錯誤響應**:
+
+| 狀態碼 | `message`                                    | 說明                                                                                   |
+| ------ | -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 400    | 欄位校驗資訊                                 | 請求體缺欄位或型別錯誤                                                                 |
+| 400    | `路径中的密钥ID编码无效`                     | 路徑中的 `id` 不是合法的百分號編碼                                                     |
+| 404    | 金鑰不存在                                   | `id` 不存在                                                                            |
+| 409    | `只有HOTP密钥可以递增计数器`                 | 目標不是 HOTP 金鑰                                                                     |
+| 409    | `HOTP生成参数已变更，请刷新后重试`           | 金鑰、位數、演算法或 namespace 與服務端不一致，`details.currentCounter` 為服務端當前值 |
+| 409    | `HOTP计数器已变更，请刷新后重试`             | 計數器已被其他裝置推進，`details` 含 `expectedCounter` 與 `currentCounter`             |
+| 409    | `HOTP计数器已达到安全整数上限，无法继续递增` | 計數器已是 `Number.MAX_SAFE_INTEGER`                                                   |
+| 500    | `HOTP计数器递增失败`                         | sidecar 無法解密或 KV 異常。此時不會寫入任何資料                                       |
+
+**併發說明**: Workers KV 沒有原子比較寫入。兩臺裝置在同一秒對同一金鑰發起遞增時，可能都通過快照比對並得到同一個新值。這是 HOTP 在 KV 上的固有限制，客戶端應在 409 或對帳發現不一致後重新整理列表。
+
+---
+
+### 壓實 HOTP 計數器
+
+**端點**: `POST /api/secrets/counters/compact`
+
+**認證**: ✅ 需要
+
+**描述**: 維護介面。把所有 HOTP 金鑰的有效計數器寫回加密主文件 `secrets`，然後輪換 sidecar 紀元（KV 鍵 `hotp-counter-epoch`），使舊 sidecar 全部失效。
+
+**什麼時候需要呼叫**: 回滾到 1.8.0 之前的版本之前。舊版本只讀主文件，不認識 sidecar；不壓實就回滾，HOTP 計數器會退回到升級 1.8.0 時的值，之後生成的驗證碼會被服務方判定為已使用。沒有 HOTP 金鑰的部署無需呼叫。正常升級、日常使用都不需要呼叫。
+
+**請求頭**:
+
+```http
+X-Confirm-Maintenance: compact-hotp-counters
+```
+
+缺少該頭時返回 400，避免誤觸。
+
+**成功響應** (200 OK):
+
+```json
+{
+	"success": true,
+	"message": "HOTP计数器压实成功",
+	"data": {
+		"compactedCount": 3,
+		"secretCount": 12
+	}
+}
+```
+
+`compactedCount` 為 HOTP 金鑰數，`secretCount` 為全部金鑰數。
+
+**注意事項**:
+
+- 主文件寫入與紀元輪換是兩步 KV 操作，不是原子的。若返回 500，直接重試即可：輪換成功前舊 sidecar 仍然有效，不會丟計數器。
+- 壓實過程中請勿在其他裝置複製 HOTP 驗證碼，否則該次遞增可能落在即將失效的舊紀元裡。
+- 該操作不觸發事件備份，但會記錄資料雜湊，定時備份按正常規則處理。
+- 舊紀元的 sidecar 鍵不會被刪除，只是不再被讀取。
 
 ---
 
@@ -394,7 +584,7 @@ Cookie: auth_token=<JWT_TOKEN>
 }
 ```
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
@@ -416,11 +606,11 @@ Cookie: auth_token=<JWT_TOKEN>
 			}
 		]
 	},
-	"message": "批次新增完成：成功 2 個，失敗 0 個"
+	"message": "批量添加完成：成功 2 个，失败 0 个"
 }
 ```
 
-**部分成功回應** (200 OK):
+**部分成功響應** (200 OK):
 
 ```json
 {
@@ -438,7 +628,7 @@ Cookie: auth_token=<JWT_TOKEN>
 			{
 				"success": false,
 				"name": "Invalid",
-				"error": "金鑰格式無效"
+				"error": "密钥格式无效"
 			},
 			{
 				"success": true,
@@ -447,7 +637,7 @@ Cookie: auth_token=<JWT_TOKEN>
 			}
 		]
 	},
-	"message": "批次新增完成：成功 2 個，失敗 1 個"
+	"message": "批量添加完成：成功 2 个，失败 1 个"
 }
 ```
 
@@ -488,30 +678,30 @@ Cookie: auth_token=<JWT_TOKEN>
 
 **欄位說明**:
 
-| 欄位             | 類型   | 必填 | 說明                                        |
+| 欄位             | 型別   | 必填 | 說明                                        |
 | ---------------- | ------ | ---- | ------------------------------------------- |
 | `format`         | String | ✅   | 匯出格式，支援 `txt`、`json`、`csv`、`html` |
 | `filenamePrefix` | String | ❌   | 下載檔名字首                                |
 | `metadata`       | Object | ❌   | 附加後設資料，僅寫入匯出檔案內容            |
 | `secrets`        | Array  | ✅   | 待匯出的金鑰陣列                            |
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
-返回檔案下載流，回應頭示例：
+返回檔案下載流，響應頭示例：
 
 ```http
 Content-Type: application/json;charset=utf-8
 Content-Disposition: attachment; filename="2FA-secrets-data-2026-04-17.json"
 ```
 
-**錯誤回應**:
+**錯誤響應**:
 
 **400 Bad Request** - 引數錯誤、無效 profile、空匯出或金鑰資料無效:
 
 ```json
 {
-	"error": "請求驗證失敗",
-	"message": "請提供金鑰陣列",
+	"error": "请求验证失败",
+	"message": "请提供密钥数组",
 	"timestamp": "2026-04-17T10:30:00.000Z"
 }
 ```
@@ -520,8 +710,8 @@ Content-Disposition: attachment; filename="2FA-secrets-data-2026-04-17.json"
 
 ```json
 {
-	"error": "匯出請求過大",
-	"message": "單次匯出請求體不能超過 2 MB（當前約 2.1 MB）",
+	"error": "导出请求过大",
+	"message": "单次导出请求体不能超过 2 MB（当前约 2.1 MB）",
 	"timestamp": "2026-04-17T10:30:00.000Z"
 }
 ```
@@ -530,17 +720,19 @@ Content-Disposition: attachment; filename="2FA-secrets-data-2026-04-17.json"
 
 ```json
 {
-	"error": "請求過於頻繁",
-	"message": "您的請求次數過多，請在 60 秒後重試",
+	"error": "请求过于频繁",
+	"message": "您的请求次数过多，请在 60 秒后重试",
 	"retryAfter": 60,
 	"limit": 10,
-	"remaining": 0
+	"remaining": 0,
+	"resetAt": "2026-04-17T10:31:00.000Z",
+	"algorithm": "sliding-window"
 }
 ```
 
 **限制說明**:
 
-- 該介面使用敏感操作限流：`10 次 / 1 分鐘`
+- 該介面使用敏感操作限流：`10 次 / 1 分钟`
 - 單次請求體最大 `2 MB`
 - HTML 匯出在金鑰數量較大時會降級為僅表格、不嵌入QR 碼的可恢復檔案
 
@@ -687,7 +879,7 @@ Ente Auth 匯出為 HTML 檔案，包含如下結構的表格：
 支援兩種 CSV 表頭：
 
 ```csv
-服務名稱,帳戶資訊,金鑰,類型,位數,週期(秒),演算法
+服务名称,账户信息,密钥,类型,位数,周期(秒),算法
 GitHub,user@example.com,JBSWY3DPEHPK3PXP,TOTP,6,30,SHA1
 ```
 
@@ -696,7 +888,7 @@ service,account,secret,type,digits,period,algorithm
 GitHub,user@example.com,JBSWY3DPEHPK3PXP,TOTP,6,30,SHA1
 ```
 
-#### 其他支援的格式
+#### 其他支持的格式
 
 | 來源                 | 格式                             | 識別方式                               |
 | -------------------- | -------------------------------- | -------------------------------------- |
@@ -704,6 +896,26 @@ GitHub,user@example.com,JBSWY3DPEHPK3PXP,TOTP,6,30,SHA1
 | Authenticator Pro    | JSON（含 `Authenticators` 大寫） | 欄位 `Type`: 1=HOTP, 2=TOTP            |
 | FreeOTP+             | JSON（含 `tokens`）              | `secret` 可為 Base32 或位元組陣列      |
 | FreeOTP              | JSON（含 `tokenOrder`）          | `secret` 為位元組陣列格式              |
+
+---
+
+## 時間校準 API
+
+### 取得服務端時間
+
+**端點**: `GET /api/time`
+
+**認證**: ❌ 不需要
+
+**描述**: 返回 Worker 當前的 Unix 毫秒時間，供客戶端修正 TOTP 計算時鐘。響應禁止快取，不包含金鑰或 OTP 資料。
+
+**成功響應** (200 OK):
+
+```json
+{
+	"serverTimeMs": 1786248000123
+}
+```
 
 ---
 
@@ -723,12 +935,13 @@ GitHub,user@example.com,JBSWY3DPEHPK3PXP,TOTP,6,30,SHA1
 
 **查詢引數** (可選):
 
-- `type` (String): OTP 類型 (`totp`, `hotp`)，預設 `TOTP`
-- `digits` (Number): OTP 位數，預設 `6`
-- `period` (Number): TOTP 時間步長（秒），預設 `30`
-- `algorithm` (String): 雜湊演算法，支援 `SHA1`、`SHA256`、`SHA512`
+- `type` (String): OTP 型別 (`totp`, `hotp`)，預設 `TOTP`
+- `digits` (Number): OTP 位數，支援 `6`、`8`，預設 `6`
+- `period` (Number): TOTP 時間步長（秒），支援 `30`、`60`、`120`，預設 `30`
+- `algorithm` (String): 哈希算法，支持 `SHA1`、`SHA256`、`SHA512`
 - `counter` (Number): HOTP 計數器（僅 `HOTP` 使用）
 - `format` (String): `html` 或 `json`，預設 `html`
+- `preview` (String): 顯式設為 `1` 時，TOTP JSON 響應包含後續兩個週期的驗證碼和時間資訊；HOTP 忽略此引數
 
 **請求示例**:
 
@@ -737,7 +950,7 @@ GET /otp/JBSWY3DPEHPK3PXP?type=totp&digits=6&period=30&format=json HTTP/1.1
 Host: 2fa.example.com
 ```
 
-**成功回應** (`format=json`, 200 OK):
+**成功響應** (`format=json`, 200 OK):
 
 ```json
 {
@@ -745,20 +958,37 @@ Host: 2fa.example.com
 }
 ```
 
-**成功回應** (`format=html`, 200 OK):
+**成功響應** (`format=html`, 200 OK):
 
 - 返回可直接展示的 OTP HTML 頁面
-- TOTP 頁面會顯示剩餘有效時間
-- HOTP 頁面不會顯示倒計時
+- TOTP 頁面顯示當前、下一週期驗證碼和剩餘有效時間，並自動更新
+- HOTP 頁面只顯示指定計數器的當前驗證碼，不顯示倒計時、不自動遞增計數器
 
-**錯誤回應**:
+**TOTP 預覽響應** (`format=json&preview=1`, 200 OK):
+
+```json
+{
+	"token": "123456",
+	"nextToken": "654321",
+	"followingToken": "789012",
+	"period": 30,
+	"validUntil": 1800000030000,
+	"serverTime": 1800000015000
+}
+```
+
+`validUntil` 為當前驗證碼所屬週期的結束時間，`serverTime` 為驗證碼生成結束時的伺服器時間，二者均為 Unix 毫秒。三個驗證碼使用同一個時間基準生成；如果生成期間跨過週期邊界，`validUntil` 可能已經過去，客戶端應按時間判斷有效性。`nextToken` 僅在下一週期生效；`followingToken` 在再下一個週期生效，用於週期交接時補上新的下期碼，頁面不單獨顯示第三個驗證碼。
+
+不帶 `preview=1` 的 JSON 請求，以及所有 HOTP JSON 請求，仍只返回 `{ "token": "…" }`。OTP JSON 響應使用 `Cache-Control: no-store`。
+
+**錯誤響應**:
 
 **400 Bad Request** - 金鑰無效:
 
 ```json
 {
-	"error": "OTP生成失敗",
-	"message": "金鑰格式無效，必須是有效的 Base32 格式",
+	"error": "OTP生成失败",
+	"message": "密钥格式无效，必须是有效的 Base32 格式",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -775,12 +1005,14 @@ Host: 2fa.example.com
 
 **描述**: 立即觸發一次備份。生成的備份副檔名會跟隨「預設匯出格式」設定（`txt` / `json` / `csv` / `html`）。
 
-**成功回應** (200 OK):
+儲存到 KV 和遠端儲存的 CSV 備份始終使用正體中文表頭，不隨介面語言變化，與自動備份、定時備份一致；匯入時仍可辨識舊版的簡體表頭。HTML 備份的頁面文案跟隨請求語言，恢復時讀取其中內嵌的資料。下載匯出介面仍按請求語言生成表頭。
+
+**成功響應** (200 OK):
 
 ```json
 {
 	"success": true,
-	"message": "備份完成，共備份 15 個金鑰",
+	"message": "备份完成，共备份 15 个密钥",
 	"backupKey": "backup_2026-04-17_06-05-18-599-us85.txt",
 	"count": 15,
 	"timestamp": "2026-04-17T06:05:18.599Z",
@@ -799,7 +1031,7 @@ Host: 2fa.example.com
 
 **描述**: 取得所有可用備份的列表
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
@@ -851,21 +1083,21 @@ Host: 2fa.example.com
 - `backupKey` (String): 備份檔名（如 `backup_2026-04-17_06-05-18-599-us85.txt`）
 - `format` (String，可選): 匯出格式，預設 `txt`
 
-**成功回應** (200 OK): 返回下載檔案，回應頭示例：
+**成功響應** (200 OK): 返回下載檔案，響應頭示例：
 
 ```http
 Content-Type: text/plain;charset=utf-8
 Content-Disposition: attachment; filename="2FA-backup-2026-04-17.txt"
 ```
 
-**錯誤回應**:
+**錯誤響應**:
 
 **404 Not Found** - 備份不存在:
 
 ```json
 {
-	"error": "備份不存在",
-	"message": "找不到指定的備份",
+	"error": "备份不存在",
+	"message": "找不到指定的备份",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -874,8 +1106,18 @@ Content-Disposition: attachment; filename="2FA-backup-2026-04-17.txt"
 
 ```json
 {
-	"error": "無法匯出",
-	"message": "備份檔案已加密，但未設定 ENCRYPTION_KEY。如需訪問加密備份，請先設定正確的加密金鑰。",
+	"error": "无法导出",
+	"message": "备份文件已加密，但未配置 ENCRYPTION_KEY。如需访问加密备份，请先配置正确的加密密钥。",
+	"timestamp": "2025-10-24T10:30:00.000Z"
+}
+```
+
+**400 Bad Request** - 備份不完整：建立備份時已跳過條目，或含結構損壞的條目，判定規則見下方「恢復備份」的條目校驗。OTP 引數不受支援的條目會原樣匯出，不會導致 400。`message` 是彙總；`warnings` 只含逐條原因，僅在解析時有條目被跳過才出現，見「恢復備份」的警告欄位:
+
+```json
+{
+	"error": "备份不完整",
+	"message": "该备份在创建或解析时已跳过 1 条无效密钥，无法保证数据完整，已阻止导出",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -889,6 +1131,31 @@ Content-Disposition: attachment; filename="2FA-backup-2026-04-17.txt"
 **認證**: ✅ 需要
 
 **描述**: 從指定備份恢復資料（會覆蓋當前資料）
+
+**條目校驗**: 解析備份時逐條檢查，規則與網頁端 `isUsableSecretRecord()` 一致。KV 中的備份（包括匯出備份和備份列表）與上傳的檔案（明文或 `v1:` 加密）規則相同。加密檔案只有用本實例的 `ENCRYPTION_KEY` 解密成功才會讀取條目；無法解密時返回 500「解密失敗」，不會恢復任何資料。
+
+- **預設值**: 位數、週期為 0、空串、`null` 或缺失時按 6 和 30 處理；型別預設為 TOTP，演算法預設為 SHA1（不區分大小寫和連字元，`sha-256` 儲存為 `SHA256`）。恢復時寫入這些預設值，各備份格式結果一致。
+- **結構檢查**: 金鑰必須是有效的 Base32，且去掉末尾 `=` 後至少 2 個字元；名稱不能為空；`account` 必須是字串。不合格的條目被跳過，計入 `skippedInvalidCount`。
+- **OTP 引數檢查**: 型別只能是 TOTP 或 HOTP，位數只能是 6 或 8，演算法只能是 SHA1、SHA256 或 SHA512，TOTP 週期須為正整數，HOTP 計數器須為非負安全整數。名稱長度和非標準週期（例如 45 秒）不受限制；不適用於該型別的欄位（TOTP 的計數器、HOTP 的週期）不檢查。不符合的條目**原樣保留並恢復**，不計入 `skippedInvalidCount`，也不會讓備份變為不完整；網頁端會逐條隱藏這些記錄並提示。預覽用 `data.unsupportedCount` 和 `data.unsupportedWarnings` 列出它們，恢復成功的響應帶 `unsupportedCount`。
+
+只要有條目被跳過（包括建立備份時已跳過的），預覽會返回 `partial: true`，恢復與匯出返回 400「備份不完整」，不會覆蓋當前資料。
+
+**警告字段**:
+
+| 響應                         | 欄位                       | 內容                                                                                       |
+| ---------------------------- | -------------------------- | ------------------------------------------------------------------------------------------ |
+| 預覽                         | `data.warnings`            | 有條目被跳過時，第 1 項是彙總，其後是解析時被跳過條目的逐條原因；沒有跳過時為 `[]`         |
+| 預覽                         | `data.unsupportedCount`    | 引數不受支援但已保留的條目數，沒有時為 `0`                                                 |
+| 預覽                         | `data.unsupportedWarnings` | 這些條目的逐條原因，不含彙總；沒有時為 `[]`                                                |
+| 恢復成功                     | `unsupportedCount`         | 同預覽的 `data.unsupportedCount`                                                           |
+| 恢復、匯出 400「備份不完整」 | `message`                  | 彙總，帶跳過條數                                                                           |
+| 恢復、匯出 400「備份不完整」 | `warnings`                 | 只含逐條原因，不含彙總。僅在解析時有條目被跳過才出現；只在建立備份時跳過過條目則省略該欄位 |
+
+- 逐條原因的格式為「第 N 條（服務名）：原因」，同一條目有多個原因時用「；」連線，英文為 `Entry N (name): reason; reason`。服務名為空的條目顯示為「未命名」（英文 `Untitled`）。條目按在備份中出現的順序從 1 編號。
+- 每個列表最多 10 行。超過 10 條時列出前 9 條，第 10 行為「另有 N 條」（英文 `N more entries`）。
+- 彙總和原因都按請求語言返回。
+
+**ID**: 字串 ID 原樣保留，舊的數字 ID 儲存為對應的字串（例如 `7` 儲存為 `"7"`）。只有缺失、含不安全字元（空白、引號、`<`、`>`、`&`、反斜槓）或重複的 ID 會被替換為新 UUID，重複按字串比較。
 
 **請求體**:
 
@@ -918,28 +1185,29 @@ KV 備份恢復:
 - `backupContent`: 上傳檔案原始文本內容，可為明文備份或 `v1:` 加密備份
 - `preview`: `true` 時僅返回預覽，不執行恢復
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
 	"success": true,
-	"message": "恢復備份成功，共恢復 15 個金鑰",
+	"message": "恢复备份成功，共恢复 15 个密钥",
 	"backupKey": "backup_2026-04-17_06-05-18-599-us85.txt",
 	"count": 15,
 	"timestamp": "2026-04-17T06:05:18.599Z",
 	"sourceEncrypted": true,
 	"format": "txt",
-	"source": "kv"
+	"source": "kv",
+	"unsupportedCount": 1
 }
 ```
 
-**預覽回應** (`preview: true`):
+**預覽響應** (`preview: true`):
 
 ```json
 {
 	"success": true,
 	"data": {
-		"message": "備份預覽取得成功",
+		"message": "备份预览获取成功",
 		"backupKey": "backup_2026-04-17_06-05-18-599-us85.txt",
 		"count": 15,
 		"timestamp": "2026-04-17T06:05:18.599Z",
@@ -949,19 +1217,31 @@ KV 備份恢復:
 		"partial": false,
 		"skippedInvalidCount": 0,
 		"warnings": [],
+		"unsupportedCount": 1,
+		"unsupportedWarnings": ["第 2 条（GitHub）：验证码位数仅支持6位或8位"],
 		"secrets": []
 	}
 }
 ```
 
-**錯誤回應**:
+有條目被跳過時，預覽仍返回 200，`partial` 為 `true`，`data.warnings` 以彙總開頭:
+
+```json
+{
+	"partial": true,
+	"skippedInvalidCount": 1,
+	"warnings": ["该备份在创建或解析时已跳过 1 条无效密钥，无法保证数据完整，已阻止恢复或导出", "第 3 条（Short）：缺少有效密钥"]
+}
+```
+
+**錯誤響應**:
 
 **404 Not Found** - 備份不存在:
 
 ```json
 {
-	"error": "備份不存在",
-	"message": "找不到指定的備份",
+	"error": "备份不存在",
+	"message": "找不到指定的备份",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -970,11 +1250,195 @@ KV 備份恢復:
 
 ```json
 {
-	"error": "無法恢復",
-	"message": "備份檔案已加密，但未設定 ENCRYPTION_KEY。如需恢復加密備份，請先設定正確的加密金鑰。",
+	"error": "无法恢复",
+	"message": "备份文件已加密，但未配置 ENCRYPTION_KEY。如需恢复加密备份，请先配置正确的加密密钥。",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
+
+**400 Bad Request** - 備份不完整（例如第 3 條的金鑰去掉填充後只剩 1 個字元）。`message` 是彙總，`warnings` 只含逐條原因；預覽時同樣的逐條原因出現在 `data.warnings[0]` 之後:
+
+```json
+{
+	"error": "备份不完整",
+	"message": "该备份在创建或解析时已跳过 1 条无效密钥，无法保证数据完整，已阻止恢复",
+	"warnings": ["第 3 条（Short）：缺少有效密钥"],
+	"timestamp": "2025-10-24T10:30:00.000Z"
+}
+```
+
+---
+
+## WebDAV 與 S3 同步 API
+
+兩類服務均支援多個備份目標，所有端點都需要認證。配置儲存在 KV；配置了 `ENCRYPTION_KEY` 時加密儲存，否則儲存響應會返回 `encrypted: false` 和 `warning`。
+
+### 取得 WebDAV 或 S3 目標列表
+
+**端點**: `GET /api/webdav/config` 或 `GET /api/s3/config`
+
+**WebDAV 成功響應** (200 OK):
+
+```json
+{
+	"destinations": [
+		{
+			"id": "550e8400-e29b-41d4-a716-446655440000",
+			"name": "WebDAV 备份",
+			"enabled": true,
+			"config": {
+				"url": "https://dav.example.com",
+				"username": "backup-user",
+				"password": "",
+				"hasPassword": true,
+				"path": "/2FA-Backups"
+			},
+			"status": { "lastSuccess": null, "lastError": null },
+			"createdAt": "2026-09-16T00:00:00.000Z"
+		}
+	],
+	"count": 1,
+	"maxAllowed": 5
+}
+```
+
+S3 返回相同的外層結構，各目標的 `config` 為：
+
+```json
+{
+	"endpoint": "https://s3.example.com",
+	"bucket": "2fa-backups",
+	"region": "auto",
+	"accessKeyId": "example-access-key",
+	"secretAccessKey": "",
+	"hasSecretKey": true,
+	"prefix": "2fa/"
+}
+```
+
+密碼和 Secret Access Key 不會返回明文，客戶端通過 `hasPassword` / `hasSecretKey` 判斷是否已儲存。`status` 為最近備份推送結果；`maxAllowed: 5` 用於介面提示，當前 WebDAV/S3 儲存 API 未強制校驗目標數量上限。
+
+### 儲存 WebDAV 目標
+
+**端點**: `POST /api/webdav/config`
+
+**請求體**:
+
+```json
+{
+	"name": "WebDAV 备份",
+	"url": "https://dav.example.com",
+	"username": "backup-user",
+	"password": "example-app-password",
+	"path": "/2FA-Backups"
+}
+```
+
+- 新增時省略 `id`；更新時附加目標 `id`，仍需提交 `name`、`url`、`username`。
+- `name` 最多 30 個字元，`url` 必須使用 HTTPS。
+- 首次儲存必須提供 `password`；更新時省略或傳空字串會保留已儲存的密碼。
+- `path` 預設 `/`，儲存時規範化為以 `/` 開頭的目錄路徑。
+
+**成功響應** (200 OK，已配置加密金鑰的示例):
+
+```json
+{
+	"success": true,
+	"message": "WebDAV 配置已保存",
+	"id": "550e8400-e29b-41d4-a716-446655440000",
+	"encrypted": true
+}
+```
+
+### 儲存 S3 目標
+
+**端點**: `POST /api/s3/config`
+
+**請求體**:
+
+```json
+{
+	"name": "S3 备份",
+	"endpoint": "https://s3.example.com",
+	"bucket": "2fa-backups",
+	"region": "auto",
+	"accessKeyId": "example-access-key",
+	"secretAccessKey": "example-secret-key",
+	"prefix": "2fa/"
+}
+```
+
+- 新增時省略 `id`；更新時附加目標 `id`，仍需提交 `name`、`endpoint`、`bucket`、`accessKeyId`。
+- `name` 最多 30 個字元，`endpoint` 必須使用 HTTPS。
+- 首次儲存必須提供 `secretAccessKey`；更新時省略或傳空字串會保留已儲存的金鑰。
+- `region` 預設 `auto`；`prefix` 預設空字串，非空字首會規範化為無前導 `/`、以 `/` 結尾的路徑。
+- 成功響應結構與 WebDAV 相同，`message` 為 `S3 配置已保存`。
+
+兩類服務的新增目標預設啟用；更新配置保留原有啟用狀態。儲存介面不執行連線測試。
+
+### 測試 WebDAV 或 S3 連線
+
+**端點**: `POST /api/webdav/test` 或 `POST /api/s3/test`
+
+請求體與對應儲存介面相同，必填配置欄位也相同。可以攜帶 `id` 並將密碼或 Secret Access Key 留空，以使用該目標已儲存的憑證；僅提交 `id` 不足以完成測試。測試不會儲存配置，但會向遠端寫入測試檔案，當前實現不會自動刪除該檔案。
+
+**WebDAV 成功響應** (200 OK):
+
+```json
+{
+	"success": true,
+	"message": "连接成功，已验证写入权限（测试文件：.2fa-webdav-test.txt）",
+	"method": "PROPFIND"
+}
+```
+
+`method` 為實際連線探測成功的方法。S3 成功響應沒有 `method` 欄位，`message` 中的測試檔案為 `<prefix>.2fa-s3-test.txt`。連線或寫入測試失敗返回 400，例如：
+
+```json
+{
+	"success": false,
+	"message": "写入测试失败：没有写入权限，请检查 Access Key 权限"
+}
+```
+
+### 切換 WebDAV 或 S3 啟用狀態
+
+**端點**: `POST /api/webdav/toggle` 或 `POST /api/s3/toggle`
+
+**請求體**:
+
+```json
+{
+	"id": "550e8400-e29b-41d4-a716-446655440000",
+	"enabled": false
+}
+```
+
+**成功響應** (200 OK):
+
+```json
+{
+	"success": true,
+	"message": "已禁用"
+}
+```
+
+`enabled` 必須為布林值；傳 `true` 時成功訊息為 `已启用`。目標不存在時返回 404。
+
+### 刪除 WebDAV 或 S3 目標
+
+**端點**: `DELETE /api/webdav/config?id={id}` 或 `DELETE /api/s3/config?id={id}`
+
+通過查詢引數指定目標，不需要請求體。成功返回 200，例如：
+
+```json
+{
+	"success": true,
+	"message": "WebDAV 配置已删除"
+}
+```
+
+S3 的成功訊息為 `S3 配置已删除`。缺少 `id` 返回 400，目標不存在返回 404。儲存、刪除、測試、切換介面均使用 `sensitive` 限流（10 次 / 分鐘），四個介面共用一個 S3 計數，見 [Rate Limiting](#rate-limiting)。
 
 ---
 
@@ -982,18 +1446,18 @@ KV 備份恢復:
 
 OneDrive 和 Google Drive 使用同一套目標管理模型:
 
-- 目標設定儲存到 KV，可選使用 `ENCRYPTION_KEY` 加密
+- 目標配置儲存到 KV，可選使用 `ENCRYPTION_KEY` 加密
 - OAuth 授權成功後會立即執行一次自動連線測試
 - 新目標授權成功後預設保持關閉狀態，需要使用者手動啟用
 - 已啟用的目標重新授權後，會保留原有啟用狀態
 - 遠端自動備份寫入的副檔名跟隨「預設匯出格式」設定
 
-### 目標設定欄位
+### 目標配置欄位
 
 ```json
 {
 	"id": "uuid",
-	"name": "工作盤",
+	"name": "工作盘",
 	"folderPath": "/2FA-Backups"
 }
 ```
@@ -1034,18 +1498,18 @@ OneDrive 和 Google Drive 使用同一套目標管理模型:
 
 ```json
 {
-	"name": "工作盤",
+	"name": "工作盘",
 	"folderPath": "/2FA-Backups"
 }
 ```
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
 	"success": true,
 	"id": "550e8400-e29b-41d4-a716-446655440000",
-	"message": "設定已儲存",
+	"message": "配置已保存",
 	"encrypted": true,
 	"warning": null
 }
@@ -1081,7 +1545,7 @@ OneDrive 和 Google Drive 使用同一套目標管理模型:
 }
 ```
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
@@ -1128,6 +1592,7 @@ OneDrive 和 Google Drive 使用同一套目標管理模型:
 
 - `password`: 新管理員密碼
 - `confirmPassword`: 確認密碼，必須與 `password` 完全一致
+- `language`: 可選，初始化時儲存的語言偏好，支援 `auto`、`zh-CN`、`zh-TW`、`en`；`auto` 表示跟隨瀏覽器語言
 
 **密碼規則**:
 
@@ -1137,31 +1602,31 @@ OneDrive 和 Google Drive 使用同一套目標管理模型:
 - 至少包含 1 個數字
 - 至少包含 1 個特殊字元
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
 	"success": true,
-	"message": "密碼設定成功，已自動登入",
+	"message": "密码设置成功，已自动登录",
 	"expiresAt": "2026-05-17T10:30:00.000Z",
 	"expiresIn": "30天"
 }
 ```
 
-**回應頭**:
+**響應頭**:
 
 ```http
 Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000; Path=/
 ```
 
-**錯誤回應**:
+**錯誤響應**:
 
 **400 Bad Request** - 引數缺失、兩次密碼不一致或密碼強度不足:
 
 ```json
 {
 	"error": "ValidationError",
-	"message": "兩次輸入的密碼不一致",
+	"message": "两次输入的密码不一致",
 	"statusCode": 400,
 	"details": {
 		"issue": "password_mismatch"
@@ -1175,7 +1640,7 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 ```json
 {
 	"error": "ConflictError",
-	"message": "密碼已設定，無法重複設定。如需修改密碼，請聯絡管理員。",
+	"message": "密码已设置，无法重复设置。如需修改密码，请联系管理员。",
 	"statusCode": 409,
 	"details": {
 		"operation": "first_time_setup",
@@ -1185,12 +1650,12 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 }
 ```
 
-**500 Internal Server Error** - KV 未繫結或服務端設定異常:
+**500 Internal Server Error** - KV 未繫結或服務端配置異常:
 
 ```json
 {
-	"error": "設定失敗",
-	"message": "KV 儲存未繫結，請在 Cloudflare Dashboard 或 wrangler.toml 中設定 SECRETS_KV 名稱空間後重試",
+	"error": "设置失败",
+	"message": "KV 存储未绑定，请在 Cloudflare Dashboard 或 wrangler.toml 中配置 SECRETS_KV 命名空间后重试",
 	"timestamp": "2026-04-17T10:30:00.000Z"
 }
 ```
@@ -1215,23 +1680,23 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 }
 ```
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
 	"success": true,
-	"message": "密碼修改成功，請重新登入"
+	"message": "密码修改成功，请重新登录"
 }
 ```
 
-**錯誤回應**:
+**錯誤響應**:
 
 **400 Bad Request** - 引數缺失、兩次新密碼不一致或新密碼強度不足:
 
 ```json
 {
 	"error": "ValidationError",
-	"message": "請提供當前密碼、新密碼和確認密碼",
+	"message": "请提供当前密码、新密码和确认密码",
 	"statusCode": 400,
 	"details": {
 		"missing": ["confirmPassword"]
@@ -1245,7 +1710,7 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 ```json
 {
 	"error": "AuthenticationError",
-	"message": "密碼錯誤",
+	"message": "密码错误",
 	"statusCode": 401,
 	"details": {
 		"operation": "change_password"
@@ -1254,12 +1719,12 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 }
 ```
 
-**500 Internal Server Error** - 服務端未設定 KV 或尚未完成首次設定:
+**500 Internal Server Error** - 服務端未配置 KV 或尚未完成首次設定:
 
 ```json
 {
 	"error": "ConfigurationError",
-	"message": "未設定密碼，請先完成首次設定",
+	"message": "未设置密码，请先完成首次设置",
 	"statusCode": 500,
 	"details": {
 		"setupRequired": true
@@ -1276,9 +1741,9 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 
 **認證**: ✅ 需要
 
-**描述**: 取得當前系統設定。若設定不存在或已損壞，服務端會自動回退到預設值。
+**描述**: 取得當前系統設定。若設定不存在或已損壞，服務端會自動回退到預設值；尚未設定的語言偏好不返回 `language` 欄位，以保留客戶端已有的語言選擇。
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
@@ -1293,15 +1758,16 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 - `jwtExpiryDays`: JWT 登入有效期，範圍 `1~365`
 - `maxBackups`: 自動備份保留數量，範圍 `0~1000`；`0` 表示不限制
 - `defaultExportFormat`: 預設匯出格式，支援 `txt`、`json`、`csv`、`html`
+- `language`: 已儲存的語言偏好，支援 `auto`、`zh-CN`、`zh-TW`、`en`。欄位缺失表示尚未設定，與明確儲存的 `auto` 不同
 
-**錯誤回應**:
+**錯誤響應**:
 
 **500 Internal Server Error** - 讀取設定失敗:
 
 ```json
 {
-	"error": "取得設定失敗",
-	"message": "讀取設定時發生錯誤",
+	"error": "获取设置失败",
+	"message": "读取设置时发生错误",
 	"timestamp": "2026-04-17T10:30:00.000Z"
 }
 ```
@@ -1330,13 +1796,14 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 
 - 可只提交任意一個欄位進行區域性更新
 - `defaultExportFormat` 不僅影響匯出按鈕預設選項，也會影響新建立備份檔案和遠端自動備份的副檔名
+- `language` 支援 `auto`、`zh-CN`、`zh-TW`、`en`；儲存其他欄位不會將尚未設定的語言變為 `auto`
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
 	"success": true,
-	"message": "設定已儲存",
+	"message": "设置已保存",
 	"settings": {
 		"jwtExpiryDays": 30,
 		"maxBackups": 100,
@@ -1345,14 +1812,14 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 }
 ```
 
-**錯誤回應**:
+**錯誤響應**:
 
-**400 Bad Request** - 欄位值非法:
+**400 Bad Request** - 字段值非法:
 
 ```json
 {
 	"error": "ValidationError",
-	"message": "預設匯出格式僅支援：txt, json, csv, html",
+	"message": "默认导出格式仅支持：txt, json, csv, html",
 	"statusCode": 400,
 	"details": {
 		"field": "defaultExportFormat",
@@ -1366,8 +1833,8 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 
 ```json
 {
-	"error": "請求過於頻繁",
-	"message": "您的請求過於頻繁，請稍後再試",
+	"error": "请求过于频繁",
+	"message": "您的请求过于频繁，请稍后再试",
 	"retryAfter": 30,
 	"timestamp": "2026-04-17T10:30:00.000Z"
 }
@@ -1377,8 +1844,8 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 
 ```json
 {
-	"error": "儲存設定失敗",
-	"message": "儲存設定時發生錯誤",
+	"error": "保存设置失败",
+	"message": "保存设置时发生错误",
 	"timestamp": "2026-04-17T10:30:00.000Z"
 }
 ```
@@ -1389,11 +1856,11 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 
 ### 登入
 
-見 [取得認證 Token](#取得認證-token)
+見 [取得認證 Token](#获取认证-token)
 
-### Token 重新整理
+### Token 刷新
 
-見 [Token 重新整理](#token-重新整理)
+見 [Token 重新整理](#token-刷新)
 
 ### 退出登入
 
@@ -1413,23 +1880,23 @@ Set-Cookie: auth_token=<JWT_TOKEN>; HttpOnly; Secure; SameSite=Strict; Max-Age=2
 
 **請求體**: 無
 
-**成功回應** (200 OK):
+**成功響應** (200 OK):
 
 ```json
 {
 	"success": true,
-	"message": "已退出登入"
+	"message": "已退出登录"
 }
 ```
 
-回應同時附帶：
+響應同時附帶：
 
 ```http
 Set-Cookie: auth_token=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly; SameSite=Strict; Secure
 Cache-Control: no-store
 ```
 
-**失敗回應**:
+**失敗響應**:
 
 | 狀態碼 | 觸發條件                                                                      | 錯誤標題     |
 | ------ | ----------------------------------------------------------------------------- | ------------ |
@@ -1454,15 +1921,18 @@ Cache-Control: no-store
 | **409** | Conflict              | 資源衝突（如重複新增） |
 | **429** | Too Many Requests     | 超過限流限制           |
 | **500** | Internal Server Error | 伺服器內部錯誤         |
+| **503** | Service Unavailable   | 儲存服務暫時不可用     |
 
-### 錯誤回應格式
+讀寫金鑰的請求由 Durable Object `SECRETS_STORE` 依次處理（見 [部署指南：儲存繫結](DEPLOYMENT.md#存储绑定)）。修改請求無法送達它時返回 503，`error` 為 `存储服务暂时不可用`，`message` 為 `无法确认本次修改是否已保存，请刷新后重试`：修改可能已經儲存，重試前先重新整理列表確認。讀取請求在這種情況下改為直接讀取 KV，可能暫時看到稍舊的列表。
 
-所有錯誤回應都遵循統一格式：
+### 錯誤響應格式
+
+所有錯誤響應都遵循統一格式：
 
 ```json
 {
-	"error": "錯誤標題",
-	"message": "詳細錯誤資訊",
+	"error": "错误标题",
+	"message": "详细错误信息",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -1473,8 +1943,8 @@ Cache-Control: no-store
 
 ```json
 {
-	"error": "認證失敗",
-	"message": "訪問令牌無效或已過期",
+	"error": "认证失败",
+	"message": "访问令牌无效或已过期",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -1483,8 +1953,8 @@ Cache-Control: no-store
 
 ```json
 {
-	"error": "引數錯誤",
-	"message": "金鑰格式無效，必須是有效的 Base32 格式",
+	"error": "参数错误",
+	"message": "密钥格式无效，必须是有效的 Base32 格式",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -1493,8 +1963,8 @@ Cache-Control: no-store
 
 ```json
 {
-	"error": "金鑰不存在",
-	"message": "找不到指定的金鑰",
+	"error": "密钥不存在",
+	"message": "找不到指定的密钥",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -1503,8 +1973,8 @@ Cache-Control: no-store
 
 ```json
 {
-	"error": "金鑰已存在",
-	"message": "相同服務名稱和帳戶的金鑰已存在",
+	"error": "密钥已存在",
+	"message": "相同服务名称和账户的密钥已存在",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
 ```
@@ -1513,10 +1983,13 @@ Cache-Control: no-store
 
 ```json
 {
-	"error": "請求過於頻繁",
-	"message": "您的請求過於頻繁，請稍後再試",
+	"error": "请求过于频繁",
+	"message": "您的请求次数过多，请在 30 秒后重试",
 	"retryAfter": 30,
-	"timestamp": "2025-10-24T10:30:00.000Z"
+	"limit": 10,
+	"remaining": 0,
+	"resetAt": "2026-01-01T00:00:30.000Z",
+	"algorithm": "sliding-window"
 }
 ```
 
@@ -1524,8 +1997,8 @@ Cache-Control: no-store
 
 ```json
 {
-	"error": "伺服器錯誤",
-	"message": "請求處理失敗，請稍後重試",
+	"error": "服务器错误",
+	"message": "请求处理失败，请稍后重试",
 	"errorId": "err_1729765800_abc123",
 	"timestamp": "2025-10-24T10:30:00.000Z"
 }
@@ -1537,36 +2010,39 @@ Cache-Control: no-store
 
 ### 限流策略
 
-所有 API 端點都有限流保護，防止濫用和 DDoS 攻擊。
+當前由各處理函式顯式呼叫限流，並未在路由入口統一限流。實際呼叫的規則如下：
 
-| 端點類別                             | 限流規則 | 視窗時間 | 預設名稱    |
-| ------------------------------------ | -------- | -------- | ----------- |
-| **登入** (`/api/login`)              | 5 次     | 1 分鐘   | `login`     |
-| **退出登入** (`/api/logout`)         | 10 次    | 1 分鐘   | `sensitive` |
-| **標準 API** (`/api/secrets` CRUD)   | 30 次    | 1 分鐘   | `api`       |
-| **敏感操作** (刪除、匯出)            | 10 次    | 1 分鐘   | `sensitive` |
-| **批次操作** (`/api/secrets/batch`)  | 20 次    | 5 分鐘   | `bulk`      |
-| **批次匯出** (`/api/secrets/export`) | 10 次    | 1 分鐘   | `sensitive` |
-| **OTP 生成** (`/otp/*`)              | 100 次   | 1 分鐘   | `global`    |
-| **備份管理** (`/api/backup`)         | 5 次     | 1 分鐘   | -           |
-| **備份查詢** (`/api/backup`)         | 30 次    | 1 分鐘   | `api`       |
-| **首次設定** (`/api/setup`)          | 5 次     | 1 分鐘   | `login`     |
+| 操作                                                       | 限流規則 | 視窗時間 | 預設名稱    |
+| ---------------------------------------------------------- | -------- | -------- | ----------- |
+| 登入、首次設定                                             | 5 次     | 1 分鐘   | `login`     |
+| 退出登入、修改密碼、儲存系統設定                           | 10 次    | 1 分鐘   | `sensitive` |
+| 刪除金鑰、手動觸發備份                                     | 10 次    | 1 分鐘   | `sensitive` |
+| WebDAV/S3 儲存、刪除、連線測試、切換啟用狀態               | 10 次    | 1 分鐘   | `sensitive` |
+| OneDrive/Google Drive 儲存、刪除、切換啟用狀態、啟動 OAuth | 10 次    | 1 分鐘   | `sensitive` |
+| 批次新增金鑰 (`POST /api/secrets/batch`)                   | 20 次    | 5 分鐘   | `bulk`      |
+| 批次匯出金鑰 (`POST /api/secrets/export`)                  | 10 次    | 1 分鐘   | `sensitive` |
 
-### 限流回應頭
+每類操作用 `scopedRateLimitKey(操作名, IP)` 生成自己的鍵（如 `login:<IP>`、`settings:<IP>`、`export:<IP>`），記錄在 `ratelimit:v2:<键>`，因此一類操作不會用掉另一類的配額，例如連續刪除帳戶不會擋住登入。同一類的多個介面共用一個計數：WebDAV 的儲存、刪除、連線測試、切換啟用狀態共用 `webdav:<IP>`，S3、OneDrive、Google Drive 同理。
 
-所有 API 回應都包含限流資訊頭：
+金鑰讀取/新增/更新、HOTP 計數器操作、備份列表/匯出/恢復、系統設定和雲盤配置讀取、時間校準、Token 重新整理、OAuth 回撥、Favicon 代理以及公開 OTP 生成，當前沒有顯式應用限流。`api`（30 次 / 分鐘）和 `global`（100 次 / 分鐘）雖然定義在預設中，但當前路由未使用這些預設。
+
+### 限流響應頭
+
+登入和首次設定的成功響應包含以下三個響應頭。由限流器生成的 429 響應還包含 `Retry-After` 和 `X-RateLimit-Algorithm`；其他響應不保證攜帶限流頭。
 
 ```http
-X-RateLimit-Limit: 60
-X-RateLimit-Remaining: 45
-X-RateLimit-Reset: 1729765860
+X-RateLimit-Limit: 5
+X-RateLimit-Remaining: 4
+X-RateLimit-Reset: 1767225630000
 ```
 
-| Header                  | 說明                            |
-| ----------------------- | ------------------------------- |
-| `X-RateLimit-Limit`     | 視窗時間內的最大請求數          |
-| `X-RateLimit-Remaining` | 視窗時間內剩餘請求數            |
-| `X-RateLimit-Reset`     | 限流視窗重置時間（Unix 時間戳） |
+| Header                  | 說明                                                             |
+| ----------------------- | ---------------------------------------------------------------- |
+| `X-RateLimit-Limit`     | 視窗時間內的最大請求數                                           |
+| `X-RateLimit-Remaining` | 視窗時間內剩餘請求數                                             |
+| `X-RateLimit-Reset`     | 最早一條記錄離開當前視窗的時間（Unix 毫秒時間戳）                |
+| `X-RateLimit-Algorithm` | 使用的演算法，當前為 `sliding-window`；在限流器的 429 響應中返回 |
+| `Retry-After`           | 建議等待的秒數；在限流器的 429 響應中返回                        |
 
 ### 超過限流
 
@@ -1576,32 +2052,36 @@ X-RateLimit-Reset: 1729765860
 HTTP/1.1 429 Too Many Requests
 Content-Type: application/json
 Retry-After: 30
-X-RateLimit-Limit: 60
+X-RateLimit-Limit: 10
 X-RateLimit-Remaining: 0
-X-RateLimit-Reset: 1729765860
+X-RateLimit-Reset: 1767225630000
+X-RateLimit-Algorithm: sliding-window
 ```
 
 ```json
 {
-	"error": "請求過於頻繁",
-	"message": "您的請求過於頻繁，請稍後再試",
+	"error": "请求过于频繁",
+	"message": "您的请求次数过多，请在 30 秒后重试",
 	"retryAfter": 30,
-	"timestamp": "2025-10-24T10:30:00.000Z"
+	"limit": 10,
+	"remaining": 0,
+	"resetAt": "2026-01-01T00:00:30.000Z",
+	"algorithm": "sliding-window"
 }
 ```
 
-### 限流演算法
+### 限流算法
 
 使用**滑動視窗 (Sliding Window)** 演算法：
 
 ```
-時間軸: ───────────────────────────→
-         [最近 60 秒滑動視窗]
-                ↑ 當前請求時間
+时间轴: ───────────────────────────→
+         [最近 60 秒滑动窗口]
+                ↑ 当前请求时间
 
-統計範圍: 僅計算當前時刻向前回溯 windowSeconds 內的請求
-放行條件: 視窗內請求數 < maxAttempts
-視窗移動: 每次請求到來時重新計算，而不是等待整分鐘重置
+统计范围: 仅计算当前时刻向前回溯 windowSeconds 内的请求
+放行条件: 窗口内请求数 < maxAttempts
+窗口移动: 每次请求到来时重新计算，而不是等待整分钟重置
 ```
 
 **演算法特點**:
@@ -1614,7 +2094,7 @@ X-RateLimit-Reset: 1729765860
 **實現說明**:
 
 - 基於 Cloudflare KV 儲存限流狀態
-- 使用客戶端 IP 地址作為限流鍵（來自 `CF-Connecting-IP` header）
+- 客戶端 IP 優先取 `CF-Connecting-IP`，其次為 `X-Real-IP`、`X-Forwarded-For` 的首項；缺失時使用 `unknown`。限流鍵為 `操作名:IP`，每類操作單獨計數
 - KV 自動過期機制確保視窗狀態自動清理
 - 限流檢查失敗時採用 "fail open" 策略（允許請求通過，不影響正常使用者）
 
@@ -1627,7 +2107,7 @@ X-RateLimit-Reset: 1729765860
 #### 登入並取得金鑰
 
 ```javascript
-// 1. 登入
+// 1. 登录
 const loginResponse = await fetch('https://2fa.example.com/api/login', {
 	method: 'POST',
 	headers: {
@@ -1636,19 +2116,19 @@ const loginResponse = await fetch('https://2fa.example.com/api/login', {
 	body: JSON.stringify({
 		credential: 'YOUR_PASSWORD',
 	}),
-	credentials: 'include', // 重要：攜帶 Cookie
+	credentials: 'include', // 重要：携带 Cookie
 });
 
 if (loginResponse.ok) {
-	console.log('登入成功');
+	console.log('登录成功');
 
-	// 2. 取得金鑰列表（Cookie 自動攜帶）
+	// 2. 获取密钥列表（Cookie 自动携带）
 	const secretsResponse = await fetch('https://2fa.example.com/api/secrets', {
-		credentials: 'include', // 重要：攜帶 Cookie
+		credentials: 'include', // 重要：携带 Cookie
 	});
 
 	const secrets = await secretsResponse.json();
-	console.log('金鑰列表:', secrets);
+	console.log('密钥列表:', secrets);
 }
 ```
 
@@ -1670,9 +2150,9 @@ const response = await fetch('https://2fa.example.com/api/secrets', {
 
 const result = await response.json();
 if (response.ok) {
-	console.log('金鑰新增成功:', result.data);
+	console.log('密钥添加成功:', result.data);
 } else {
-	console.error('新增失敗:', result.message);
+	console.error('添加失败:', result.message);
 }
 ```
 
@@ -1682,7 +2162,7 @@ if (response.ok) {
 const response = await fetch('https://2fa.example.com/otp/JBSWY3DPEHPK3PXP?type=totp&period=30&format=json');
 
 const result = await response.json();
-console.log('當前 OTP:', result.token);
+console.log('当前 OTP:', result.token);
 ```
 
 ### cURL
@@ -1693,14 +2173,14 @@ console.log('當前 OTP:', result.token);
 curl -X POST https://2fa.example.com/api/login \
   -H "Content-Type: application/json" \
   -d '{"credential":"YOUR_PASSWORD"}' \
-  -c cookies.txt  # 儲存 Cookie
+  -c cookies.txt  # 保存 Cookie
 ```
 
 #### 取得金鑰列表
 
 ```bash
 curl https://2fa.example.com/api/secrets \
-  -b cookies.txt  # 使用儲存的 Cookie
+  -b cookies.txt  # 使用保存的 Cookie
 ```
 
 #### 新增新金鑰
@@ -1722,12 +2202,20 @@ curl -X POST https://2fa.example.com/api/secrets \
 curl "https://2fa.example.com/otp/JBSWY3DPEHPK3PXP?format=json"
 ```
 
+#### 回滾到 1.8.0 之前的版本前壓實 HOTP 計數器
+
+```bash
+curl -X POST https://2fa.example.com/api/secrets/counters/compact \
+  -H "X-Confirm-Maintenance: compact-hotp-counters" \
+  -b cookies.txt
+```
+
 ### Python
 
 ```python
 import requests
 
-# 1. 登入
+# 1. 登录
 session = requests.Session()
 login_response = session.post(
     'https://2fa.example.com/api/login',
@@ -1737,16 +2225,16 @@ login_response = session.post(
 )
 
 if login_response.ok:
-    print('登入成功')
+    print('登录成功')
 
-    # 2. 取得金鑰列表
+    # 2. 获取密钥列表
     secrets_response = session.get(
         'https://2fa.example.com/api/secrets'
     )
     secrets = secrets_response.json()
-    print('金鑰列表:', secrets)
+    print('密钥列表:', secrets)
 
-    # 3. 新增新金鑰
+    # 3. 添加新密钥
     add_response = session.post(
         'https://2fa.example.com/api/secrets',
         json={
@@ -1755,36 +2243,17 @@ if login_response.ok:
             'secret': 'JBSWY3DPEHPK3PXP'
         }
     )
-    print('新增結果:', add_response.json())
+    print('添加结果:', add_response.json())
 ```
-
----
-
-## Webhook 整合（計劃中）
-
-> **狀態**: 🚧 計劃中，尚未實現
-
-未來版本將支援 Webhook 整合，用於：
-
-- 金鑰新增/刪除通知
-- 備份完成通知
-- 異常登入警報
-
----
-
-## GraphQL API（計劃中）
-
-> **狀態**: 🚧 計劃中，尚未實現
-
-未來版本可能提供 GraphQL 端點，提供更靈活的資料查詢。
 
 ---
 
 ## 相關文件
 
 - [架構文件](ARCHITECTURE.md) - 瞭解系統設計
-- [部署指南](DEPLOYMENT.md) - 部署和設定
-- [功能文件](features/) - 各功能詳解
+- [部署指南](DEPLOYMENT.md) - 部署和配置
+- [文件中心](README.md) - 功能與開發文件索引
+- [雲盤備份配置](CLOUD_DRIVE_SETUP.md) - OneDrive 和 Google Drive OAuth 配置
 
 ---
 

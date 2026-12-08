@@ -2,10 +2,10 @@
  * 資料加密/解密工具模組
  * 使用 AES-GCM 256位加密演算法保護敏感資料
  *
- * 設定說明：
- * - ENCRYPTION_KEY 是可選設定項
- * - 如果設定了 ENCRYPTION_KEY，資料將被加密儲存（推薦）
- * - 如果未設定 ENCRYPTION_KEY，資料將以明文儲存
+ * 配置說明：
+ * - ENCRYPTION_KEY 是可選配置項
+ * - 如果配置了 ENCRYPTION_KEY，資料將被加密儲存（推薦）
+ * - 如果未配置 ENCRYPTION_KEY，資料將以明文儲存
  * - 可以隨時從明文模式切換到加密模式，但反向切換會導致無法讀取已加密的資料
  *
  * 安全特性：
@@ -21,12 +21,12 @@ import { ValidationError, ConfigurationError, ErrorFactory } from './errors.js';
  * 從環境變數取得加密金鑰（內部函式）
  * @param {Object} env - 環境變數物件
  * @returns {Promise<CryptoKey>} 加密金鑰
- * @throws {Error} 如果未設定 ENCRYPTION_KEY
+ * @throws {Error} 如果未配置 ENCRYPTION_KEY
  */
 async function getEncryptionKey(env) {
 	if (!env.ENCRYPTION_KEY) {
 		throw ErrorFactory.missingConfig('ENCRYPTION_KEY', {
-			hint: '請使用 "wrangler secret put ENCRYPTION_KEY" 設定加密金鑰',
+			hint: '请使用 "wrangler secret put ENCRYPTION_KEY" 设置加密密钥',
 		});
 	}
 
@@ -74,12 +74,12 @@ export async function encryptData(data, env) {
 		// 版本號用於將來可能的加密演算法升級
 		return `v1:${ivBase64}:${encryptedBase64}`;
 	} catch (error) {
-		// 如果是已知的設定錯誤，直接丟擲
+		// 如果是已知的配置錯誤，直接丟擲
 		if (error instanceof ConfigurationError) {
 			throw error;
 		}
 
-		console.error('資料加密失敗:', error);
+		console.error('数据加密失败:', error);
 		throw ErrorFactory.encryptionFailed({
 			originalError: error.message,
 		});
@@ -88,18 +88,18 @@ export async function encryptData(data, env) {
 
 /**
  * 解密資料
- * @param {string} encryptedString - 加密的字串
+ * @param {string} encryptedString - 加密的字符串
  * @param {Object} env - 環境變數物件
  * @returns {Promise<Object>} 解密後的資料物件
  * @throws {Error} 如果解密失敗或資料已損壞
  */
 export async function decryptData(encryptedString, env) {
 	try {
-		// 解析加密字串
+		// 解析加密字符串
 		const parts = encryptedString.split(':');
 
 		if (parts.length !== 3) {
-			throw new ValidationError('加密資料格式無效', {
+			throw new ValidationError('加密数据格式无效', {
 				format: 'expected "version:iv:encryptedData"',
 				received: `${parts.length} parts`,
 			});
@@ -109,7 +109,7 @@ export async function decryptData(encryptedString, env) {
 
 		// 檢查版本
 		if (version !== 'v1') {
-			throw new ValidationError(`不支援的加密版本: ${version}`, {
+			throw new ValidationError(`不支持的加密版本: ${version}`, {
 				supportedVersions: ['v1'],
 				receivedVersion: version,
 			});
@@ -139,15 +139,15 @@ export async function decryptData(encryptedString, env) {
 
 		return JSON.parse(jsonString);
 	} catch (error) {
-		// 如果是已知的設定或驗證錯誤，直接丟擲
+		// 如果是已知的配置或驗證錯誤，直接丟擲
 		if (error instanceof ConfigurationError || error instanceof ValidationError) {
 			throw error;
 		}
 
-		console.error('資料解密失敗:', error);
+		console.error('数据解密失败:', error);
 		throw ErrorFactory.decryptionFailed({
 			originalError: error.message,
-			hint: '資料可能已損壞或使用了錯誤的金鑰',
+			hint: '数据可能已损坏或使用了错误的密钥',
 		});
 	}
 }
@@ -183,8 +183,8 @@ export async function generateEncryptionKey() {
  */
 export async function encryptSecrets(secrets, env) {
 	if (!env.ENCRYPTION_KEY) {
-		console.warn('⚠️  ENCRYPTION_KEY 未設定，資料將以明文儲存！強烈建議設定加密金鑰。');
-		// 向後相容：如果沒有設定加密金鑰，返回明文 JSON
+		console.warn('⚠️  ENCRYPTION_KEY 未配置，数据将以明文存储！强烈建议配置加密密钥。');
+		// 向後相容：如果沒有配置加密金鑰，返回明文 JSON
 		return JSON.stringify(secrets);
 	}
 
@@ -206,8 +206,8 @@ export async function decryptSecrets(data, env) {
 	if (isEncrypted(data)) {
 		// 資料已加密，需要解密
 		if (!env.ENCRYPTION_KEY) {
-			throw new ConfigurationError('檢測到已有加密資料，但未設定 ENCRYPTION_KEY', {
-				hint: '請恢復原來的 ENCRYPTION_KEY 後再訪問、修改、匯出或恢復資料',
+			throw new ConfigurationError('检测到已有加密数据，但未配置 ENCRYPTION_KEY', {
+				hint: '请恢复原来的 ENCRYPTION_KEY 后再访问、修改、导出或恢复数据',
 				actionRequired: 'restore_original_encryption_key',
 			});
 		}
@@ -215,17 +215,17 @@ export async function decryptSecrets(data, env) {
 	} else {
 		// 資料未加密（舊資料），直接解析
 		if (!env.ENCRYPTION_KEY) {
-			console.log('✅ 未設定 ENCRYPTION_KEY，使用明文模式');
+			console.log('✅ 未配置 ENCRYPTION_KEY，使用明文模式');
 		} else {
-			console.warn('⚠️  檢測到未加密的資料，建議儘快遷移到加密儲存');
+			console.warn('⚠️  检测到未加密的数据，建议尽快迁移到加密存储');
 		}
 		try {
 			return JSON.parse(data);
 		} catch (error) {
-			console.error('解析未加密資料失敗:', error);
-			throw new ValidationError('金鑰資料格式無效', {
+			console.error('解析未加密数据失败:', error);
+			throw new ValidationError('密钥数据格式无效', {
 				originalError: error.message,
-				hint: '儲存中的金鑰資料已損壞或格式不相容，請修復後再重試',
+				hint: '存储中的密钥数据已损坏或格式不兼容，请修复后再重试',
 			});
 		}
 	}
@@ -234,7 +234,7 @@ export async function decryptSecrets(data, env) {
 /**
  * 將 ArrayBuffer 轉換為 Base64 字串
  * @param {ArrayBuffer|Uint8Array} buffer - 要轉換的緩衝區
- * @returns {string} Base64 字串
+ * @returns {string} Base64 字符串
  */
 function arrayBufferToBase64(buffer) {
 	const uint8Array = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
@@ -247,7 +247,7 @@ function arrayBufferToBase64(buffer) {
 
 /**
  * 將 Base64 字串轉換為 ArrayBuffer
- * @param {string} base64 - Base64 字串
+ * @param {string} base64 - Base64 字符串
  * @returns {Uint8Array} ArrayBuffer
  */
 function base64ToArrayBuffer(base64) {
@@ -260,17 +260,17 @@ function base64ToArrayBuffer(base64) {
 }
 
 /**
- * 驗證加密設定是否正確
+ * 驗證加密配置是否正確
  * @param {Object} env - 環境變數物件
  * @returns {Object} 驗證結果 {configured: boolean, valid: boolean, message: string}
  */
 export async function validateEncryptionConfig(env) {
-	// 檢查是否設定了加密金鑰
+	// 檢查是否配置了加密金鑰
 	if (!env.ENCRYPTION_KEY) {
 		return {
 			configured: false,
-			valid: true, // 未設定金鑰也是有效的（使用明文模式）
-			message: '未設定 ENCRYPTION_KEY。將使用明文模式儲存資料。建議設定加密金鑰以增強安全性。',
+			valid: true, // 未配置金鑰也是有效的（使用明文模式）
+			message: '未配置 ENCRYPTION_KEY。将使用明文模式存储数据。建议配置加密密钥以增强安全性。',
 		};
 	}
 
@@ -287,20 +287,20 @@ export async function validateEncryptionConfig(env) {
 			return {
 				configured: true,
 				valid: true,
-				message: '✅ 加密設定正確，資料將被加密儲存',
+				message: '✅ 加密配置正确，数据将被加密存储',
 			};
 		} else {
 			return {
 				configured: true,
 				valid: false,
-				message: '加密設定異常：加密後無法正確解密',
+				message: '加密配置异常：加密后无法正确解密',
 			};
 		}
 	} catch (error) {
 		return {
 			configured: true,
 			valid: false,
-			message: `加密設定錯誤: ${error.message}`,
+			message: `加密配置错误: ${error.message}`,
 		};
 	}
 }

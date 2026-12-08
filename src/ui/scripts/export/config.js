@@ -1,82 +1,82 @@
 /**
- * 匯出模組 - 格式設定
- * 包含二級格式選擇設定和排序函式
+ * 匯出模組 - 格式配置
+ * 包含二級格式選擇配置和排序函式
  */
 
 /**
- * 取得匯出設定程式碼
+ * 取得匯出配置程式碼
  * @returns {string} JavaScript 程式碼
  */
 export function getExportConfigCode() {
 	return `
-    // ========== 匯出設定模組 ==========
+    // ========== 匯出配置模組 ==========
 
-    // 需要二級選擇的格式設定
-    const subFormatConfigs = {
+    // 需要二級選擇的格式配置
+    function getSubFormatConfigs() { return {
       'freeotp-plus-multi': {
-        title: '選擇 FreeOTP+ 匯出格式',
+        title: t('transferFreeOTPFormat'),
         options: [
           {
             id: 'freeotp-plus',
             icon: '🔓',
-            name: 'FreeOTP+ 原生',
+            name: t('transferFreeOTPNative'),
             ext: '.json',
-            desc: '社群版原生格式，明文JSON檔案',
+            desc: t('transferFreeOTPDesc'),
             compat: 'FreeOTP+ (Android)'
           },
           {
             id: 'freeotp-txt',
             icon: '🔓',
-            name: '標準格式',
+            name: t('transferStandardFormat'),
             ext: '.txt',
-            desc: 'OTPAuth URL格式，相容所有驗證器',
-            compat: '通用'
+            desc: t('transferOTPAuthDesc'),
+            compat: t('transferUniversal')
           }
         ]
       },
       'aegis-multi': {
-        title: '選擇 Aegis 匯出格式',
+        title: t('transferAegisFormat'),
         options: [
           {
             id: 'aegis',
             icon: '🔓',
-            name: 'Aegis 原生',
+            name: t('transferAegisNative'),
             ext: '.json',
-            desc: 'Aegis Authenticator 完整格式',
+            desc: t('transferAegisDesc'),
             compat: 'Aegis (Android)'
           },
           {
             id: 'aegis-txt',
             icon: '🔓',
-            name: '標準格式',
+            name: t('transferStandardFormat'),
             ext: '.txt',
-            desc: 'OTPAuth URL格式，相容所有驗證器',
-            compat: '通用'
+            desc: t('transferOTPAuthDesc'),
+            compat: t('transferUniversal')
           }
         ]
       },
       'authpro-multi': {
-        title: '選擇 Authenticator Pro 匯出格式',
+        title: t('transferAuthProFormat'),
         options: [
           {
             id: 'authpro',
             icon: '🔓',
-            name: 'Auth Pro 原生',
+            name: t('transferAuthProNative'),
             ext: '.authpro',
-            desc: 'Stratum 原生格式',
+            desc: t('transferStratumDesc'),
             compat: 'Authenticator Pro'
           },
           {
             id: 'authenticator-txt',
             icon: '🔓',
-            name: '標準格式',
+            name: t('transferStandardFormat'),
             ext: '.txt',
-            desc: 'OTPAuth URL格式，相容所有驗證器',
-            compat: '通用'
+            desc: t('transferOTPAuthDesc'),
+            compat: t('transferUniversal')
           }
         ]
       }
-    };
+    }; }
 
     /**
      * 根據排序選項對金鑰進行排序
@@ -117,7 +117,7 @@ export function getExportConfigCode() {
 
     // 選擇匯出格式
     function selectExportFormat(format) {
-      // 隱藏格式選擇對話框
+      // 隱藏格式選擇模態框
       hideExportFormatModal();
 
       try {
@@ -131,8 +131,8 @@ export function getExportConfigCode() {
         // 呼叫通用匯出函式
         exportSecretsAsFormat(secretsToExport, format);
       } catch (error) {
-        console.error('匯出失敗:', error);
-        showCenterToast('❌', '匯出失敗：' + error.message);
+        console.error('导出失败:', error);
+        showCenterToast('❌', t('transferExportFailedPrefix') + error.message);
       }
     }
 `;

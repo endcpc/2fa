@@ -35,7 +35,7 @@ export function getModalStyles() {
       transform: scale(0.95);
       opacity: 0;
       transition: all 0.3s ease;
-      /* 修復對話框捲軸破壞圓角的問題 */
+      /* 修復模態框捲軸破壞圓角的問題 */
       scrollbar-width: thin;
       scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     }
@@ -56,7 +56,7 @@ export function getModalStyles() {
       max-width: var(--fab-modal-lg-max-width, 680px);
     }
 
-    /* 對話框捲軸樣式 */
+    /* 模態框捲軸樣式 */
     .modal-content::-webkit-scrollbar {
       width: 8px;
     }
@@ -90,7 +90,7 @@ export function getModalStyles() {
     }
 
     .modal.drag-over::after {
-      content: '鬆開滑鼠識別QR 碼';
+      content: '松开鼠标识别二维码';
       position: fixed;
       top: 50%;
       left: 50%;
@@ -348,7 +348,7 @@ export function getModalStyles() {
       margin-right: 4px;
     }
 
-    /* 回應式設計 */
+    /* 響應式設計 */
     @media (max-width: 600px) {
       .form-row {
         grid-template-columns: 1fr;
@@ -547,7 +547,7 @@ export function getModalStyles() {
       }
     }
 
-    /* 登入對話框 */
+    /* 登入模態框 */
     .login-modal {
       z-index: 100001;
     }
@@ -568,6 +568,23 @@ export function getModalStyles() {
       margin-bottom: 20px;
       font-size: 14px;
       line-height: 1.5;
+    }
+
+    .login-insecure-warning {
+      background: var(--danger-light);
+      border-left: 4px solid var(--danger-dark);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: var(--danger-dark);
+      line-height: 1.5;
+      text-align: left;
+    }
+
+    .login-insecure-warning strong {
+      display: block;
+      margin-bottom: 4px;
     }
 
     .login-modal-hint {
@@ -677,7 +694,7 @@ export function getModalStyles() {
       color: var(--text-tertiary);
     }
 
-    /* 匯入對話框樣式 */
+    /* 匯入模態框樣式 */
     .import-instructions {
       background: var(--import-instructions-bg);
       border-radius: var(--radius-sm);
@@ -759,7 +776,7 @@ export function getModalStyles() {
       border: 1px solid var(--border-primary);
     }
 
-    /* 實用工具對話框樣式 */
+    /* 實用工具模態框樣式 */
     .tools-list {
       background: var(--tool-bg);
       border-radius: var(--radius-md);
@@ -991,7 +1008,7 @@ export function getModalStyles() {
       border-color: var(--info);
     }
 
-    /* QR 碼對話框樣式 - 已移除，使用標準對話框樣式 */
+    /* QR 碼模態框樣式 - 已移除，使用標準模態框樣式 */
 
     .qr-code-container {
       background: var(--bg-secondary);
@@ -1080,7 +1097,7 @@ export function getModalStyles() {
 
 
 
-      /* 對話框移動端最佳化 */
+      /* 模態框移動端最佳化 */
       .modal {
         padding: 10px;
       }
@@ -1089,7 +1106,7 @@ export function getModalStyles() {
         padding: 20px;
         max-height: 90vh;
         border-radius: 6px;
-        /* 移動端對話框捲軸樣式 */
+        /* 移動端模態框捲軸樣式 */
         scrollbar-width: thin;
         scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
       }
@@ -1142,6 +1159,22 @@ export function getModalStyles() {
         min-width: 100px;
       }
 
+      /* Keep short numeric choices on one row; wrap longer action labels when needed. */
+      #timestampModal .period-selector > .btn,
+      #keyGeneratorModal .radio-group > .btn {
+        flex: 1;
+        min-width: 0;
+      }
+
+      #qrDecodeModal .scan-options,
+      #restoreModal .backup-actions {
+        flex-wrap: wrap;
+      }
+
+      #restoreModal .backup-actions > .btn {
+        flex: 1 1 100px;
+      }
+
       .scanner-container {
         max-height: 250px;
         margin: 10px 0;
@@ -1166,7 +1199,7 @@ export function getModalStyles() {
         margin-bottom: 20px;
       }
 
-      /* 還原設定移動端最佳化 */
+      /* 還原配置移動端最佳化 */
       .restore-content {
         flex-direction: column;
         gap: 20px;
@@ -1484,7 +1517,7 @@ export function getModalStyles() {
       min-width: 70px;
     }
 
-    /* 匯出格式回應式 - 手機端 */
+    /* 匯出格式響應式 - 手機端 */
     @media (max-width: 480px) {
       .export-modal-compact {
         max-width: 100%;
@@ -1563,7 +1596,7 @@ export function getModalStyles() {
       }
     }
 
-    /* ==================== 匯入對話框 - 緊湊最佳化佈局 ==================== */
+    /* ==================== 匯入模態框 - 緊湊最佳化佈局 ==================== */
     .import-modal-compact {
       max-width: var(--fab-modal-max-width, 600px);
     }
@@ -1894,9 +1927,9 @@ export function getModalStyles() {
 
     .import-progress-bar {
       width: 100%;
-      height: 10px;
+      height: var(--progress-height);
       background: var(--progress-bg);
-      border-radius: 999px;
+      border-radius: 0;
       overflow: hidden;
       margin-bottom: 10px;
     }
@@ -1927,13 +1960,13 @@ export function getModalStyles() {
       color: var(--text-tertiary);
     }
 
-    /* 匯入回應式 - 手機端 */
+    /* 匯入響應式 - 手機端 */
     @media (max-width: 480px) {
       .import-modal-compact {
         max-width: 100%;
       }
 
-      /* 智慧輸入區回應式 */
+      /* 智慧輸入區響應式 */
       .import-textarea-smart {
         min-height: 120px;
         padding: 12px 14px;
@@ -1995,7 +2028,7 @@ export function getModalStyles() {
       }
     }
 
-    /* 匯入回應式 - 超小螢幕 */
+    /* 匯入響應式 - 超小螢幕 */
     @media (max-width: 360px) {
       .import-textarea-smart {
         min-height: 100px;
@@ -2019,9 +2052,9 @@ export function getModalStyles() {
       }
     }
 
-    /* ==================== 二級格式選擇對話框 ==================== */
+    /* ==================== 二級格式選擇模態框 ==================== */
 
-    /* 二級格式選擇對話框 */
+    /* 二級格式選擇模態框 */
     .sub-format-modal {
       max-width: var(--fab-modal-sm-max-width, 450px);
     }
@@ -2102,15 +2135,19 @@ export function getModalStyles() {
       }
     }
 
-    /* ==================== 設定對話框樣式 ==================== */
+    /* ==================== 設定模態框樣式 ==================== */
 
-    .settings-modal-content {
+    .modal-content.settings-modal-content {
       max-width: var(--fab-modal-lg-max-width, 680px);
+      display: flex;
+      flex-direction: column;
+      /* Keep padding on the header/body; generic modal padding must not clip the scroll area. */
       padding: 0;
       overflow: hidden;
     }
 
     .settings-modal-content .modal-header {
+      flex-shrink: 0;
       padding: 20px 24px;
       border-bottom: 1px solid var(--border-primary);
       margin-bottom: 0;
@@ -2118,8 +2155,9 @@ export function getModalStyles() {
 
     .settings-layout {
       display: flex;
-      min-height: 400px;
-      max-height: calc(85vh - 70px);
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
     }
 
     .settings-tabs {
@@ -2168,6 +2206,8 @@ export function getModalStyles() {
 
     .settings-content {
       flex: 1;
+      min-width: 0;
+      min-height: 0;
       overflow-y: auto;
       padding: 20px 24px;
     }
@@ -2200,6 +2240,27 @@ export function getModalStyles() {
       color: var(--text-tertiary);
       margin: 0 0 12px 0;
       line-height: 1.5;
+    }
+
+    .settings-about-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .settings-about-credit a {
+      color: var(--text-link, var(--primary));
+    }
+
+    .settings-panel[data-panel="about"] a.btn {
+      display: inline-flex;
+      width: auto;
+      text-decoration: none;
+    }
+
+    #settingsAboutUpdate[hidden] {
+      display: none;
     }
 
     .settings-divider {
@@ -2421,6 +2482,39 @@ export function getModalStyles() {
       color: var(--error-color, #f44336);
     }
 
+    .settings-code-editor {
+      display: block;
+      width: 100%;
+      min-height: 260px;
+      box-sizing: border-box;
+      resize: vertical;
+      padding: 12px;
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-sm);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      tab-size: 2;
+    }
+
+    .settings-code-editor:focus {
+      outline: 2px solid var(--accent-color, #2196F3);
+      outline-offset: 1px;
+    }
+
+    .settings-code-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .settings-code-actions [hidden] {
+      display: none;
+    }
+
     /* ========== P1.1 手機端 Bottom Sheet ========== */
     /* Modal 從螢幕底部滑入，貼底全寬展示（排除 confirm-dialog 等小對話方塊） */
     @media (max-width: 640px) {
@@ -2464,12 +2558,10 @@ export function getModalStyles() {
       }
     }
 
-    /* 設定對話框移動端適配 */
+    /* 設定模態框移動端適配 */
     @media (max-width: 600px) {
       .settings-layout {
         flex-direction: column;
-        min-height: auto;
-        max-height: calc(85vh - 70px);
       }
 
       .settings-tabs {

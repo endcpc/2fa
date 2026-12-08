@@ -1,6 +1,6 @@
 /**
  * S3 同步工具模組
- * 提供多目標 S3 相容儲存設定管理 UI
+ * 提供多目標 S3 相容儲存配置管理 UI
  */
 
 /**
@@ -14,7 +14,7 @@ export function getS3ToolCode() {
     function _escapeS3Html(str) {
       const div = document.createElement('div');
       div.textContent = str;
-      return div.innerHTML;
+      return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     let _s3OnClose = null;
@@ -32,54 +32,73 @@ export function getS3ToolCode() {
       hideModal('s3Modal', onClose);
     }
 
-    async function loadS3Destinations() {
-      const listEl = document.getElementById('s3DestinationList');
+    let _s3DestinationState = null;
+    let _s3LoadVersion = 0;
+
+    async function loadS3Destinations(preserveForm = false) {
+      const loadVersion = ++_s3LoadVersion;
       const addBtn = document.getElementById('s3AddBtn');
 
       try {
         const response = await authenticatedFetch('/api/s3/config');
         const data = await response.json();
+        if (!response.ok) throw new Error(data.message || t('toolSyncLoadRetry'));
+        if (loadVersion !== _s3LoadVersion) return;
 
         // 渲染目標列表
-        if (data.destinations && data.destinations.length > 0) {
-          listEl.innerHTML = data.destinations.map(dest => _renderS3Card(dest)).join('');
-        } else {
-          listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--text-tertiary); font-size: 13px;">暫無 S3 目標，點選下方按鈕新增</div>';
-        }
+        _s3DestinationState = data;
+        _refreshS3Translations();
 
         // 達到上限時隱藏新增按鈕
-        addBtn.style.display = data.count >= data.maxAllowed ? 'none' : 'block';
+        addBtn.dataset.canAdd = data.count < data.maxAllowed ? 'true' : 'false';
 
         // 隱藏表單
-        hideS3Form();
+        if (!preserveForm) hideS3Form();
       } catch (error) {
-        console.error('載入 S3 設定失敗:', error);
-        listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--danger-color); font-size: 13px;">載入失敗，請稍後重試</div>';
+        if (loadVersion !== _s3LoadVersion) return;
+        console.error('加载 S3 配置失败:', error);
+        _s3DestinationState = { loadFailed: true };
+        _refreshS3Translations();
       }
+    }
+
+    function _refreshS3Translations() {
+      const listEl = document.getElementById('s3DestinationList');
+      if (!listEl || !_s3DestinationState) return;
+      if (_s3DestinationState.loadFailed) {
+        listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--danger-color); font-size: var(--dialog-caption-size);">' + t('toolSyncLoadRetry') + '</div>';
+        return;
+      }
+        if (_s3DestinationState.destinations && _s3DestinationState.destinations.length > 0) {
+          listEl.innerHTML = _s3DestinationState.destinations.map(dest => _renderS3Card(dest)).join('');
+        } else {
+          listEl.innerHTML = '<div style="text-align: center; padding: 20px; color: var(--text-tertiary); font-size: var(--dialog-caption-size);">' + t('toolSyncEmpty', { provider: 'S3' }) + '</div>';
+        }
+
     }
 
     function _renderS3Card(dest) {
       let statusDot = 'dest-status-dot-gray';
-      let statusText = '未推送';
+      let statusText = t('toolSyncNotPushed');
 
       if (dest.status.lastError) {
         statusDot = 'dest-status-dot-red';
-        statusText = '失敗: ' + dest.status.lastError.error;
+        statusText = t('toolSyncError', { message: dest.status.lastError.error });
       } else if (dest.status.lastSuccess) {
         statusDot = 'dest-status-dot-green';
-        statusText = new Date(dest.status.lastSuccess.timestamp).toLocaleString();
+        statusText = formatI18nDate(dest.status.lastSuccess.timestamp);
       }
 
       const enabledClass = dest.enabled ? '' : 'dest-card-disabled';
 
-      return '<div class="dest-card ' + enabledClass + '" data-id="' + dest.id + '">'
+      return '<div class="dest-card ' + enabledClass + '" data-id="' + _escapeS3Html(dest.id) + '">'
         + '<div class="dest-card-header">'
         + '<div class="dest-card-info">'
         + '<span class="dest-card-name">' + _escapeS3Html(dest.name) + '</span>'
         + '<span class="dest-card-url">' + _escapeS3Html(dest.config.endpoint + '/' + dest.config.bucket) + '</span>'
         + '</div>'
         + '<label class="dest-toggle" onclick="event.stopPropagation()">'
-        + '<input type="checkbox" ' + (dest.enabled ? 'checked' : '') + ' onchange="toggleS3Dest(\\'' + dest.id + '\\', this.checked)" />'
+        + '<input type="checkbox" aria-label="' + t('toolSyncEnabledLabel') + '" ' + (dest.enabled ? 'checked' : '') + ' onchange="toggleS3Dest(this.closest(\\'.dest-card\\').dataset.id, this.checked)" />'
         + '<span class="dest-toggle-slider"></span>'
         + '</label>'
         + '</div>'
@@ -88,8 +107,8 @@ export function getS3ToolCode() {
         + '<span class="dest-status-text">' + _escapeS3Html(statusText) + '</span>'
         + '</div>'
         + '<div class="dest-card-actions">'
-        + '<button class="btn btn-sm" onclick="event.stopPropagation(); editS3Dest(\\'' + dest.id + '\\')" style="font-size: 12px; padding: 4px 12px;">編輯</button>'
-        + '<button class="btn btn-sm btn-danger-outline" onclick="event.stopPropagation(); deleteS3Dest(\\'' + dest.id + '\\', \\'' + _escapeS3Html(dest.name).replace(/'/g, "\\\\'") + '\\')" style="font-size: 12px; padding: 4px 12px;">刪除</button>'
+        + '<button class="btn btn-sm" onclick="event.stopPropagation(); editS3Dest(this.closest(\\'.dest-card\\').dataset.id)" >' + t('edit') + '</button>'
+        + '<button class="btn btn-sm btn-danger-outline" onclick="event.stopPropagation(); deleteS3Dest(this.closest(\\'.dest-card\\').dataset.id, this.closest(\\'.dest-card\\').querySelector(\\'.dest-card-name\\').textContent)" >' + t('delete') + '</button>'
         + '</div>'
         + '</div>';
     }
@@ -109,13 +128,18 @@ export function getS3ToolCode() {
         document.getElementById('s3Region').value = 'auto';
         document.getElementById('s3AccessKeyId').value = '';
         document.getElementById('s3SecretAccessKey').value = '';
-        document.getElementById('s3SecretAccessKey').placeholder = '請輸入 Secret Access Key';
+        document.getElementById('s3SecretAccessKey').dataset.i18nPlaceholder = 'toolSyncSecretKey';
+        document.getElementById('s3SecretAccessKey').placeholder = t('toolSyncSecretKey');
         document.getElementById('s3Prefix').value = '';
       }
+      if (typeof markModalSaved === 'function') markModalSaved('s3Modal');
     }
 
     function hideS3Form() {
       document.getElementById('s3FormArea').style.display = 'none';
+      const addBtn = document.getElementById('s3AddBtn');
+      addBtn.style.display = addBtn.dataset.canAdd === 'false' ? 'none' : 'block';
+      if (typeof markModalSaved === 'function') markModalSaved('s3Modal');
     }
 
     async function editS3Dest(id) {
@@ -132,12 +156,13 @@ export function getS3ToolCode() {
         document.getElementById('s3Region').value = dest.config.region || 'auto';
         document.getElementById('s3AccessKeyId').value = dest.config.accessKeyId;
         document.getElementById('s3SecretAccessKey').value = '';
-        document.getElementById('s3SecretAccessKey').placeholder = dest.config.hasSecretKey ? '已儲存（留空保持不變）' : '請輸入 Secret Access Key';
+        document.getElementById('s3SecretAccessKey').dataset.i18nPlaceholder = dest.config.hasSecretKey ? 'toolSyncSavedSecret' : 'toolSyncSecretKey';
+        document.getElementById('s3SecretAccessKey').placeholder = dest.config.hasSecretKey ? t('toolSyncSavedSecret') : t('toolSyncSecretKey');
         document.getElementById('s3Prefix').value = dest.config.prefix || '';
 
         showS3Form(id);
       } catch (error) {
-        showCenterToast('❌', '載入設定失敗: ' + error.message);
+        showCenterToast('❌', t('toolSyncLoadError', { message: error.message }));
       }
     }
 
@@ -152,13 +177,15 @@ export function getS3ToolCode() {
       const prefix = document.getElementById('s3Prefix').value.trim();
 
       if (!name || !endpoint || !bucket || !accessKeyId) {
-        showCenterToast('⚠️', '請填寫目標名稱、Endpoint、Bucket 和 Access Key ID');
+        showCenterToast('⚠️', t('toolSyncS3Required'));
         return;
       }
 
       const saveBtn = document.getElementById('s3SaveBtn');
       const originalText = saveBtn.textContent;
-      saveBtn.textContent = '儲存中...';
+      const originalI18nKey = saveBtn.dataset.i18n;
+      saveBtn.dataset.i18n = 'saving';
+      saveBtn.textContent = t('saving');
       saveBtn.disabled = true;
 
       try {
@@ -176,16 +203,18 @@ export function getS3ToolCode() {
           if (data.warning) {
             showCenterToast('⚠️', data.warning);
           } else {
-            showCenterToast('✅', 'S3 設定已儲存');
+            showCenterToast('✅', t('toolSyncSaved', { provider: 'S3' }));
           }
           loadS3Destinations();
         } else {
-          showCenterToast('❌', data.message || '儲存失敗');
+          showCenterToast('❌', data.message || t('toolSyncSaveFailed'));
         }
       } catch (error) {
-        showCenterToast('❌', '儲存失敗: ' + error.message);
+        showCenterToast('❌', t('toolSyncSaveError', { message: error.message }));
       } finally {
-        saveBtn.textContent = originalText;
+        if (originalI18nKey) saveBtn.dataset.i18n = originalI18nKey;
+        else delete saveBtn.dataset.i18n;
+        saveBtn.textContent = originalI18nKey ? t(originalI18nKey) : originalText;
         saveBtn.disabled = false;
       }
     }
@@ -201,13 +230,15 @@ export function getS3ToolCode() {
       const prefix = document.getElementById('s3Prefix').value.trim();
 
       if (!name || !endpoint || !bucket || !accessKeyId) {
-        showCenterToast('⚠️', '請填寫目標名稱、Endpoint、Bucket 和 Access Key ID');
+        showCenterToast('⚠️', t('toolSyncS3Required'));
         return;
       }
 
       const testBtn = document.getElementById('s3TestBtn');
       const originalText = testBtn.textContent;
-      testBtn.textContent = '測試中...';
+      const originalI18nKey = testBtn.dataset.i18n;
+      testBtn.dataset.i18n = 'toolSyncTesting';
+      testBtn.textContent = t('toolSyncTesting');
       testBtn.disabled = true;
 
       try {
@@ -222,24 +253,27 @@ export function getS3ToolCode() {
         const data = await response.json();
 
         if (data.success) {
-          showCenterToast('✅', data.message || '連線成功');
+          showCenterToast('✅', data.message || t('toolSyncConnected'));
         } else {
-          showCenterToast('❌', data.message || '連線失敗');
+          showCenterToast('❌', data.message || t('toolSyncConnectFailed'));
         }
       } catch (error) {
-        showCenterToast('❌', '測試失敗: ' + error.message);
+        showCenterToast('❌', t('toolSyncTestError', { message: error.message }));
       } finally {
-        testBtn.textContent = originalText;
+        if (originalI18nKey) testBtn.dataset.i18n = originalI18nKey;
+        else delete testBtn.dataset.i18n;
+        testBtn.textContent = originalI18nKey ? t(originalI18nKey) : originalText;
         testBtn.disabled = false;
       }
     }
 
     async function deleteS3Dest(id, name) {
       const confirmed = await showConfirmDialog({
-        title: '刪除 S3 目標',
-        message: '確定要刪除 S3 目標「' + name + '」嗎？\\n刪除後該目標將不再接收備份推送。',
-        confirmText: '刪除',
-        cancelText: '取消',
+        i18n: { title: 'toolSyncDeleteTitle', message: 'toolSyncDeleteConfirm', confirmText: 'delete', cancelText: 'cancel', params: { provider: 'S3', name } },
+        title: t('toolSyncDeleteTitle', { provider: 'S3' }),
+        message: t('toolSyncDeleteConfirm', { provider: 'S3', name }),
+        confirmText: t('delete'),
+        cancelText: t('cancel'),
         danger: true
       });
       if (!confirmed) {
@@ -253,13 +287,13 @@ export function getS3ToolCode() {
         const data = await response.json();
 
         if (data.success) {
-          showCenterToast('✅', 'S3 目標已刪除');
+          showCenterToast('✅', t('toolSyncDeleted', { provider: 'S3' }));
           loadS3Destinations();
         } else {
-          showCenterToast('❌', data.message || '刪除失敗');
+          showCenterToast('❌', data.message || t('toolSyncDeleteFailed'));
         }
       } catch (error) {
-        showCenterToast('❌', '刪除失敗: ' + error.message);
+        showCenterToast('❌', t('toolSyncDeleteError', { message: error.message }));
       }
     }
 
@@ -276,11 +310,11 @@ export function getS3ToolCode() {
           showCenterToast('✅', data.message);
           loadS3Destinations();
         } else {
-          showCenterToast('❌', data.message || '操作失敗');
+          showCenterToast('❌', data.message || t('toolSyncOperationFailed'));
           loadS3Destinations();
         }
       } catch (error) {
-        showCenterToast('❌', '操作失敗: ' + error.message);
+        showCenterToast('❌', t('toolSyncOperationError', { message: error.message }));
         loadS3Destinations();
       }
     }

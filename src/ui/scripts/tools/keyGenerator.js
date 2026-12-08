@@ -47,7 +47,7 @@ export function getKeyGeneratorToolCode() {
       const key = generateRandomBase32Key(currentKeyLength);
       document.getElementById('generatedKeyText').textContent = key;
       document.getElementById('keyResultSection').style.display = 'block';
-      showCenterToast('✅', '金鑰生成成功');
+      showCenterToast('✅', t('toolKeyGenerated'));
     }
 
     function generateRandomBase32Key(length) {
@@ -62,15 +62,15 @@ export function getKeyGeneratorToolCode() {
     async function copyGeneratedKey() {
       const key = document.getElementById('generatedKeyText').textContent;
       if (!key) {
-        showCenterToast('❌', '沒有可複製的金鑰');
+        showCenterToast('❌', t('toolNoKeyToCopy'));
         return;
       }
 
       try {
         await navigator.clipboard.writeText(key);
-        showCenterToast('✅', '金鑰已複製到剪貼簿');
+        showCenterToast('✅', t('toolKeyCopied'));
       } catch (error) {
-        showCenterToast('❌', '複製失敗');
+        showCenterToast('❌', t('copyFailed'));
       }
     }
 

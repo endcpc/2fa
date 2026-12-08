@@ -83,6 +83,6 @@ folder,favorite,type,name,login_uri,login_totp
 ,,1,YouTube,,otpauth://totp/YouTube%3Atest%40google.com?secret=JBSWY3DPEHPK3PYE&algorithm=SHA1&digits=6&period=30&issuer=YouTube,YouTube,30,6
 ,,1,Zoom,,otpauth://totp/Zoom%3Atest%40msn.com?secret=JBSWY3DPEHPK3PX2&algorithm=SHA1&digits=6&period=30&issuer=Zoom,Zoom,30,6
 ,,1,微信支付,,otpauth://totp/%E5%BE%AE%E4%BF%A1%E6%94%AF%E4%BB%98%3Atest%40msn.com?secret=JBSWY3DPEHPK3Q2G&algorithm=SHA1&digits=6&period=30&issuer=%E5%BE%AE%E4%BF%A1%E6%94%AF%E4%BB%98,微信支付,30,6
-,,1,支付寶,,otpauth://totp/%E6%94%AF%E4%BB%98%E5%AE%9D%3Atest%40msn.com?secret=JBSWY3DPEHPK3Q2H&algorithm=SHA1&digits=6&period=30&issuer=%E6%94%AF%E4%BB%98%E5%AE%9D,支付寶,30,6
-,,1,測試服務,,otpauth://totp/%E6%B5%8B%E8%AF%95%E6%9C%8D%E5%8A%A1%3Atest%40qq.com?secret=JBSWY3DPEHPK3Q2F&algorithm=SHA1&digits=6&period=30&issuer=%E6%B5%8B%E8%AF%95%E6%9C%8D%E5%8A%A1,測試服務,30,6
+,,1,支付宝,,otpauth://totp/%E6%94%AF%E4%BB%98%E5%AE%9D%3Atest%40msn.com?secret=JBSWY3DPEHPK3Q2H&algorithm=SHA1&digits=6&period=30&issuer=%E6%94%AF%E4%BB%98%E5%AE%9D,支付宝,30,6
+,,1,测试服务,,otpauth://totp/%E6%B5%8B%E8%AF%95%E6%9C%8D%E5%8A%A1%3Atest%40qq.com?secret=JBSWY3DPEHPK3Q2F&algorithm=SHA1&digits=6&period=30&issuer=%E6%B5%8B%E8%AF%95%E6%9C%8D%E5%8A%A1,测试服务,30,6
 ,,1,草榴,,otpauth://totp/%E8%8D%89%E6%A6%B4%3At66y?secret=SXKXXERW7VTPJEU4&algorithm=SHA1&digits=6&period=30&issuer=%E8%8D%89%E6%A6%B4,草榴,30,6

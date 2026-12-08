@@ -1,4 +1,5 @@
 import { LIMITS } from '../../utils/constants.js';
+import { getTransferMessageLocalizerCode } from './transferMessages.js';
 
 /**
  * 備份模組
@@ -10,7 +11,7 @@ import { LIMITS } from '../../utils/constants.js';
  * @returns {string} 備份 JavaScript 程式碼
  */
 export function getBackupCode() {
-	return `    // ========== 備份恢復功能模組 ==========
+	return `${getTransferMessageLocalizerCode('localizeBackupMessage')}    // ========== 备份恢复功能模块 ==========
 
     function getSavedDefaultBackupExportFormat() {
       return getCachedDefaultExportFormat();
@@ -37,11 +38,11 @@ export function getBackupCode() {
         return;
       }
 
-      defaultBtn.textContent = '按預設格式匯出 (' + getBackupExportFormatLabel(format) + ')';
+      defaultBtn.textContent = t('transferDefaultExport', { format: getBackupExportFormatLabel(format) });
       defaultBtn.disabled = false;
     }
 
-    // 還原設定相關函式
+    // 還原配置相關函式
     async function syncBackupDefaultExportButton() {
       updateBackupDefaultExportButton();
       const format = await getServerDefaultExportFormat({ forceRefresh: true });
@@ -50,10 +51,15 @@ export function getBackupCode() {
     }
 
     let selectedBackup = null;
+    let currentBackupPreview = null;
+    let restoreUploadStatusRenderer = null;
+    let backupListErrorRenderer = null;
+    let backupPreviewErrorRenderer = null;
     let backupList = [];
     let backupListCursor = null;
     let backupListHasMore = false;
     let backupListLoading = false;
+    let backupListRequestToken = 0;
     let backupPreviewRequestToken = 0;
     const BACKUP_LIST_PAGE_SIZE = 50;
     const BACKUP_UPLOAD_MAX_BYTES = ${LIMITS.MAX_EXPORT_SIZE};
@@ -88,8 +94,9 @@ export function getBackupCode() {
         return;
       }
       status.style.display = message ? 'block' : 'none';
-      status.textContent = message || '';
-      status.style.color = isError ? '#dc2626' : 'var(--text-secondary)';
+      restoreUploadStatusRenderer = typeof message === 'function' ? message : () => message || '';
+      status.textContent = restoreUploadStatusRenderer();
+      status.style.color = isError ? 'var(--dialog-danger)' : 'var(--text-secondary)';
     }
 
     function resetRestoreUploadInput() {
@@ -108,9 +115,48 @@ export function getBackupCode() {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(reader.error || new Error('讀取檔案失敗'));
+        reader.onerror = () => reject(reader.error || new Error(t('restoreReadFailed')));
         reader.readAsText(file);
       });
+    }
+
+    // Server warnings for an incomplete backup: each one names a skipped entry
+    // and why (the server caps and localizes them). A preview's data.warnings
+    // starts with a summary line that the preview shows separately; the
+    // warnings of a refused restore or export carry only the entries, with the
+    // summary in their message. Rendered as text only.
+    function backupWarningEntries(warnings, startsWithSummary) {
+      if (!Array.isArray(warnings)) return [];
+      return warnings.slice(startsWithSummary ? 1 : 0)
+        .filter(item => typeof item === 'string' && item.trim())
+        .slice(0, 20)
+        .map(item => localizeBackupMessage(item));
+    }
+
+    function backupWarningListHTML(entries) {
+      if (!entries.length) return '';
+      return '<ul class="dialog-warning-list" style="margin: 8px 0 0; padding-left: 20px; text-align: left;">' +
+        entries.map(entry => '<li>' + escapeHTML(entry) + '</li>').join('') +
+        '</ul>';
+    }
+
+    // The server's explanation of a failed backup request with the skipped
+    // entries it lists; its title alone only repeats that the request failed.
+    async function readBackupErrorResponse(response) {
+      let errorData = null;
+      try { errorData = await response.json(); } catch { /* Not a JSON error body. */ }
+      const text = value => typeof value === 'string' ? value.trim() : '';
+      const message = text(errorData && errorData.message) || text(errorData && errorData.error) ||
+        t('serverResponseStatus', { status: response.status });
+      return Object.assign(new Error(message), { warnings: Array.isArray(errorData && errorData.warnings) ? errorData.warnings : [] });
+    }
+
+    // Keeps the reasons of a failed export or restore visible in the preview
+    // (also after a language change) and blocks the same action again.
+    function showBackupActionIssues(backup, label, error) {
+      if (!currentBackupPreview || currentBackupPreview.backup !== backup) return;
+      currentBackupPreview.issues = { label, message: error.message, warnings: error.warnings || [] };
+      renderBackupPreview(currentBackupPreview.backup, currentBackupPreview.data);
     }
 
     function showRestorePreviewMessage(message, className) {
@@ -120,23 +166,31 @@ export function getBackupCode() {
         return;
       }
       previewElement.style.display = 'block';
-      previewContent.innerHTML = '<div class="' + (className || 'loading-backup') + '">' + escapeHTML(message) + '</div>';
+      backupPreviewErrorRenderer = () => {
+        const text = typeof message === 'function' ? message() : localizeBackupMessage(message);
+        previewContent.innerHTML = '<div class="' + (className || 'loading-backup') + '">' + escapeHTML(text) + '</div>';
+      };
+      backupPreviewErrorRenderer();
     }
 
     function resetBackupSelection() {
       backupPreviewRequestToken += 1;
       selectedBackup = null;
+      currentBackupPreview = null;
+      backupPreviewErrorRenderer = null;
       resetRestoreUploadInput();
 
       const confirmRestoreBtn = document.getElementById('confirmRestoreBtn');
       if (confirmRestoreBtn) {
         confirmRestoreBtn.disabled = true;
+        confirmRestoreBtn.removeAttribute('data-i18n-title');
         confirmRestoreBtn.title = '';
       }
 
       const exportBackupBtn = document.getElementById('exportBackupBtn');
       if (exportBackupBtn) {
         exportBackupBtn.disabled = true;
+        exportBackupBtn.removeAttribute('data-i18n-title');
         exportBackupBtn.title = '';
       }
 
@@ -154,9 +208,9 @@ export function getBackupCode() {
         if (backupList.length === 0) {
           statusElement.textContent = '';
         } else if (backupListHasMore) {
-          statusElement.textContent = '已載入 ' + backupList.length + ' 條備份，可繼續載入更早記錄';
+          statusElement.textContent = t('restoreLoadedMore', { count: backupList.length });
         } else {
-          statusElement.textContent = '已載入全部 ' + backupList.length + ' 條備份';
+          statusElement.textContent = t('restoreLoadedAll', { count: backupList.length });
         }
       }
 
@@ -164,7 +218,9 @@ export function getBackupCode() {
         const shouldShow = backupList.length > 0 && (backupListHasMore || backupListLoading);
         loadMoreBtn.style.display = shouldShow ? '' : 'none';
         loadMoreBtn.disabled = backupListLoading || !backupListHasMore;
-        loadMoreBtn.textContent = backupListLoading ? '載入中...' : '載入更多';
+        const labelKey = backupListLoading ? 'loading' : 'restoreLoadMore';
+        loadMoreBtn.setAttribute('data-i18n', labelKey);
+        loadMoreBtn.textContent = t(labelKey);
       }
     }
 
@@ -184,6 +240,25 @@ export function getBackupCode() {
       });
     }
 
+    // 立即為當前資料建立一份備份（也會推送到已啟用的遠端儲存），完成後重新整理列表
+    async function createBackupNow() {
+      const button = document.getElementById('createBackupBtn');
+      if (button) button.disabled = true;
+      try {
+        const response = await authenticatedFetch('/api/backup', { method: 'POST' });
+        if (!response.ok) {
+          throw await readBackupErrorResponse(response);
+        }
+        showCenterToast('✅', t('backupCreatedSuccess'));
+        await loadBackupList();
+      } catch (error) {
+        console.error('创建备份失败:', error);
+        showCenterToast('❌', localizeBackupMessage(error.message));
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
     async function loadBackupList() {
       return loadBackupListPage();
     }
@@ -201,15 +276,19 @@ export function getBackupCode() {
       const backupSelectElement = document.getElementById('backupSelect');
       const selectedBackupKey = selectedBackup ? selectedBackup.key : '';
 
-      if (!backupSelectElement || backupListLoading) {
+      // A full reload replaces a load in progress (for example the first list load while a new
+      // backup is created), and the older response is ignored; "load more" waits its turn.
+      if (!backupSelectElement || (append && backupListLoading)) {
         return;
       }
+      const requestToken = ++backupListRequestToken;
 
       if (!append) {
+        backupListErrorRenderer = null;
         backupList = [];
         backupListCursor = null;
         backupListHasMore = false;
-        backupSelectElement.innerHTML = '<option value="">正在載入備份列表...</option>';
+        backupSelectElement.innerHTML = '<option value="" data-i18n="restoreLoadingList">' + escapeHTML(t('restoreLoadingList')) + '</option>';
         backupSelectElement.disabled = true;
       }
 
@@ -224,17 +303,20 @@ export function getBackupCode() {
 
         const response = await authenticatedFetch('/api/backup?' + params.toString());
         if (!response.ok) {
-          throw new Error('取得備份列表失敗');
+          throw new Error(t('restoreListFailed'));
         }
 
         const data = await response.json();
+        if (requestToken !== backupListRequestToken) {
+          return;
+        }
         const nextBackups = data.backups || [];
         backupList = append ? backupList.concat(nextBackups) : nextBackups;
         backupListCursor = data.pagination && data.pagination.hasMore ? data.pagination.cursor : null;
         backupListHasMore = Boolean(data.pagination && data.pagination.hasMore && data.pagination.cursor);
 
         if (backupList.length === 0) {
-          backupSelectElement.innerHTML = '<option value="">暫無備份檔案</option>';
+          backupSelectElement.innerHTML = '<option value="" data-i18n="restoreNoBackups">' + escapeHTML(t('restoreNoBackups')) + '</option>';
           backupSelectElement.disabled = true;
           resetBackupSelection();
           updateBackupListPagination();
@@ -255,46 +337,47 @@ export function getBackupCode() {
 
         updateBackupListPagination();
       } catch (error) {
-        console.error('載入備份列表失敗:', error);
+        if (requestToken !== backupListRequestToken) {
+          return;
+        }
+        console.error('加载备份列表失败:', error);
 
         if (!append) {
-          backupSelectElement.innerHTML = '<option value="">載入備份列表失敗: ' + error.message + '</option>';
+          backupListErrorRenderer = () => { backupSelectElement.innerHTML = '<option value="">' + escapeHTML(t('restoreListFailed') + ': ' + localizeBackupMessage(error.message)) + '</option>'; };
+          backupListErrorRenderer();
           backupSelectElement.disabled = true;
           resetBackupSelection();
         } else {
-          showCenterToast('❌', '載入更多備份失敗: ' + error.message);
+          showCenterToast('❌', t('restoreMoreFailed') + ': ' + localizeBackupMessage(error.message));
         }
       } finally {
-        backupListLoading = false;
-        updateBackupListPagination();
+        if (requestToken === backupListRequestToken) {
+          backupListLoading = false;
+          updateBackupListPagination();
+        }
       }
     }
 
     function renderBackupSelect(backups, selectedBackupKey = '') {
       const backupSelectElement = document.getElementById('backupSelect');
-      backupSelectElement.innerHTML = '<option value="">請選擇備份檔案...</option>';
+      backupSelectElement.innerHTML = '<option value="" data-i18n="restoreSelectPlaceholder">' + escapeHTML(t('restoreSelectPlaceholder')) + '</option>';
 
       backups.forEach((backup, index) => {
         // 格式化日期為簡潔格式，適配移動裝置
         const date = new Date(backup.created);
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        const hours = String(date.getHours()).padStart(2, '0');
-        const minutes = String(date.getMinutes()).padStart(2, '0');
         
         // 移動端最佳化：格式 "年-月-日 時:分 | 數量個"
         // 例如：2025-11-24 19:50 | 117個
-        const backupTime = year + '-' + month + '-' + day + ' ' + hours + ':' + minutes;
+        const backupTime = formatI18nDate(date, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
         const formatLabel = getBackupExportFormatLabel(getBackupStoredFormat(backup));
-        const optionText = backupTime + ' | ' + formatLabel + ' | ' + (backup.count || 0) + '個';
+        const optionText = backupTime + ' | ' + formatLabel + ' | ' + t('restoreEntryCount', { count: backup.count || 0 });
 
         const option = document.createElement('option');
         option.value = index;
         option.textContent = optionText;
         option.dataset.backupKey = backup.key;
         // 儲存完整時間資訊在 title 屬性中，用於懸停提示
-        option.title = new Date(backup.created).toLocaleString('zh-TW') + ' | ' + formatLabel;
+        option.title = formatI18nDate(backup.created) + ' | ' + formatLabel;
         option.selected = selectedBackupKey === backup.key;
 
         backupSelectElement.appendChild(option);
@@ -330,33 +413,36 @@ export function getBackupCode() {
       const exportBackupBtn = document.getElementById('exportBackupBtn');
 
       selectedBackup = null;
+      currentBackupPreview = null;
       if (backupSelectElement) {
         backupSelectElement.value = '';
       }
       if (confirmRestoreBtn) {
         confirmRestoreBtn.disabled = true;
-        confirmRestoreBtn.title = '正在讀取上傳的備份檔案';
+        confirmRestoreBtn.setAttribute('data-i18n-title', 'restoreReadingFile');
+          confirmRestoreBtn.title = t('restoreReadingFile');
       }
       if (exportBackupBtn) {
         exportBackupBtn.disabled = true;
-        exportBackupBtn.title = '上傳的備份檔案無需再次匯出';
+        exportBackupBtn.setAttribute('data-i18n-title', 'restoreNoUploadExport');
+          exportBackupBtn.title = t('restoreNoUploadExport');
       }
 
       if (!BACKUP_UPLOAD_FILE_REGEX.test(fileName)) {
-        setRestoreUploadStatus('備份檔名格式不正確，請選擇 backup_*.(json|txt|csv|html) 檔案。', true);
-        showRestorePreviewMessage('無法讀取上傳檔案：備份檔名格式不正確', 'no-backups');
+        setRestoreUploadStatus(() => t('restoreInvalidFileName'), true);
+        showRestorePreviewMessage(() => t('restoreInvalidFileName'), 'no-backups');
         return;
       }
 
       if (file.size > BACKUP_UPLOAD_MAX_BYTES) {
         const maxLabel = formatBackupUploadSize(BACKUP_UPLOAD_MAX_BYTES);
-        setRestoreUploadStatus('備份檔案過大，最大支援 ' + maxLabel + '。', true);
-        showRestorePreviewMessage('無法讀取上傳檔案：檔案大小超過 ' + maxLabel, 'no-backups');
+        setRestoreUploadStatus(() => t('restoreFileTooLarge', { size: maxLabel }), true);
+        showRestorePreviewMessage(() => t('restoreFileTooLarge', { size: maxLabel }), 'no-backups');
         return;
       }
 
-      setRestoreUploadStatus('正在讀取上傳檔案：' + fileName + '（' + formatBackupUploadSize(file.size) + '）', false);
-      showRestorePreviewMessage('正在讀取上傳的備份檔案...', 'loading-backup');
+      setRestoreUploadStatus(() => t('restoreReadingUpload', { name: fileName, size: formatBackupUploadSize(file.size) }), false);
+      showRestorePreviewMessage(() => t('restoreReadingFile'), 'loading-backup');
 
       try {
         const content = await readRestoreBackupFile(file);
@@ -364,7 +450,7 @@ export function getBackupCode() {
           return;
         }
         if (!content) {
-          throw new Error('備份檔案內容為空');
+          throw new Error(t('restoreEmptyFile'));
         }
 
         const uploadedBackup = {
@@ -376,36 +462,42 @@ export function getBackupCode() {
           content
         };
         selectedBackup = uploadedBackup;
-        setRestoreUploadStatus('已選擇上傳檔案：' + fileName + '（' + formatBackupUploadSize(file.size) + '）', false);
+        setRestoreUploadStatus(() => t('restoreSelectedUpload', { name: fileName, size: formatBackupUploadSize(file.size) }), false);
         await showBackupPreview(uploadedBackup, requestToken);
       } catch (error) {
         if (requestToken !== backupPreviewRequestToken) {
           return;
         }
-        console.error('讀取上傳備份檔案失敗:', error);
+        console.error('读取上传备份文件失败:', error);
         selectedBackup = null;
+        currentBackupPreview = null;
         if (confirmRestoreBtn) {
           confirmRestoreBtn.disabled = true;
-          confirmRestoreBtn.title = '上傳檔案讀取失敗，無法恢復';
+          confirmRestoreBtn.setAttribute('data-i18n-title', 'restoreReadBlocked');
+          confirmRestoreBtn.title = t('restoreReadBlocked');
         }
-        setRestoreUploadStatus('讀取上傳備份檔案失敗：' + error.message, true);
-        showRestorePreviewMessage('讀取上傳備份檔案失敗: ' + error.message, 'no-backups');
+        setRestoreUploadStatus(() => t('restoreReadFailed') + ': ' + localizeBackupMessage(error.message), true);
+        showRestorePreviewMessage(() => t('restoreReadFailed') + ': ' + localizeBackupMessage(error.message), 'no-backups');
       }
     }
 
     async function selectBackup(backup, index) {
       selectedBackup = backup;
+      currentBackupPreview = null;
+      backupPreviewErrorRenderer = null;
       const requestToken = ++backupPreviewRequestToken;
       const confirmRestoreBtn = document.getElementById('confirmRestoreBtn');
       const exportBackupBtn = document.getElementById('exportBackupBtn');
 
       if (confirmRestoreBtn) {
         confirmRestoreBtn.disabled = true;
-        confirmRestoreBtn.title = '正在載入備份預覽';
+        confirmRestoreBtn.setAttribute('data-i18n-title', 'restoreLoadingPreview');
+          confirmRestoreBtn.title = t('restoreLoadingPreview');
       }
       if (exportBackupBtn) {
         exportBackupBtn.disabled = true;
-        exportBackupBtn.title = '正在載入備份預覽';
+        exportBackupBtn.setAttribute('data-i18n-title', 'restoreLoadingPreview');
+          exportBackupBtn.title = t('restoreLoadingPreview');
       }
 
       // 顯示備份預覽
@@ -413,13 +505,14 @@ export function getBackupCode() {
     }
 
     async function showBackupPreview(backup, requestToken) {
+      backupPreviewErrorRenderer = null;
       const previewElement = document.getElementById('restorePreview');
       const previewContent = document.getElementById('backupPreviewContent');
       const confirmRestoreBtn = document.getElementById('confirmRestoreBtn');
       const exportBackupBtn = document.getElementById('exportBackupBtn');
 
       previewElement.style.display = 'block';
-      previewContent.innerHTML = '<div class="loading-backup">正在載入備份內容...</div>';
+      previewContent.innerHTML = '<div class="loading-backup" data-i18n="restoreLoadingPreview">' + escapeHTML(t('restoreLoadingPreview')) + '</div>';
 
       try {
         const isUploadedBackup = backup && backup.uploaded === true;
@@ -439,89 +532,163 @@ export function getBackupCode() {
         }
 
         if (!response.ok) {
-          const errorData = await response.json();
+          const failure = await readBackupErrorResponse(response);
           if (!isActiveBackupPreviewRequest(backup, requestToken)) {
             return;
           }
-          throw new Error(errorData.message || errorData.error || '取得備份內容失敗');
+          throw failure;
         }
 
         const responseData = await response.json();
         if (!isActiveBackupPreviewRequest(backup, requestToken)) {
           return;
         }
-        const data = responseData.data || responseData; // 相容不同的回應格式
+        const data = responseData.data || responseData; // 相容不同的響應格式
 
+        currentBackupPreview = { backup, data };
+        renderBackupPreview(backup, data);
+      } catch (error) {
+        if (!isActiveBackupPreviewRequest(backup, requestToken)) {
+          return;
+        }
+        console.error('加载备份预览失败:', error);
+        if (confirmRestoreBtn) {
+          confirmRestoreBtn.disabled = true;
+          confirmRestoreBtn.setAttribute('data-i18n-title', 'restorePreviewBlocked');
+          confirmRestoreBtn.title = t('restorePreviewBlocked');
+        }
+        if (exportBackupBtn) {
+          exportBackupBtn.disabled = true;
+          exportBackupBtn.setAttribute('data-i18n-title', 'restorePreviewBlocked');
+          exportBackupBtn.title = t('restorePreviewBlocked');
+        }
+        backupPreviewErrorRenderer = () => {
+          previewContent.innerHTML = '<div class="no-backups">' + escapeHTML(t('restorePreviewFailed') + ': ' + localizeBackupMessage(error.message)) +
+            backupWarningListHTML(backupWarningEntries(error.warnings, false)) + '</div>';
+          if (confirmRestoreBtn) {
+            confirmRestoreBtn.setAttribute('data-i18n-title', 'restorePreviewBlocked');
+            confirmRestoreBtn.title = t('restorePreviewBlocked');
+          }
+          if (exportBackupBtn) {
+            exportBackupBtn.setAttribute('data-i18n-title', 'restorePreviewBlocked');
+            exportBackupBtn.title = t('restorePreviewBlocked');
+          }
+        };
+        backupPreviewErrorRenderer();
+      }
+    }
+
+    // The label the account card shows, also for older blank names. Display
+    // only: the data itself keeps the stored name.
+    function backupSecretDisplayName(secret) {
+      if (typeof getSecretDisplayName === 'function') return getSecretDisplayName(secret);
+      const name = secret && typeof secret.name === 'string' ? secret.name : '';
+      return name.trim() ? name : t('transferUnnamed');
+    }
+
+    // Accounts the server keeps although their OTP parameters are unsupported.
+    function backupUnsupportedCount(data) {
+      const count = data && data.unsupportedCount;
+      return Number.isSafeInteger(count) && count > 0 ? count : 0;
+    }
+
+    function renderBackupPreview(backup, data) {
+      const isUploadedBackup = backup && backup.uploaded === true;
+      const confirmRestoreBtn = document.getElementById('confirmRestoreBtn');
+      const exportBackupBtn = document.getElementById('exportBackupBtn');
+      const previewContent = document.getElementById('backupPreviewContent');
+      if (!previewContent) return;
         const formatLabel = getBackupExportFormatLabel(getBackupStoredFormat({ format: data.format || backup.format }));
-        const sourceLabel = isUploadedBackup ? '上傳檔案' : 'KV 備份';
-        const encryptedLabel = data.encrypted ? '已加密' : '明文';
+        const sourceLabel = t(isUploadedBackup ? 'restoreSourceUpload' : 'restoreSourceKV');
+        const encryptedLabel = t(data.encrypted ? 'restoreEncrypted' : 'restorePlaintext');
         const skippedInvalidCount = Number(data.skippedInvalidCount || 0);
         const isPartialBackup = data.partial === true || skippedInvalidCount > 0;
         const hasSecrets = Array.isArray(data.secrets) && data.secrets.length > 0;
         const isEmptyBackup = !isPartialBackup && !hasSecrets && Number(data.count || 0) === 0;
-        const warningMessage =
-          Array.isArray(data.warnings) && data.warnings.length > 0
-            ? data.warnings[0]
-            : (isPartialBackup ? '該備份不完整，無法保證資料完整性。' : '');
-        const emptyBackupMessage = isEmptyBackup ? '該備份不包含可恢復的金鑰，已禁止恢復當前資料。' : '';
+        const warningMessage = isPartialBackup ? t('restorePartialWarning', { count: skippedInvalidCount }) : '';
+        const warningDetails = Array.isArray(data.warnings) && data.warnings.length > 0 ? localizeBackupMessage(data.warnings[0]) : '';
+        const warningEntries = backupWarningEntries(data.warnings, true);
+        const issues = currentBackupPreview && currentBackupPreview.backup === backup ? currentBackupPreview.issues : null;
+        const actionIssues = issues
+          ? '<div class="dialog-warning" role="alert">' +
+              dialogIcon('warning') + ' ' + escapeHTML(issues.label() + localizeBackupMessage(issues.message)) +
+              backupWarningListHTML(backupWarningEntries(issues.warnings, false)) +
+            '</div>'
+          : '';
+        const emptyBackupMessage = isEmptyBackup ? t('restoreEmptyWarning') : '';
+        // Kept entries the web app cannot show. They do not block the restore:
+        // the server keeps them unchanged, so nothing is lost.
+        const unsupportedCount = backupUnsupportedCount(data);
+        const previewUnsupported = unsupportedCount > 0
+          ? '<div class="dialog-warning backup-unsupported-notice" role="status">' +
+              dialogIcon('info') + ' ' + escapeHTML(t('restoreUnsupportedNotice', { count: unsupportedCount })) +
+              backupWarningListHTML(backupWarningEntries(data.unsupportedWarnings, false)) +
+            '</div>'
+          : '';
         const previewSummary =
-          '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px;">' +
-            '<div style="padding: 10px 12px; border-radius: 8px; background: var(--bg-secondary);">' +
-              '<div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">備份格式</div>' +
-              '<div style="font-weight: 600; color: var(--text-primary);">' + escapeHTML(formatLabel) + '</div>' +
+          '<dl class="dialog-backup-summary">' +
+            '<div>' +
+              '<dt data-i18n="restoreFormatLabel">' + escapeHTML(t('restoreFormatLabel')) + '</dt>' +
+              '<dd>' + escapeHTML(formatLabel) + '</dd>' +
             '</div>' +
-            '<div style="padding: 10px 12px; border-radius: 8px; background: var(--bg-secondary);">' +
-              '<div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">備份條目</div>' +
-              '<div style="font-weight: 600; color: var(--text-primary);">' + (data.count || 0) + ' 個</div>' +
+            '<div>' +
+              '<dt data-i18n="restoreCountLabel">' + escapeHTML(t('restoreCountLabel')) + '</dt>' +
+              '<dd>' + escapeHTML(t('restoreEntryCount', { count: data.count || 0 })) + '</dd>' +
             '</div>' +
-            '<div style="padding: 10px 12px; border-radius: 8px; background: var(--bg-secondary);">' +
-              '<div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">儲存狀態</div>' +
-              '<div style="font-weight: 600; color: var(--text-primary);">' + encryptedLabel + '</div>' +
+            '<div>' +
+              '<dt data-i18n="restoreStorageLabel">' + escapeHTML(t('restoreStorageLabel')) + '</dt>' +
+              '<dd>' + encryptedLabel + '</dd>' +
             '</div>' +
-            '<div style="padding: 10px 12px; border-radius: 8px; background: var(--bg-secondary);">' +
-              '<div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">恢復來源</div>' +
-              '<div style="font-weight: 600; color: var(--text-primary);">' + escapeHTML(sourceLabel) + '</div>' +
+            '<div>' +
+              '<dt data-i18n="restoreSourceLabel">' + escapeHTML(t('restoreSourceLabel')) + '</dt>' +
+              '<dd>' + escapeHTML(sourceLabel) + '</dd>' +
             '</div>' +
-          '</div>';
+          '</dl>';
         const previewWarning = isPartialBackup
-          ? '<div style="margin-bottom: 14px; padding: 12px 14px; border-radius: 8px; border: 1px solid #f59e0b; background: #fff7ed; color: #9a3412;">' +
-              '⚠️ ' + escapeHTML(warningMessage) +
+          ? '<div class="dialog-warning" role="status">' +
+              dialogIcon('warning') + ' ' + escapeHTML(warningMessage) +
+              (warningDetails ? '<p>' + escapeHTML(warningDetails) + '</p>' : '') +
+              backupWarningListHTML(warningEntries) +
             '</div>'
           : '';
         const previewEmptyWarning = isEmptyBackup
-          ? '<div style="margin-bottom: 14px; padding: 12px 14px; border-radius: 8px; border: 1px solid #f97316; background: #fff7ed; color: #9a3412;">' +
-              '⚠️ ' + escapeHTML(emptyBackupMessage) +
+          ? '<div class="dialog-warning" role="status">' +
+              dialogIcon('warning') + ' ' + escapeHTML(emptyBackupMessage) +
             '</div>'
           : '';
 
-        if (confirmRestoreBtn) {
-          confirmRestoreBtn.disabled = isPartialBackup || isEmptyBackup;
+        if (confirmRestoreBtn && confirmRestoreBtn.getAttribute('data-i18n') !== 'restoreInProgress') {
+          confirmRestoreBtn.removeAttribute('data-i18n-title');
+          confirmRestoreBtn.disabled = isPartialBackup || isEmptyBackup || Boolean(issues && issues.warnings.length);
           confirmRestoreBtn.title = isPartialBackup ? warningMessage : (isEmptyBackup ? emptyBackupMessage : '');
         }
         if (exportBackupBtn) {
-          exportBackupBtn.disabled = isUploadedBackup || isPartialBackup;
-          exportBackupBtn.title = isUploadedBackup ? '上傳的備份檔案無需再次匯出' : (isPartialBackup ? warningMessage : '');
+          exportBackupBtn.removeAttribute('data-i18n-title');
+          exportBackupBtn.disabled = isUploadedBackup || isPartialBackup || Boolean(issues && issues.warnings.length);
+          exportBackupBtn.title = isUploadedBackup ? t('restoreNoUploadExport') : (isPartialBackup ? warningMessage : '');
         }
 
         if (hasSecrets) {
           previewContent.innerHTML =
             previewSummary +
+            actionIssues +
             previewWarning +
+            previewUnsupported +
             previewEmptyWarning +
             '<div class="backup-table-container">' +
               '<table class="backup-table">' +
                 '<thead>' +
                   '<tr>' +
-                    '<th>🔐 服務名稱</th>' +
-                    '<th>👤 帳戶資訊</th>' +
-                    '<th>🔢 類型</th>' +
+                    '<th data-i18n="restoreServiceLabel">' + escapeHTML(t('restoreServiceLabel')) + '</th>' +
+                    '<th data-i18n="restoreAccountLabel">' + escapeHTML(t('restoreAccountLabel')) + '</th>' +
+                    '<th data-i18n="restoreTypeLabel">' + escapeHTML(t('restoreTypeLabel')) + '</th>' +
                   '</tr>' +
                 '</thead>' +
                 '<tbody>' +
                   data.secrets.map(secret =>
                     '<tr class="backup-table-row">' +
-                      '<td class="service-name">' + escapeHTML(secret.name || '') + '</td>' +
-                      '<td class="account-info">' + escapeHTML(secret.account || secret.service || '無帳戶資訊') + '</td>' +
+                      '<td class="service-name">' + escapeHTML(backupSecretDisplayName(secret)) + '</td>' +
+                      '<td class="account-info">' + escapeHTML(secret.account || secret.service || t('restoreNoAccount')) + '</td>' +
                       '<td class="secret-type">' + escapeHTML(secret.type || 'TOTP') + '</td>' +
                     '</tr>'
                   ).join('') +
@@ -529,37 +696,38 @@ export function getBackupCode() {
               '</table>' +
             '</div>';
         } else {
-          previewContent.innerHTML = previewSummary + previewWarning + previewEmptyWarning + '<div class="no-backups">此備份中沒有金鑰</div>';
+          previewContent.innerHTML = previewSummary + actionIssues + previewWarning + previewUnsupported + previewEmptyWarning + '<div class="no-backups" data-i18n="restoreNoKeys">' + escapeHTML(t('restoreNoKeys')) + '</div>';
         }
-      } catch (error) {
-        if (!isActiveBackupPreviewRequest(backup, requestToken)) {
-          return;
-        }
-        console.error('載入備份預覽失敗:', error);
-        if (confirmRestoreBtn) {
-          confirmRestoreBtn.disabled = true;
-          confirmRestoreBtn.title = '當前備份預覽載入失敗，無法恢復';
-        }
-        if (exportBackupBtn) {
-          exportBackupBtn.disabled = true;
-          exportBackupBtn.title = '當前備份預覽載入失敗，無法匯出';
-        }
-        previewContent.innerHTML = '<div class="no-backups">載入備份預覽失敗: ' + error.message + '</div>';
+    }
+
+    function refreshBackupTranslations() {
+      if (typeof getCachedDefaultExportFormat === 'function') updateBackupDefaultExportButton();
+      updateBackupListPagination();
+      if (backupListErrorRenderer) backupListErrorRenderer();
+      if (backupPreviewErrorRenderer) backupPreviewErrorRenderer();
+      const uploadStatus = document.getElementById('restoreUploadStatus');
+      if (uploadStatus && restoreUploadStatusRenderer) uploadStatus.textContent = restoreUploadStatusRenderer();
+      if (backupList.length && document.getElementById('backupSelect')) {
+        renderBackupSelect(backupList, selectedBackup?.key || '');
+      }
+      if (currentBackupPreview && selectedBackup?.key === currentBackupPreview.backup.key) {
+        renderBackupPreview(currentBackupPreview.backup, currentBackupPreview.data);
       }
     }
 
     async function confirmRestore() {
       if (!selectedBackup) {
-        showCenterToast('❌', '請先選擇一個備份檔案');
+        showCenterToast('❌', t('restoreChooseFirst'));
         return;
       }
 
       const backupLabel = selectedBackup.key.replace('backup_', '').replace(/\\.(json|txt|csv|html)$/i, '');
       const confirmed = await showConfirmDialog({
-        title: '還原備份',
-        message: '確定要還原備份 "' + backupLabel + '" 嗎？\\n此操作將覆蓋當前所有金鑰，且無法撤銷。',
-        confirmText: '還原',
-        cancelText: '取消',
+        i18n: { title: 'restoreConfirmTitle', message: 'restoreConfirmMessage', confirmText: 'restoreAction', cancelText: 'cancel', params: { name: backupLabel } },
+        title: t('restoreConfirmTitle'),
+        message: t('restoreConfirmMessage', { name: backupLabel }),
+        confirmText: t('restoreAction'),
+        cancelText: t('cancel'),
         danger: true
       });
 
@@ -568,8 +736,10 @@ export function getBackupCode() {
       }
 
       const confirmBtn = document.getElementById('confirmRestoreBtn');
-      const originalText = confirmBtn.textContent;
-      confirmBtn.textContent = '還原中...';
+      const restoredBackup = selectedBackup;
+      let restoreIssues = null;
+      confirmBtn.setAttribute('data-i18n', 'restoreInProgress');
+      confirmBtn.textContent = t('restoreInProgress');
       confirmBtn.disabled = true;
 
       try {
@@ -585,40 +755,47 @@ export function getBackupCode() {
         });
 
         if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || errorData.error || '還原失敗');
+          throw await readBackupErrorResponse(response);
         }
 
         const result = await response.json();
-        showCenterToast('✅', '還原成功！恢復了 ' + result.count + ' 個金鑰');
+        const unsupported = backupUnsupportedCount(result);
+        showCenterToast('✅', unsupported > 0
+          ? t('restoreCompletedWithUnsupported', { count: result.count, unsupported })
+          : t('restoreCompleted', { count: result.count }));
 
-        // 關閉對話框並重新整理頁面
+        // 關閉模態框並重新整理頁面；the longer note about kept entries needs time to be read.
         hideRestoreModal();
         setTimeout(() => {
           location.reload();
-        }, 1000);
+        }, unsupported > 0 ? 4000 : 1000);
 
       } catch (error) {
-        console.error('還原失敗:', error);
-        showCenterToast('❌', '還原失敗: ' + error.message);
+        console.error('还原失败:', error);
+        showCenterToast('❌', t('restoreFailed') + ': ' + localizeBackupMessage(error.message));
+        restoreIssues = error;
       } finally {
-        confirmBtn.textContent = originalText;
+        confirmBtn.setAttribute('data-i18n', 'restoreConfirm');
+        confirmBtn.textContent = t('restoreConfirm');
         confirmBtn.disabled = false;
+        if (restoreIssues && Array.isArray(restoreIssues.warnings) && restoreIssues.warnings.length) {
+          showBackupActionIssues(restoredBackup, () => t('restoreFailed') + ': ', restoreIssues);
+        }
       }
     }
 
-    // 顯示備份匯出格式選擇對話框
+    // 顯示備份匯出格式選擇模態框
     function exportSelectedBackup() {
       if (!selectedBackup) {
-        showCenterToast('❌', '請先選擇一個備份檔案');
+        showCenterToast('❌', t('restoreChooseFirst'));
         return;
       }
       if (selectedBackup.uploaded === true) {
-        showCenterToast('ℹ️', '上傳的備份檔案無需再次匯出');
+        showCenterToast('ℹ️', t('restoreNoUploadExport'));
         return;
       }
 
-      // 顯示格式選擇對話框
+      // 顯示格式選擇模態框
       showBackupExportFormatModal();
     }
 
@@ -647,19 +824,19 @@ export function getBackupCode() {
 
     async function executeBackupExport(format) {
       if (!selectedBackup) {
-        showCenterToast('❌', '請先選擇一個備份檔案');
+        showCenterToast('❌', t('restoreChooseFirst'));
         return;
       }
+      const exportedBackup = selectedBackup;
 
       try {
-        showCenterToast('ℹ️', '正在匯出備份檔案...');
+        showCenterToast('ℹ️', t('transferExportingBackup'));
 
-        const exportUrl = '/api/backup/export/' + selectedBackup.key + '?format=' + format;
+        const exportUrl = '/api/backup/export/' + selectedBackup.key + '?format=' + format + '&language=' + encodeURIComponent(getLanguage());
         const response = await authenticatedFetch(exportUrl);
 
         if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || '匯出失敗');
+          throw await readBackupErrorResponse(response);
         }
 
         const contentDisposition = response.headers.get('Content-Disposition');
@@ -682,16 +859,19 @@ export function getBackupCode() {
         window.URL.revokeObjectURL(url);
 
         const formatNames = {
-          'txt': 'OTPAuth 文本',
-          'json': 'JSON 資料',
-          'csv': 'CSV 表格',
+          'txt': t('transferOTPAuthText'),
+          'json': t('transferJSONData'),
+          'csv': t('transferCSVTable'),
           'html': 'HTML'
         };
         const formatName = formatNames[format] || format.toUpperCase();
-        showCenterToast('✅', '備份檔案已匯出為 ' + formatName + ' 格式！');
+        showCenterToast('✅', t('transferBackupExported', { format: formatName }));
       } catch (error) {
-        console.error('匯出備份失敗:', error);
-        showCenterToast('❌', '匯出失敗: ' + error.message);
+        console.error('导出备份失败:', error);
+        showCenterToast('❌', t('transferExportFailedPrefixASCII') + localizeBackupMessage(error.message));
+        if (Array.isArray(error.warnings) && error.warnings.length) {
+          showBackupActionIssues(exportedBackup, () => t('transferExportFailedPrefixASCII'), error);
+        }
       }
     }
 `;

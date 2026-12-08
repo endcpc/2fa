@@ -23,7 +23,7 @@ export function getBase32ToolCode() {
       hideModal('base32Modal');
     }
 
-    // Base32字元集
+    // Base32字符集
     const base32Chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
     // UTF-8編碼函式
@@ -88,7 +88,7 @@ export function getBase32ToolCode() {
     function encodeBase32() {
       const text = document.getElementById('plainTextInput').value.trim();
       if (!text) {
-        showCenterToast('❌', '請輸入要編碼的文本');
+        showCenterToast('❌', t('toolEncodeInput'));
         return;
       }
 
@@ -117,7 +117,7 @@ export function getBase32ToolCode() {
           result += base32Chars[bits & 31];
         }
 
-        // 新增填充
+        // 添加填充
         while (result.length % 8 !== 0) {
           result += '=';
         }
@@ -125,16 +125,16 @@ export function getBase32ToolCode() {
         const resultElement = document.getElementById('encodedResult');
         resultElement.textContent = result;
         resultElement.style.display = 'block';
-        showCenterToast('✅', 'Base32編碼成功');
+        showCenterToast('✅', t('toolEncodeSuccess'));
       } catch (error) {
-        showCenterToast('❌', '編碼失敗：' + error.message);
+        showCenterToast('❌', t('toolEncodeError', { message: error.message }));
       }
     }
 
     function decodeBase32() {
       const base32Text = document.getElementById('base32TextInput').value.trim().toUpperCase();
       if (!base32Text) {
-        showCenterToast('❌', '請輸入要解碼的Base32文本');
+        showCenterToast('❌', t('toolDecodeInput'));
         return;
       }
 
@@ -144,7 +144,7 @@ export function getBase32ToolCode() {
 
         // 驗證字元集
         if (!/^[A-Z2-7]+$/.test(cleaned)) {
-          throw new Error('包含無效的Base32字元');
+          throw new Error(t('toolBase32Invalid'));
         }
 
         let bits = 0;
@@ -157,7 +157,7 @@ export function getBase32ToolCode() {
           const value = base32Chars.indexOf(char);
 
           if (value === -1) {
-            throw new Error('無效的Base32字元：' + char);
+            throw new Error(t('toolBase32InvalidChar', { char }));
           }
 
           bits = (bits << 5) | value;
@@ -175,39 +175,39 @@ export function getBase32ToolCode() {
         const resultElement = document.getElementById('decodedResult');
         resultElement.textContent = result;
         resultElement.style.display = 'block';
-        showCenterToast('✅', 'Base32解碼成功');
+        showCenterToast('✅', t('toolDecodeSuccess'));
       } catch (error) {
-        showCenterToast('❌', '解碼失敗：' + error.message);
+        showCenterToast('❌', t('toolDecodeError', { message: error.message }));
       }
     }
 
     async function copyEncodedText() {
       const text = document.getElementById('encodedResult').textContent;
       if (!text) {
-        showCenterToast('❌', '沒有可複製的內容');
+        showCenterToast('❌', t('toolNothingToCopy'));
         return;
       }
 
       try {
         await navigator.clipboard.writeText(text);
-        showCenterToast('✅', '已複製編碼結果');
+        showCenterToast('✅', t('toolEncodedCopied'));
       } catch (error) {
-        showCenterToast('❌', '複製失敗');
+        showCenterToast('❌', t('copyFailed'));
       }
     }
 
     async function copyDecodedText() {
       const text = document.getElementById('decodedResult').textContent;
       if (!text) {
-        showCenterToast('❌', '沒有可複製的內容');
+        showCenterToast('❌', t('toolNothingToCopy'));
         return;
       }
 
       try {
         await navigator.clipboard.writeText(text);
-        showCenterToast('✅', '已複製解碼結果');
+        showCenterToast('✅', t('toolDecodedCopied'));
       } catch (error) {
-        showCenterToast('❌', '複製失敗');
+        showCenterToast('❌', t('copyFailed'));
       }
     }
 

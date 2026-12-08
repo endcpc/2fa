@@ -13,7 +13,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const swPath = join(__dirname, '..', 'src', 'ui', 'serviceworker.js');
 
-console.log('📝 正在修補 Service Worker...');
+console.log('📝 正在修补 Service Worker...');
 
 // 讀取原始檔案
 let content = readFileSync(swPath, 'utf-8');
@@ -25,10 +25,10 @@ content = content.replace(
 );
 
 // 修補 2: 在函式開頭新增版本管理邏輯
-const versionLogic = `  // 🚀 自動版本管理：從環境變數讀取版本號
+const versionLogic = `  // 🚀 自动版本管理：从环境变量读取版本号
   // 支援多種版本策略：
-  // 1. env.SW_VERSION - 建置時注入的版本號（推薦）
-  // 2. env.BUILD_TIMESTAMP - 建置時間戳
+  // 1. env.SW_VERSION - 構建時注入的版本號（推薦）
+  // 2. env.BUILD_TIMESTAMP - 構建時間戳
   // 3. 'v1' - 預設版本（後備）
   const version = env.SW_VERSION || env.BUILD_TIMESTAMP || 'v1';
 
@@ -57,19 +57,19 @@ content = content.replace(
 // 修補 4: 新增版本常量和日誌
 content = content.replace(
   /(const STORE_NAME = 'pending-operations';)/,
-  `const SW_VERSION = '\${version}';\n$1\n\n// 版本資訊（用於除錯）\nconsole.log('[SW] Service Worker 版本:', SW_VERSION);\nconsole.log('[SW] 快取名稱:', CACHE_NAME);`
+  `const SW_VERSION = '\${version}';\n$1\n\n// 版本信息（用于调试）\nconsole.log('[SW] Service Worker 版本:', SW_VERSION);\nconsole.log('[SW] 缓存名称:', CACHE_NAME);`
 );
 
 // 修補 5: 更新 JSDoc 註釋
 content = content.replace(
   / \* 版本: 1\.0\.0/,
-  ` * 版本: \${version}\n * 生成時間: \${new Date().toISOString()}\n *\n * ⚡ 自動版本管理：\n * - 每次部署自動更新快取版本\n * - 自動清理舊版本快取\n * - 無需手動維護版本號`
+  ` * 版本: \${version}\n * 生成时间: \${new Date().toISOString()}\n *\n * ⚡ 自动版本管理：\n * - 每次部署自动更新缓存版本\n * - 自动清理旧版本缓存\n * - 无需手动维护版本号`
 );
 
 // 寫回檔案
 writeFileSync(swPath, content, 'utf-8');
 
-console.log('✅ Service Worker 修補完成！');
-console.log('   - 支援動態版本管理');
-console.log('   - 自動清理舊快取');
-console.log('   - 版本號從環境變數注入');
+console.log('✅ Service Worker 修补完成！');
+console.log('   - 支持动态版本管理');
+console.log('   - 自动清理旧缓存');
+console.log('   - 版本号从环境变量注入');

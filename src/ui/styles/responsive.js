@@ -1,27 +1,27 @@
 ﻿/**
- * 回應式樣式模組
- * CSS 變數會自動處理顏色主題切換,此檔案僅包含回應式佈局調整
+ * 響應式樣式模組
+ * CSS 變數會自動處理顏色主題切換,此檔案僅包含響應式佈局調整
  */
 export function getResponsiveStyles() {
 	return `
       /* ========== 全域性 Select 和 Option 樣式修復 ========== */
       /* 修復 iOS/Safari/iPad 下拉式清單顯示問題 */
       select.backup-select {
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
       }
 
       /* 強制所有 option 元素不換行 */
       select.backup-select option {
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        line-height: normal !important;
-        display: block !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: normal;
+        display: block;
       }
 
-      /* 還原設定樣式 */
+      /* 還原配置樣式 */
       .restore-instructions {
         padding: 20px;
         margin-bottom: 25px;
@@ -156,14 +156,14 @@ export function getResponsiveStyles() {
 
       /* 強制 option 元素不換行並正確顯示 */
       .backup-select option {
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        padding: 8px 12px !important;
-        font-size: 14px !important;
-        line-height: normal !important;
-        max-width: 100% !important;
-        display: block !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 8px 12px;
+        font-size: 14px;
+        line-height: normal;
+        max-width: 100%;
+        display: block;
         color: var(--text-primary);
         background: var(--card-bg);
       }
@@ -431,7 +431,6 @@ export function getResponsiveStyles() {
         padding: 12px;
         padding-top: 16px;
         margin-bottom: 0;
-        border-radius: 4px;
         box-shadow: none;
       }
       
@@ -466,39 +465,38 @@ export function getResponsiveStyles() {
       }
       
       .otp-code {
-        font-size: 28px !important;
-        letter-spacing: 4px !important;
-        margin: 6px 0 !important;
+        font-size: 28px;
+        letter-spacing: 4px;
+        margin: 6px 0;
       }
       
       .otp-main {
-        gap: 12px !important;
+        gap: 12px;
         /* Chrome相容性修復 */
-        display: -webkit-flex !important;
-        -webkit-align-items: center !important;
-        -webkit-justify-content: space-between !important;
+        display: -webkit-flex;
+        -webkit-align-items: center;
+        -webkit-justify-content: space-between;
       }
       
       .otp-next-container {
-        min-width: 70px !important;
-        padding: 6px 8px !important;
+        min-width: 70px;
+        padding: 6px 8px;
         /* Chrome相容性修復 */
-        display: -webkit-flex !important;
-        -webkit-flex-direction: column !important;
-        -webkit-justify-content: center !important;
-        -webkit-align-items: flex-end !important;
-        -webkit-flex-shrink: 0 !important;
-        -webkit-box-flex: 0 !important;
+        display: -webkit-flex;
+        -webkit-flex-direction: column;
+        -webkit-justify-content: center;
+        -webkit-align-items: flex-end;
+        -webkit-flex-shrink: 0;
+        -webkit-box-flex: 0;
       }
       
       .otp-next-code {
-        font-size: 14px !important;
-        letter-spacing: 1px !important;
+        font-size: 14px;
+        letter-spacing: 1px;
       }
       
       .progress-mini {
         width: 60px;
-        height: 5px;
       }
 
       .progress-top {
@@ -515,7 +513,7 @@ export function getResponsiveStyles() {
       
       .modal-content {
         padding: 20px;
-        /* 小螢幕移動端對話框捲軸樣式 */
+        /* 小螢幕移動端模態框捲軸樣式 */
         scrollbar-width: thin;
         scrollbar-color: var(--scrollbar-thumb) transparent;
       }
@@ -556,50 +554,15 @@ export function getResponsiveStyles() {
       .btn {
         width: 100%;
       }
-    }
     
-    /* 大螢幕手機和小平板適配 */
-    @media (min-width: 481px) and (max-width: 767px) {
-      /* 容器寬度適配 */
-      .container {
-        max-width: 600px;
-      }
-
-      body {
-        padding: 8px;
-      }
-      
-      .secrets-list {
-        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-        gap: 12px;
-        justify-content: center;
-        text-align: left;
-      }
-
-      .content {
-        text-align: center;
-      }
-
-      .secret-header {
-        flex-wrap: nowrap;
-        align-items: center;
-      }
-      
-      .secret-actions {
-        flex-wrap: wrap;
-      }
-      
-      .action-btn {
-        font-size: 12px;
-        min-width: 50px;
-      }
-    }
+    /* The former 481–767px block was preceded by an unmatched closing brace
+       and ignored by browsers. Keep the established base/mobile layout here. */
 
     /* 平板和中等桌面螢幕適配 */
     @media (min-width: 768px) and (max-width: 1199px) {
       /* iPad 和平板最佳化 */
 
-      /* 還原設定對話框最佳化 */
+      /* 還原配置模態框最佳化 */
       #restoreModal .modal-content {
         padding: 20px;
         max-width: 88vw;
@@ -612,40 +575,40 @@ export function getResponsiveStyles() {
       }
 
       .backup-list-container {
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
       }
 
       .backup-select-wrapper {
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
       }
 
       .backup-select {
-        width: 100% !important;
-        min-width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-        display: block !important;
+        width: 100%;
+        min-width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        display: block;
       }
 
       /* 強制 option 元素不換行並正確顯示 */
       .backup-select option {
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        padding: 10px 15px !important;
-        font-size: 14px !important;
-        line-height: normal !important;
-        max-width: 100% !important;
-        display: block !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 10px 15px;
+        font-size: 14px;
+        line-height: normal;
+        max-width: 100%;
+        display: block;
       }
 
       .backup-preview {
-        width: 100% !important;
-        max-width: 100% !important;
+        width: 100%;
+        max-width: 100%;
       }
 
       /* 容器寬度適配 */
@@ -654,7 +617,8 @@ export function getResponsiveStyles() {
       }
 
       /* iPad 和平板動態多列卡片佈局 */
-      .secrets-list {
+      .secrets-list,
+      .service-group-grid {
         grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
         gap: 14px;
         justify-content: center;
@@ -667,133 +631,133 @@ export function getResponsiveStyles() {
 
       /* 確保備份表格在中等螢幕端正確顯示 */
       .backup-table {
-        width: 100% !important;
-        border-collapse: collapse !important;
-        font-size: 13px !important;
-        background: var(--table-bg) !important;
-        border-radius: 8px !important;
-        overflow: hidden !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
-        border: 2px solid var(--table-border) !important;
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        background: var(--table-bg);
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        border: 2px solid var(--table-border);
       }
 
       .backup-table thead {
-        background: var(--table-header-bg) !important;
-        color: white !important;
+        background: var(--table-header-bg);
+        color: white;
       }
 
       .backup-table th {
-        padding: 12px 16px !important;
-        text-align: left !important;
-        font-weight: 600 !important;
-        font-size: 12px !important;
-        text-transform: uppercase !important;
-        letter-spacing: 0.5px !important;
-        border-bottom: 2px solid var(--table-header-border) !important;
-        border-right: 1px solid rgba(255, 255, 255, 0.3) !important;
+        padding: 12px 16px;
+        text-align: left;
+        font-weight: 600;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border-bottom: 2px solid var(--table-header-border);
+        border-right: 1px solid rgba(255, 255, 255, 0.3);
       }
 
       .backup-table th:last-child {
-        border-right: none !important;
+        border-right: none;
       }
 
       .backup-table tbody tr {
-        border-bottom: 1px solid var(--table-border) !important;
-        transition: all 0.2s ease !important;
+        border-bottom: 1px solid var(--table-border);
+        transition: all 0.2s ease;
       }
 
       .backup-table tbody tr:hover {
-        background: var(--table-row-hover) !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+        background: var(--table-row-hover);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
       }
 
       .backup-table tbody tr:last-child {
-        border-bottom: none !important;
+        border-bottom: none;
       }
 
       .backup-table td {
-        padding: 12px 16px !important;
-        vertical-align: middle !important;
-        word-break: break-word !important;
-        border-right: 1px solid var(--table-border) !important;
+        padding: 12px 16px;
+        vertical-align: middle;
+        word-break: break-word;
+        border-right: 1px solid var(--table-border);
       }
 
       .backup-table td:last-child {
-        border-right: none !important;
+        border-right: none;
       }
 
       .backup-table .service-name {
-        font-weight: 600 !important;
-        color: var(--text-primary) !important;
-        min-width: 120px !important;
-        max-width: 180px !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        white-space: nowrap !important;
+        font-weight: 600;
+        color: var(--text-primary);
+        min-width: 120px;
+        max-width: 180px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .backup-table .account-info {
-        color: var(--text-secondary) !important;
-        min-width: 150px !important;
-        max-width: 200px !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        white-space: nowrap !important;
+        color: var(--text-secondary);
+        min-width: 150px;
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .backup-table .secret-type {
-        color: var(--success) !important;
-        font-weight: 600 !important;
-        text-align: center !important;
-        min-width: 80px !important;
-        white-space: nowrap !important;
+        color: var(--success);
+        font-weight: 600;
+        text-align: center;
+        min-width: 80px;
+        white-space: nowrap;
       }
 
       .backup-table .created-time {
-        color: var(--text-secondary) !important;
-        font-size: 11px !important;
-        min-width: 140px !important;
+        color: var(--text-secondary);
+        font-size: 11px;
+        min-width: 140px;
       }
 
       /* 中等螢幕備份操作按鈕樣式 */
       .backup-actions {
-        display: flex !important;
-        justify-content: space-between !important;
-        align-items: center !important;
-        margin-top: 12px !important;
-        gap: 12px !important;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 12px;
+        gap: 12px;
       }
 
       /* 中等螢幕下拉框最佳化 */
       .backup-select {
-        width: 100% !important;
-        min-width: 100% !important;
-        max-width: 100% !important;
-        font-size: 15px !important;
-        padding: 14px 18px !important;
-        padding-right: 45px !important;
-        border-radius: 12px !important;
-        background-size: 18px !important;
-        background-position: right 15px center !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        box-sizing: border-box !important;
-        display: block !important;
-        -webkit-appearance: none !important;
-        appearance: none !important;
+        width: 100%;
+        min-width: 100%;
+        max-width: 100%;
+        font-size: 15px;
+        padding: 14px 18px;
+        padding-right: 45px;
+        border-radius: 12px;
+        background-size: 18px;
+        background-position: right 15px center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-sizing: border-box;
+        display: block;
+        -webkit-appearance: none;
+        appearance: none;
       }
 
       /* 強制 option 元素不換行並正確顯示 */
       .backup-select option {
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        padding: 10px 15px !important;
-        font-size: 15px !important;
-        line-height: normal !important;
-        max-width: 100% !important;
-        display: block !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 10px 15px;
+        font-size: 15px;
+        line-height: normal;
+        max-width: 100%;
+        display: block;
       }
     }
     
@@ -801,7 +765,7 @@ export function getResponsiveStyles() {
     
     /* 大螢幕桌面端適配 */
     @media (min-width: 1200px) {
-      /* 還原設定對話框最佳化 */
+      /* 還原配置模態框最佳化 */
       #restoreModal .modal-content {
         max-width: 700px;
       }
@@ -811,37 +775,38 @@ export function getResponsiveStyles() {
       }
 
       .backup-list-container {
-        width: 100% !important;
-        max-width: 100% !important;
+        width: 100%;
+        max-width: 100%;
       }
 
       .backup-select-wrapper {
-        width: 100% !important;
-        max-width: 100% !important;
+        width: 100%;
+        max-width: 100%;
       }
 
       .backup-select {
-        width: 100% !important;
-        min-width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
+        width: 100%;
+        min-width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
       }
 
       .backup-select option {
-        width: 100% !important;
-        min-width: 100% !important;
+        width: 100%;
+        min-width: 100%;
       }
 
       .backup-preview {
-        width: 100% !important;
-        max-width: 100% !important;
+        width: 100%;
+        max-width: 100%;
       }
 
       .container {
         max-width: 1400px;
       }
 
-      .secrets-list {
+      .secrets-list,
+      .service-group-grid {
         grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
         gap: 16px;
         justify-content: center;
@@ -856,7 +821,6 @@ export function getResponsiveStyles() {
         padding: 20px;
         padding-top: 24px;
         margin-bottom: 0;
-        border-radius: 6px;
         box-shadow: none;
       }
 
@@ -872,7 +836,6 @@ export function getResponsiveStyles() {
 
       .progress-mini {
         width: 120px;
-        height: 8px;
       }
 
       .progress-top {
@@ -885,134 +848,134 @@ export function getResponsiveStyles() {
 
       /* 確保備份表格在大螢幕端正確顯示 */
       .backup-table {
-        width: 100% !important;
-        border-collapse: collapse !important;
-        font-size: 13px !important;
-        background: var(--table-bg) !important;
-        border-radius: 8px !important;
-        overflow: hidden !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
-        border: 2px solid var(--table-border) !important;
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        background: var(--table-bg);
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        border: 2px solid var(--table-border);
       }
 
       .backup-table thead {
-        background: var(--table-header-bg) !important;
-        color: white !important;
+        background: var(--table-header-bg);
+        color: white;
       }
 
       .backup-table th {
-        padding: 12px 16px !important;
-        text-align: left !important;
-        font-weight: 600 !important;
-        font-size: 12px !important;
-        text-transform: uppercase !important;
-        letter-spacing: 0.5px !important;
-        border-bottom: 2px solid var(--table-header-border) !important;
-        border-right: 1px solid rgba(255, 255, 255, 0.3) !important;
+        padding: 12px 16px;
+        text-align: left;
+        font-weight: 600;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border-bottom: 2px solid var(--table-header-border);
+        border-right: 1px solid rgba(255, 255, 255, 0.3);
       }
 
       .backup-table th:last-child {
-        border-right: none !important;
+        border-right: none;
       }
 
       .backup-table tbody tr {
-        border-bottom: 1px solid var(--table-border) !important;
-        transition: all 0.2s ease !important;
+        border-bottom: 1px solid var(--table-border);
+        transition: all 0.2s ease;
       }
 
       .backup-table tbody tr:hover {
-        background: var(--table-row-hover) !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1) !important;
+        background: var(--table-row-hover);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
       }
 
       .backup-table tbody tr:last-child {
-        border-bottom: none !important;
+        border-bottom: none;
       }
 
       .backup-table td {
-        padding: 12px 16px !important;
-        vertical-align: middle !important;
-        word-break: break-word !important;
-        border-right: 1px solid var(--table-border) !important;
+        padding: 12px 16px;
+        vertical-align: middle;
+        word-break: break-word;
+        border-right: 1px solid var(--table-border);
       }
 
       .backup-table td:last-child {
-        border-right: none !important;
+        border-right: none;
       }
 
       .backup-table .service-name {
-        font-weight: 600 !important;
-        color: var(--text-primary) !important;
-        min-width: 120px !important;
-        max-width: 180px !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        white-space: nowrap !important;
+        font-weight: 600;
+        color: var(--text-primary);
+        min-width: 120px;
+        max-width: 180px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .backup-table .account-info {
-        color: var(--text-secondary) !important;
-        min-width: 150px !important;
-        max-width: 200px !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        white-space: nowrap !important;
+        color: var(--text-secondary);
+        min-width: 150px;
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .backup-table .secret-type {
-        color: var(--success) !important;
-        font-weight: 600 !important;
-        text-align: center !important;
-        min-width: 80px !important;
-        white-space: nowrap !important;
+        color: var(--success);
+        font-weight: 600;
+        text-align: center;
+        min-width: 80px;
+        white-space: nowrap;
       }
 
       .backup-table .created-time {
-        color: var(--text-secondary) !important;
-        font-size: 11px !important;
-        min-width: 140px !important;
+        color: var(--text-secondary);
+        font-size: 11px;
+        min-width: 140px;
       }
 
       /* 大螢幕備份操作按鈕樣式 */
       .backup-actions {
-        display: flex !important;
-        justify-content: space-between !important;
-        align-items: center !important;
-        margin-top: 15px !important;
-        gap: 15px !important;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 15px;
+        gap: 15px;
       }
 
       /* 大螢幕下拉框最佳化 */
       .backup-select {
-        width: 100% !important;
-        min-width: 100% !important;
-        max-width: 100% !important;
-        font-size: 16px !important;
-        padding: 16px 20px !important;
-        padding-right: 50px !important;
-        border-radius: 12px !important;
-        background-size: 22px !important;
-        background-position: right 18px center !important;
-        min-height: 50px !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        box-sizing: border-box !important;
-        display: block !important;
-        -webkit-appearance: none !important;
-        appearance: none !important;
+        width: 100%;
+        min-width: 100%;
+        max-width: 100%;
+        font-size: 16px;
+        padding: 16px 20px;
+        padding-right: 50px;
+        border-radius: 12px;
+        background-size: 22px;
+        background-position: right 18px center;
+        min-height: 50px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-sizing: border-box;
+        display: block;
+        -webkit-appearance: none;
+        appearance: none;
       }
 
       /* 強制 option 元素不換行並正確顯示 */
       .backup-select option {
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        padding: 12px 18px !important;
-        font-size: 16px !important;
-        line-height: normal !important;
-        max-width: 100% !important;
-        display: block !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 12px 18px;
+        font-size: 16px;
+        line-height: normal;
+        max-width: 100%;
+        display: block;
       }
     }
 
@@ -1044,7 +1007,6 @@ export function getResponsiveStyles() {
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
       backdrop-filter: blur(10px);
       border: 1px solid var(--toast-border);
-      min-width: 200px;
       max-width: min(90vw, 560px);
       text-align: center;
       font-size: 16px;
@@ -1064,12 +1026,11 @@ export function getResponsiveStyles() {
       line-height: 1.5;
     }
 
-    /* 回應式設計 */
+    /* 響應式設計 */
     @media (max-width: 480px) {
       .toast-content {
         padding: 14px 20px;
         font-size: 15px;
-        min-width: 180px;
         border-radius: 10px;
       }
 
@@ -1082,7 +1043,6 @@ export function getResponsiveStyles() {
       .toast-content {
         padding: 12px 16px;
         font-size: 14px;
-        min-width: 160px;
         border-radius: 8px;
       }
 
@@ -1094,7 +1054,7 @@ export function getResponsiveStyles() {
     @media (min-width: 768px) and (max-width: 1024px) {
       /* iPad 專用樣式最佳化 */
 
-      /* 還原設定對話框最佳化 */
+      /* 還原配置模態框最佳化 */
       #restoreModal .modal-content {
         padding: 20px;
         max-width: 92vw;
@@ -1107,58 +1067,57 @@ export function getResponsiveStyles() {
       }
 
       .backup-list-container {
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
       }
 
       .backup-select-wrapper {
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
       }
 
       .backup-select {
-        width: 100% !important;
-        min-width: 100% !important;
-        max-width: 100% !important;
-        font-size: 15px !important;
-        padding: 14px 18px !important;
-        padding-right: 45px !important;
-        border-radius: 10px !important;
-        background-size: 18px !important;
-        background-position: right 15px center !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        box-sizing: border-box !important;
-        display: block !important;
-        -webkit-appearance: none !important;
-        appearance: none !important;
+        width: 100%;
+        min-width: 100%;
+        max-width: 100%;
+        font-size: 15px;
+        padding: 14px 18px;
+        padding-right: 45px;
+        border-radius: 10px;
+        background-size: 18px;
+        background-position: right 15px center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-sizing: border-box;
+        display: block;
+        -webkit-appearance: none;
+        appearance: none;
       }
 
       /* 強制 option 元素不換行並正確顯示 */
       .backup-select option {
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        padding: 10px 15px !important;
-        font-size: 15px !important;
-        line-height: normal !important;
-        max-width: 100% !important;
-        display: block !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 10px 15px;
+        font-size: 15px;
+        line-height: normal;
+        max-width: 100%;
+        display: block;
       }
 
       .backup-preview {
-        width: 100% !important;
-        max-width: 100% !important;
+        width: 100%;
+        max-width: 100%;
       }
 
       /* Toast 樣式 */
       .toast-content {
         padding: 18px 28px;
         font-size: 17px;
-        min-width: 220px;
         border-radius: 14px;
       }
 
@@ -1171,7 +1130,6 @@ export function getResponsiveStyles() {
       .toast-content {
         padding: 20px 32px;
         font-size: 18px;
-        min-width: 240px;
         border-radius: 16px;
       }
 
@@ -1434,7 +1392,7 @@ export function getResponsiveStyles() {
       font-size: 13px;
       line-height: 1.4;
       font-weight: 500;
-      white-space: pre-line; /* 支援換行符顯示 */
+      white-space: pre-line; /* 支持换行符显示 */
     }
 
     .scanner-error::before {
@@ -1468,7 +1426,7 @@ export function getResponsiveStyles() {
       box-shadow: var(--shadow-md);
     }
 
-    /* 回應式設計 */
+    /* 響應式設計 */
     @media (max-width: 600px) {
       .scanner-section {
         padding: 20px 0;

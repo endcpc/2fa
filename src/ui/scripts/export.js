@@ -3,12 +3,15 @@
  * 包含所有匯出功能，支援多種格式匯出金鑰
  */
 
+import { getStandaloneHead } from '../standalone.js';
+import { getBackupDocumentStyles } from '../styles/backupDocument.js';
+
 /**
  * 取得匯出相關程式碼
  * @returns {string} 匯出 JavaScript 程式碼
  */
 export function getExportCode() {
-	return `    // ========== 匯出模組 ==========
+	return `    // ========== 导出模块 ==========
 
     function getSavedDefaultExportFormat() {
       return getCachedDefaultExportFormat();
@@ -30,7 +33,7 @@ export function getExportCode() {
         return;
       }
 
-      defaultBtn.textContent = '按預設格式匯出 (' + getDefaultExportFormatLabel(format) + ')';
+      defaultBtn.textContent = t('transferDefaultExport', { format: getDefaultExportFormatLabel(format) });
       defaultBtn.disabled = false;
     }
 
@@ -44,24 +47,44 @@ export function getExportCode() {
 
     function exportAllSecrets() {
       if (secrets.length === 0) {
-        showCenterToast('❌', '沒有金鑰可以匯出');
+        showCenterToast('❌', t('transferNoExport'));
         return;
       }
 
-      // 顯示匯出格式選擇對話框
+      // 顯示匯出格式選擇模態框
       showExportFormatModal();
     }
 
-    // 顯示匯出格式選擇對話框
+    // 顯示匯出格式選擇模態框
     function showExportFormatModal() {
       showModal('exportFormatModal', () => {
         const exportCount = document.getElementById('exportCount');
         exportCount.textContent = secrets.length;
+        syncExportHiddenNote();
         syncDefaultExportButton();
       });
     }
 
-    // 隱藏匯出格式選擇對話框
+    // Accounts left out of the list because their data is invalid are not
+    // exported either; the dialog says how many.
+    function syncExportHiddenNote() {
+      const summary = document.querySelector('#exportFormatModal .export-summary');
+      if (!summary) return;
+      const count = typeof getHiddenSecretsCount === 'function' ? getHiddenSecretsCount() : 0;
+      let note = document.getElementById('exportHiddenNote');
+      if (!note) {
+        note = document.createElement('p');
+        note.id = 'exportHiddenNote';
+        note.className = 'export-hidden-note';
+        note.setAttribute('role', 'note');
+        note.style.cssText = 'margin: 8px 0 0; font-size: 13px; color: var(--text-secondary);';
+        summary.insertAdjacentElement('afterend', note);
+      }
+      note.hidden = !count;
+      if (count) setTranslatedText(note, 'transferExportHiddenNote', { count });
+    }
+
+    // 隱藏匯出格式選擇模態框
     function hideExportFormatModal() {
       hideModal('exportFormatModal');
     }
@@ -71,101 +94,103 @@ export function getExportCode() {
       selectExportFormat(format);
     }
 
-    // ==================== 二級格式選擇設定 ====================
+    // ==================== 二級格式選擇配置 ====================
 
-    // 需要二級選擇的格式設定
-    const subFormatConfigs = {
+    // 需要二級選擇的格式配置
+    function getSubFormatConfigs() { return {
       'freeotp-plus-multi': {
-        title: '選擇 FreeOTP+ 匯出格式',
+        title: t('transferFreeOTPFormat'),
         options: [
           {
             id: 'freeotp-plus',
             icon: '🔓',
-            name: 'FreeOTP+ 原生',
+            name: t('transferFreeOTPNative'),
             ext: '.json',
-            desc: '社群版原生格式，明文JSON檔案',
+            desc: t('transferFreeOTPDesc'),
             compat: 'FreeOTP+ (Android)'
           },
           {
             id: 'freeotp-txt',
             icon: '🔓',
-            name: '標準格式',
+            name: t('transferStandardFormat'),
             ext: '.txt',
-            desc: 'OTPAuth URL格式，相容所有驗證器',
-            compat: '通用'
+            desc: t('transferOTPAuthDesc'),
+            compat: t('transferUniversal')
           }
         ]
       },
       'aegis-multi': {
-        title: '選擇 Aegis 匯出格式',
+        title: t('transferAegisFormat'),
         options: [
           {
             id: 'aegis',
             icon: '🔓',
-            name: 'Aegis 原生',
+            name: t('transferAegisNative'),
             ext: '.json',
-            desc: 'Aegis Authenticator 完整格式',
+            desc: t('transferAegisDesc'),
             compat: 'Aegis (Android)'
           },
           {
             id: 'aegis-txt',
             icon: '🔓',
-            name: '標準格式',
+            name: t('transferStandardFormat'),
             ext: '.txt',
-            desc: 'OTPAuth URL格式，相容所有驗證器',
-            compat: '通用'
+            desc: t('transferOTPAuthDesc'),
+            compat: t('transferUniversal')
           }
         ]
       },
       'authpro-multi': {
-        title: '選擇 Authenticator Pro 匯出格式',
+        title: t('transferAuthProFormat'),
         options: [
           {
             id: 'authpro',
             icon: '🔓',
-            name: 'Auth Pro 原生',
+            name: t('transferAuthProNative'),
             ext: '.authpro',
-            desc: 'Stratum 原生格式',
+            desc: t('transferStratumDesc'),
             compat: 'Authenticator Pro'
           },
           {
             id: 'authenticator-txt',
             icon: '🔓',
-            name: '標準格式',
+            name: t('transferStandardFormat'),
             ext: '.txt',
-            desc: 'OTPAuth URL格式，相容所有驗證器',
-            compat: '通用'
+            desc: t('transferOTPAuthDesc'),
+            compat: t('transferUniversal')
           }
         ]
       },
       'bitwarden-auth-multi': {
-        title: '選擇 Bitwarden Authenticator 匯出格式',
+        title: t('transferBitwardenFormat'),
         options: [
           {
             id: 'bitwarden-auth-csv',
             icon: '🔓',
-            name: 'CSV 格式',
+            name: t('transferCSVFormat'),
             ext: '.csv',
-            desc: '表格格式，可用Excel開啟',
+            desc: t('transferCSVDesc'),
             compat: 'Bitwarden Authenticator'
           },
           {
             id: 'bitwarden-auth-json',
             icon: '🔓',
-            name: 'JSON 格式',
+            name: t('transferJSONFormat'),
             ext: '.json',
-            desc: '結構化資料格式',
+            desc: t('transferJSONDesc'),
             compat: 'Bitwarden Authenticator'
           }
         ]
       }
-    };
+    }; }
 
-    // 顯示二級格式選擇對話框
-    function showSubFormatModal(multiFormatId) {
-      const config = subFormatConfigs[multiFormatId];
+    // 顯示二級格式選擇模態框
+    let currentSubFormatId = null;
+    function showSubFormatModal(multiFormatId, refreshOnly = false) {
+      currentSubFormatId = multiFormatId;
+      const config = getSubFormatConfigs()[multiFormatId];
       if (!config) {
-        console.error('未找到格式設定:', multiFormatId);
+        console.error('未找到格式配置:', multiFormatId);
         return;
       }
 
@@ -177,12 +202,13 @@ export function getExportCode() {
       listContainer.innerHTML = '';
 
       config.options.forEach(option => {
-        const optionEl = document.createElement('div');
+        const optionEl = document.createElement('button');
+        optionEl.type = 'button';
         optionEl.className = 'sub-format-option';
         optionEl.onclick = () => selectSubFormat(option.id);
 
         optionEl.innerHTML = \`
-          <div class="sub-format-icon">\${option.icon}</div>
+          <div class="sub-format-icon">\${dialogIcon('file')}</div>
           <div class="sub-format-info">
             <div class="sub-format-name">\${option.name}</div>
             <div class="sub-format-ext">\${option.ext}</div>
@@ -194,11 +220,18 @@ export function getExportCode() {
         listContainer.appendChild(optionEl);
       });
 
-      // 顯示對話框
-      showModal('subFormatModal');
+      // 顯示模態框
+      if (!refreshOnly) showModal('subFormatModal');
     }
 
-    // 隱藏二級格式選擇對話框
+    // 隱藏二級格式選擇模態框
+    function refreshExportTranslations() {
+      updateDefaultExportButton();
+      if (currentSubFormatId && document.getElementById('subFormatModal')?.classList.contains('show')) {
+        showSubFormatModal(currentSubFormatId, true);
+      }
+    }
+
     function hideSubFormatModal() {
       hideModal('subFormatModal');
       // 返回主匯出格式選擇介面
@@ -207,7 +240,7 @@ export function getExportCode() {
 
     // 選擇子格式並執行匯出
     function selectSubFormat(formatId) {
-      // 直接關閉二級對話框，不返回主介面
+      // 直接關閉二級模態框，不返回主介面
       hideModal('subFormatModal');
 
       // 取得排序選項
@@ -224,8 +257,8 @@ export function getExportCode() {
     // 選擇匯出格式並執行匯出
     function selectExportFormat(format) {
       // 檢查是否為多格式選項
-      if (subFormatConfigs[format]) {
-        // 顯示二級選擇對話框
+      if (getSubFormatConfigs()[format]) {
+        // 顯示二級選擇模態框
         hideExportFormatModal();
         showSubFormatModal(format);
         return;
@@ -245,8 +278,8 @@ export function getExportCode() {
         // 呼叫通用匯出函式
         exportSecretsAsFormat(secretsToExport, format);
       } catch (error) {
-        console.error('匯出失敗:', error);
-        showCenterToast('❌', '匯出失敗：' + error.message);
+        console.error('导出失败:', error);
+        showCenterToast('❌', t('transferExportFailedPrefix') + error.message);
       }
     }
 
@@ -321,7 +354,7 @@ export function getExportCode() {
           await exportStandardFormatViaApi(secretsData, format, opts);
           break;
         case 'google':
-          // Google Authenticator 匯出使用專門的對話框
+          // Google Authenticator 匯出使用專門的模態框
           showExportToGoogleModal();
           break;
         case 'aegis':
@@ -337,11 +370,11 @@ export function getExportCode() {
           exportAsFreeOTPPlusJSON(secretsData, opts);
           break;
         case 'freeotp':
-          // FreeOTP 原版需要密碼，顯示對話框
+          // FreeOTP 原版需要密碼，顯示模態框
           showFreeOTPExportModal();
           break;
         case 'totp-auth':
-          // TOTP Authenticator 需要密碼，顯示對話框
+          // TOTP Authenticator 需要密碼，顯示模態框
           showTOTPAuthExportModal();
           break;
         case 'lastpass':
@@ -380,7 +413,7 @@ export function getExportCode() {
           await exportAsOTPAuth(secretsData, { formatName: 'freeotp-txt' });
           break;
         default:
-          showCenterToast('❌', '不支援的匯出格式');
+          showCenterToast('❌', t('transferUnsupportedExport'));
       }
     }
 
@@ -403,7 +436,7 @@ export function getExportCode() {
           await exportAsHTML(sortedSecrets, options);
           return;
         default:
-          throw new Error('Unsupported export format');
+          throw new Error(t('transferUnsupportedExport'));
       }
     }
 
@@ -419,7 +452,7 @@ export function getExportCode() {
       };
 
       try {
-        showCenterToast('INFO', 'Preparing export file...');
+        showCenterToast('INFO', t('transferPreparingExport'));
 
         const response = await authenticatedFetch('/api/secrets/export', {
           method: 'POST',
@@ -428,6 +461,7 @@ export function getExportCode() {
           },
           body: JSON.stringify({
             format: format,
+            language: getLanguage(),
             filenamePrefix: options.filenamePrefix || '2FA-secrets',
             metadata: options.metadata || {},
             secrets: sortedSecrets
@@ -435,7 +469,7 @@ export function getExportCode() {
         });
 
         if (response.status === 202) {
-          let errorMessage = 'Export requires an online connection';
+          let errorMessage = t('transferOnlineRequired');
           try {
             const queuedData = await response.clone().json();
             if (queuedData && queuedData.offline) {
@@ -448,7 +482,7 @@ export function getExportCode() {
         }
 
         if (response.status !== 200) {
-          let errorMessage = 'Export failed';
+          let errorMessage = t('transferExportFailed');
           let errorData = null;
 
           try {
@@ -460,8 +494,8 @@ export function getExportCode() {
 
           if (shouldFallbackToLocalStandardExport(response.status, errorData)) {
             const fallbackMessage = response.status === 413
-              ? '匯出內容較大，已切換為本地相容匯出'
-              : '當前離線，已切換為本地相容匯出';
+              ? t('transferLargeLocalExport')
+              : t('transferOfflineLocalExport');
             await fallbackToLocalExport(fallbackMessage);
             return;
           }
@@ -471,7 +505,7 @@ export function getExportCode() {
 
         const contentDisposition = response.headers.get('Content-Disposition');
         if (!contentDisposition) {
-          throw new Error('Export failed: server did not return a downloadable file');
+          throw new Error(t('transferMissingDownload'));
         }
 
         let filename = (options.filenamePrefix || '2FA-secrets') + '-' + format + '-' + getDateString();
@@ -494,16 +528,16 @@ export function getExportCode() {
           showExportSuccess(sortedSecrets.length, formatNames[format] || format.toUpperCase());
         }
       } catch (error) {
-        const errorMessage = error && error.message ? error.message : 'Export failed';
+        const errorMessage = error && error.message ? error.message : t('transferExportFailed');
         const isNetworkFailure = error && (error.name === 'TypeError' || /Failed to fetch|NetworkError/i.test(errorMessage));
 
         if (isNetworkFailure) {
-          await fallbackToLocalExport('當前無法連線線上匯出服務，已切換為本地相容匯出');
+          await fallbackToLocalExport(t('transferNetworkLocalExport'));
           return;
         }
 
         console.error('Export failed:', error);
-        showCenterToast('ERR', 'Export failed: ' + errorMessage);
+        showCenterToast('ERR', t('transferExportFailedPrefixASCII') + errorMessage);
       }
     }
 
@@ -541,7 +575,7 @@ export function getExportCode() {
       const content = otpauthUrls.join('\\n');
       const saved = await downloadFile(content, filenamePrefix + '-' + formatName + '-' + getDateString() + '.txt', 'text/plain;charset=utf-8');
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'OTPAuth 文本');
+        showExportSuccess(sortedSecrets.length, t('transferOTPAuthText'));
       }
     }
 
@@ -563,7 +597,7 @@ export function getExportCode() {
             period: secret.period || 30,
             algorithm: secret.algorithm || 'SHA1'
           };
-          // HOTP 類型才需要 counter
+          // HOTP 型別才需要 counter
           if (type.toUpperCase() === 'HOTP') {
             entry.counter = secret.counter || 0;
           }
@@ -579,7 +613,7 @@ export function getExportCode() {
       const content = JSON.stringify(exportData, null, 2);
       const saved = await downloadFile(content, filenamePrefix + '-data-' + getDateString() + '.json', 'application/json;charset=utf-8');
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'JSON 資料');
+        showExportSuccess(sortedSecrets.length, t('transferJSONData'));
       }
     }
 
@@ -587,8 +621,8 @@ export function getExportCode() {
     async function exportAsCSV(sortedSecrets, options = {}) {
       const filenamePrefix = options.filenamePrefix || '2FA-secrets';
       // CSV header
-      const headers = ['服務名稱', '帳戶資訊', '金鑰', '類型', '位數', '週期(秒)', '演算法', '計數器'];
-      const csvRows = [headers.join(',')];
+      const headers = [t('transferService'), t('transferAccountInfo'), t('transferSecret'), t('transferType'), t('transferDigits'), t('transferPeriodSeconds'), t('transferAlgorithm'), t('transferCounter')];
+      const csvRows = [headers.map(escapeCSV).join(',')];
 
       // CSV rows
       sortedSecrets.forEach(secret => {
@@ -611,7 +645,7 @@ export function getExportCode() {
       const bom = '\\uFEFF';
       const saved = await downloadFile(bom + content, filenamePrefix + '-table-' + getDateString() + '.csv', 'text/csv;charset=utf-8');
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'CSV 表格');
+        showExportSuccess(sortedSecrets.length, t('transferCSVTable'));
       }
     }
 
@@ -630,7 +664,7 @@ export function getExportCode() {
       const shouldEmbedQRCodes = sortedSecrets.length <= MAX_EMBEDDED_QR_SECRETS;
 
       try {
-        showCenterToast('📋', '正在準備資料...');
+        showCenterToast('📋', t('transferPreparingData'));
 
         const invalidSecrets = [];
         const secretsData = sortedSecrets.map((secret, index) => {
@@ -688,13 +722,13 @@ export function getExportCode() {
         if (skippedInvalidCount > 0) {
           const preview = invalidSecrets
             .slice(0, 3)
-            .map(item => '第' + item.index + '條' + (item.name ? '（' + item.name + '）' : '') + '缺少有效金鑰')
+            .map(item => t('transferInvalidExportItem', { index: item.index, name: item.name ? " (" + item.name + ")" : "" }))
             .join('；');
           const remainingCount = skippedInvalidCount - Math.min(skippedInvalidCount, 3);
           throw new Error(
-            '當前存在無效金鑰，已阻止匯出 HTML 備份：' +
+            t('transferInvalidExport') +
               preview +
-              (remainingCount > 0 ? '；另有' + remainingCount + '條' : '')
+              (remainingCount > 0 ? t('transferMoreInvalid', { count: remainingCount }) : '')
           );
         }
 
@@ -717,11 +751,6 @@ export function getExportCode() {
           }))
         }, null, 2));
 
-        const qrDescription = shouldEmbedQRCodes
-          ? '每行QR 碼可直接掃碼匯入支援 OTPAuth 的驗證器。'
-          : '當前匯出共有 ' + sortedSecrets.length + ' 條金鑰，超過 ' + MAX_EMBEDDED_QR_SECRETS + ' 條QR 碼內嵌上限，已保留完整可恢復資料和金鑰表格，但未嵌入QR 碼。';
-        const formatLabel = shouldEmbedQRCodes ? 'HTML（含QR 碼）' : 'HTML（未嵌入QR 碼）';
-        const qrPlaceholder = '數量過多，未嵌入';
         const qrDataUrls = [];
 
         if (shouldEmbedQRCodes) {
@@ -732,7 +761,7 @@ export function getExportCode() {
 
           for (let i = 0; i < secretsData.length; i += BATCH_SIZE) {
             const batch = secretsData.slice(i, i + BATCH_SIZE);
-            showCenterToast('⏳', '正在生成QR 碼... (' + (i + batch.length) + '/' + totalCount + ')');
+            showCenterToast('⏳', t('transferQRProgress', { count: i + batch.length, total: totalCount }));
 
             const batchQrUrls = await Promise.all(
               batch.map(data => generateQRCodeDataURL(data.otpauthUrl))
@@ -741,14 +770,20 @@ export function getExportCode() {
             qrDataUrls.push(...batchQrUrls);
           }
         } else {
-          showCenterToast('ℹ️', '金鑰數量較多，HTML 將保留表格與可恢復資料，不嵌入QR 碼');
+          showCenterToast('ℹ️', t('transferQRLimit'));
         }
 
-        showCenterToast('🔨', '正在生成HTML檔案...');
+        showCenterToast('🔨', t('transferGeneratingHTML'));
+
+        const qrDescription = shouldEmbedQRCodes
+          ? t('transferQRHelp')
+          : t('transferQROmittedDetails', { count: sortedSecrets.length, limit: MAX_EMBEDDED_QR_SECRETS });
+        const formatLabel = shouldEmbedQRCodes ? t('transferHTMLWithQR') : t('transferHTMLWithoutQR');
+        const qrPlaceholder = t('transferQROmitted');
 
         const rowsHtml = secretsData.map((data, index) => {
           const qrCellHtml = shouldEmbedQRCodes
-            ? '<img src="' + qrDataUrls[index] + '" alt="QR for ' + escapeHTML(data.serviceName) + '">'
+            ? '<img src="' + qrDataUrls[index] + '" alt="' + escapeHTML(t('transferQRTitle', { name: data.serviceName })) + '">'
             : '<span class="qr-placeholder">' + qrPlaceholder + '</span>';
 
           return '        <tr>\\n' +
@@ -765,92 +800,60 @@ export function getExportCode() {
         }).join('');
 
         const htmlContent = '<!DOCTYPE html>\\n' +
-          '<html lang="zh-TW">\\n' +
+          '<html lang="' + escapeHTML(getLanguage()) + '">\\n' +
           '<head>\\n' +
-          '  <meta charset="UTF-8">\\n' +
-          '  <meta name="viewport" content="width=device-width, initial-scale=1.0">\\n' +
+          ${JSON.stringify(getStandaloneHead('__BACKUP_DOCUMENT_TITLE__', getBackupDocumentStyles())).replace(/</g, '\\u003c')}.replace('__BACKUP_DOCUMENT_TITLE__', escapeHTML(t('transferBackupTitle'))) +
+          '  <meta name="2fa-backup-meta" content="skippedInvalidCount=0">\\n' +
           '  <meta name="robots" content="noindex, nofollow">\\n' +
           '  <meta name="googlebot" content="noindex, nofollow">\\n' +
-          '  <meta name="2fa-backup-meta" content="skippedInvalidCount=0">\\n' +
-          '  <title>2FA 金鑰匯出 - ' + getDateString() + '</title>\\n' +
-          '  <style>\\n' +
-          '    * { margin: 0; padding: 0; box-sizing: border-box; }\\n' +
-          '    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif; background: #f5f6fa; padding: 20px; color: #1f2937; }\\n' +
-          '    .container { max-width: 96%; margin: 0 auto; background: white; border-radius: 12px; box-shadow: 0 2px 16px rgba(15, 23, 42, 0.08); padding: 28px; }\\n' +
-          '    h1 { color: #0f172a; margin-bottom: 8px; font-size: 28px; font-weight: 700; }\\n' +
-          '    .meta { color: #475569; font-size: 14px; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #e2e8f0; }\\n' +
-          '    .meta p { margin: 6px 0; }\\n' +
-          '    table { width: 100%; border-collapse: collapse; margin-top: 10px; background: white; }\\n' +
-          '    thead th { background: #e2e8f0; color: #0f172a; padding: 12px 10px; text-align: left; font-weight: 600; font-size: 13px; border: 1px solid #cbd5e1; }\\n' +
-          '    td { padding: 12px 10px; font-size: 13px; color: #1f2937; vertical-align: top; border: 1px solid #cbd5e1; }\\n' +
-          '    tbody tr:nth-child(even) { background: #f8fafc; }\\n' +
-          '    .service { font-weight: 600; color: #1d4ed8; }\\n' +
-          '    .account { color: #475569; }\\n' +
-          '    code { font-family: "Courier New", Consolas, monospace; font-size: 12px; word-break: break-all; }\\n' +
-          '    .param { font-family: "Courier New", Consolas, monospace; font-size: 12px; }\\n' +
-          '    .qr-cell { text-align: center; min-width: 120px; }\\n' +
-          '    .qr-cell img { width: 96px; height: 96px; display: block; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 6px; }\\n' +
-          '    .qr-placeholder { color: #64748b; font-size: 12px; }\\n' +
-          '    .footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid #e2e8f0; text-align: center; color: #94a3b8; font-size: 12px; }\\n' +
-          '    @media print {\\n' +
-          '      body { background: white; padding: 0; }\\n' +
-          '      .container { box-shadow: none; max-width: 100%; padding: 0; }\\n' +
-          '      table { page-break-inside: auto; }\\n' +
-          '      tr { page-break-inside: avoid; page-break-after: auto; }\\n' +
-          '      .qr-cell img { width: 80px; height: 80px; }\\n' +
-          '    }\\n' +
-          '    @media screen and (max-width: 768px) {\\n' +
-          '      body { padding: 12px; }\\n' +
-          '      .container { padding: 16px; }\\n' +
-          '      th, td { padding: 8px 6px; font-size: 12px; }\\n' +
-          '      .qr-cell img { width: 72px; height: 72px; }\\n' +
-          '    }\\n' +
-          '  </style>\\n' +
           '</head>\\n' +
           '<body data-skipped-invalid-count="0">\\n' +
-          '  <div class="container">\\n' +
-          '    <h1>🔐 2FA 金鑰備份</h1>\\n' +
+          '  <main class="backup-document">\\n' +
+          '    <header class="document-header"><h1>' + escapeHTML(t('transferBackupTitle')) + '</h1>\\n' +
           '    <div class="meta">\\n' +
-          '      <p>📅 匯出時間: ' + exportDate.toLocaleString('zh-TW', {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'}) + '</p>\\n' +
-          '      <p>📊 金鑰數量: ' + sortedSecrets.length + ' 個</p>\\n' +
-          '      <p>🧾 格式: ' + escapeHTML(formatLabel) + '</p>\\n' +
+          '      <p>' + escapeHTML(t('transferExportTime')) + formatI18nDate(exportDate, {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'}) + '</p>\\n' +
+          '      <p>' + escapeHTML(t('transferKeyCount')) + sortedSecrets.length + escapeHTML(t('transferCountUnit')) + '</p>\\n' +
+          '      <p>' + escapeHTML(t('transferFormatLabel')) + escapeHTML(formatLabel) + '</p>\\n' +
           '      <p>' + escapeHTML(qrDescription) + '</p>\\n' +
           '    </div>\\n' +
+          '    </header>\\n' +
+          '    <div class="table-scroll" role="region" aria-label="' + escapeHTML(t('transferBackupTable')) + '" tabindex="0">\\n' +
           '    <table data-skipped-invalid-count="0">\\n' +
           '      <thead>\\n' +
           '        <tr>\\n' +
-          '          <th>服務名稱</th>\\n' +
-          '          <th>帳戶名稱</th>\\n' +
-          '          <th>金鑰</th>\\n' +
-          '          <th>類型</th>\\n' +
-          '          <th>位數</th>\\n' +
-          '          <th>週期</th>\\n' +
-          '          <th>演算法</th>\\n' +
-          '          <th>計數器</th>\\n' +
-          '          <th>QR 碼</th>\\n' +
+          '          <th>' + escapeHTML(t('transferService')) + '</th>\\n' +
+          '          <th>' + escapeHTML(t('transferAccount')) + '</th>\\n' +
+          '          <th>' + escapeHTML(t('transferSecret')) + '</th>\\n' +
+          '          <th>' + escapeHTML(t('transferType')) + '</th>\\n' +
+          '          <th>' + escapeHTML(t('transferDigits')) + '</th>\\n' +
+          '          <th>' + escapeHTML(t('transferPeriod')) + '</th>\\n' +
+          '          <th>' + escapeHTML(t('transferAlgorithm')) + '</th>\\n' +
+          '          <th>' + escapeHTML(t('transferCounter')) + '</th>\\n' +
+          '          <th>' + escapeHTML(t('transferQRCode')) + '</th>\\n' +
           '        </tr>\\n' +
           '      </thead>\\n' +
           '      <tbody>\\n' +
                  rowsHtml +
           '      </tbody>\\n' +
           '    </table>\\n' +
+          '    </div>\\n' +
           '    <div class="footer">\\n' +
-          '      Generated by <a href="https://github.com/wuzf" target="_blank" style="color: #2563eb; text-decoration: none;">wuzf</a> | ' +
-          '      <a href="https://github.com/wuzf/2fa" target="_blank" style="color: #2563eb; text-decoration: none;">2FA</a> | ' +
+          '      ' + escapeHTML(t('transferGeneratedBy')) + '<a href="https://github.com/wuzf" target="_blank" rel="noopener noreferrer">wuzf</a> | ' +
+          '      <a href="https://github.com/wuzf/2fa" target="_blank" rel="noopener noreferrer">2FA</a> | ' +
                  exportTimestamp + '\\n' +
           '    </div>\\n' +
-          '    <script id="__2fa_backup_data__" type="application/json">' + embeddedPayload + '</script>\\n' +
-          '  </div>\\n' +
+          '    <script id="__2fa_backup_data__" type="application/json">' + embeddedPayload + '<' + '/script>\\n' +
+          '  </main>\\n' +
           '</body>\\n' +
           '</html>';
 
         const saved = await downloadFile(htmlContent, filenamePrefix + '-backup-' + getDateString() + '.html', 'text/html;charset=utf-8');
         if (saved) {
-          showExportSuccess(sortedSecrets.length, 'HTML 網頁');
+          showExportSuccess(sortedSecrets.length, t('transferHTMLPage'));
         }
       } catch (error) {
-        console.error('HTML匯出失敗:', error);
-        showCenterToast('❌', 'HTML匯出失敗: ' + error.message);
+        console.error('HTML导出失败:', error);
+        showCenterToast('❌', t('transferHTMLFailed') + error.message);
       }
     }
 
@@ -886,7 +889,7 @@ export function getExportCode() {
           }
         };
 
-        // HOTP 類型需要 counter
+        // HOTP 型別需要 counter
         if (type === 'hotp') {
           entry.info.counter = secret.counter || 0;
         }
@@ -1007,7 +1010,7 @@ export function getExportCode() {
           period: secret.period || 30
         };
 
-        // HOTP 類型需要 counter
+        // HOTP 型別需要 counter
         if (type === 'HOTP') {
           entry.counter = secret.counter || 0;
         }
@@ -1102,6 +1105,10 @@ export function getExportCode() {
      * @param {Object} options - 匯出選項
      */
     async function exportAsLastPass(sortedSecrets, options = {}) {
+      if (sortedSecrets.some(secret => String(secret.type || 'TOTP').toUpperCase() === 'HOTP')) {
+        showCenterToast('❌', t('transferLastPassHOTP'));
+        return false;
+      }
       const filenamePrefix = options.filenamePrefix || 'LastPass Authenticator';
 
       // 生成 UUID v4
@@ -1185,7 +1192,7 @@ export function getExportCode() {
         const type = (secret.type || 'TOTP').toLowerCase();
         const algo = (secret.algorithm || 'SHA1').toUpperCase();
 
-        // 建置 otpauth:// URI
+        // 構建 otpauth:// URI
         let label = encodeURIComponent(accountName || serviceName);
 
         const params = new URLSearchParams({
@@ -1196,6 +1203,10 @@ export function getExportCode() {
           period: (secret.period || 30).toString()
         });
 
+        if (type === 'hotp') {
+          params.delete('period');
+          params.set('counter', String(secret.counter || 0));
+        }
         const uri = 'otpauth://' + type + '/' + label + '?' + params.toString();
 
         return {
@@ -1229,9 +1240,9 @@ export function getExportCode() {
     async function exportAsAuthenticatorPro(sortedSecrets, options = {}) {
       const filenamePrefix = options.filenamePrefix || 'backup';
 
-      // Algorithm 對映: SHA1=0, SHA256=1, SHA512=2
+      // Algorithm 映射: SHA1=0, SHA256=1, SHA512=2
       const algoMap = { 'SHA1': 0, 'SHA256': 1, 'SHA512': 2 };
-      // Type 對映: hotp=1, totp=2
+      // Type 映射: hotp=1, totp=2
       const typeMap = { 'hotp': 1, 'totp': 2 };
 
       const authenticators = sortedSecrets.map((secret, index) => {
@@ -1291,7 +1302,7 @@ export function getExportCode() {
         const digits = secret.digits || 6;
         const period = secret.period || 30;
 
-        // 建置 otpauth:// URI
+        // 構建 otpauth:// URI
         let label;
         if (serviceName && accountName) {
           label = encodeURIComponent(serviceName) + ':' + encodeURIComponent(accountName);
@@ -1311,20 +1322,23 @@ export function getExportCode() {
           issuer: serviceName
         });
 
+        if (type === 'hotp') {
+          params.delete('period');
+          params.set('counter', String(secret.counter || 0));
+        }
         const otpauthUrl = 'otpauth://' + type + '/' + label + '?' + params.toString();
 
-        // Bitwarden Authenticator CSV 格式: folder,favorite,type,name,login_uri,login_totp,issuer,period,digits
-        // 但實際只需要前6列header，後面的資料會自動跟上
+        // Keep each row aligned with the six-column header; OTP parameters live in the URI.
         const row = [
           '',                    // folder
           '',                    // favorite
           '1',                   // type (1 = login)
           serviceName,           // name
           '',                    // login_uri
-          otpauthUrl + ',' + serviceName + ',' + period + ',' + digits  // login_totp + extra fields
+          otpauthUrl              // login_totp
         ];
 
-        csvRows.push(row.join(','));
+        csvRows.push(row.map(escapeCSV).join(','));
       });
 
       const content = csvRows.join('\\n');
@@ -1359,7 +1373,7 @@ export function getExportCode() {
         const digits = secret.digits || 6;
         const period = secret.period || 30;
 
-        // 建置 otpauth:// URI
+        // 構建 otpauth:// URI
         let label;
         if (serviceName && accountName) {
           label = encodeURIComponent(serviceName) + ':' + encodeURIComponent(accountName);
@@ -1379,6 +1393,10 @@ export function getExportCode() {
           issuer: serviceName
         });
 
+        if (type === 'hotp') {
+          params.delete('period');
+          params.set('counter', String(secret.counter || 0));
+        }
         const otpauthUrl = 'otpauth://' + type + '/' + label + '?' + params.toString();
 
         return {
@@ -1409,7 +1427,7 @@ export function getExportCode() {
     }
 
     /**
-     * 顯示 FreeOTP 原版匯出密碼輸入對話框
+     * 顯示 FreeOTP 原版匯出密碼輸入模態框
      */
     function showFreeOTPExportModal() {
       showModal('freeotpExportModal', () => {
@@ -1424,7 +1442,7 @@ export function getExportCode() {
     }
 
     /**
-     * 隱藏 FreeOTP 原版匯出對話框
+     * 隱藏 FreeOTP 原版匯出模態框
      */
     function hideFreeOTPExportModal() {
       hideModal('freeotpExportModal');
@@ -1436,12 +1454,12 @@ export function getExportCode() {
     async function executeFreeOTPExport() {
       const password = document.getElementById('freeotpExportPassword').value;
       if (!password) {
-        showCenterToast('❌', '請輸入加密密碼');
+        showCenterToast('❌', t('transferEncryptionPassword'));
         return;
       }
 
       try {
-        showCenterToast('⏳', '正在生成加密備份...');
+        showCenterToast('⏳', t('transferEncryptingBackup'));
 
         // 取得排序後的金鑰
         const sortSelect = document.getElementById('exportSortOrder');
@@ -1451,7 +1469,7 @@ export function getExportCode() {
         await exportAsFreeOTPEncrypted(secretsToExport, password);
         hideFreeOTPExportModal();
       } catch (error) {
-        showCenterToast('❌', '匯出失敗：' + error.message);
+        showCenterToast('❌', t('transferExportFailedPrefix') + error.message);
       }
     }
 
@@ -1584,7 +1602,8 @@ export function getExportCode() {
           issuerExt: secret.name || '',
           label: secret.account || '',
           period: secret.period || 30,
-          type: type
+          type: type,
+          ...(type === 'HOTP' ? { counter: secret.counter || 0 } : {})
         };
 
         // 解碼 secret 為位元組
@@ -1604,7 +1623,7 @@ export function getExportCode() {
           secretBytes
         );
 
-        // 建置加密金鑰資料
+        // 構建加密金鑰資料
         const encryptedKey = {
           mCipher: 'AES/GCM/NoPadding',
           mCipherText: toSignedBytes(new Uint8Array(encryptedSecretBuffer)),
@@ -1619,7 +1638,7 @@ export function getExportCode() {
         });
       }
 
-      // 6. 建置 masterKey 結構
+      // 6. 構建 masterKey 結構
       const masterKeyData = {
         mAlgorithm: 'PBKDF2withHmacSHA512',
         mEncryptedKey: {
@@ -1677,12 +1696,12 @@ export function getExportCode() {
         0x00, 0x02  // fieldCount: 2
       ]));
 
-      // 欄位 1: float loadFactor
+      // 字段 1: float loadFactor
       parts.push(new Uint8Array([0x46])); // 'F'
       parts.push(new Uint8Array([0x00, 0x0a])); // length: 10
       parts.push(new TextEncoder().encode('loadFactor'));
 
-      // 欄位 2: int threshold
+      // 字段 2: int threshold
       parts.push(new Uint8Array([0x49])); // 'I'
       parts.push(new Uint8Array([0x00, 0x09])); // length: 9
       parts.push(new TextEncoder().encode('threshold'));
@@ -1714,7 +1733,7 @@ export function getExportCode() {
       // 寫入每個 token 的資料
       for (const token of tokensData) {
         // 1. 寫入 uuid -> encryptedKey (JSON字串)
-        // Java JSON 會轉義斜槓 / 為 \/，需要手動建置避免雙重轉義
+        // Java JSON 會轉義斜槓 / 為 \/，需要手動構建避免雙重轉義
         parts.push(writeJavaString(token.uuid));
 
         // 內層 JSON：加密金鑰資料，斜槓轉義為 \/
@@ -1727,7 +1746,11 @@ export function getExportCode() {
 
         // 2. 寫入 uuid-token -> meta (JSON字串)
         parts.push(writeJavaString(token.uuid + '-token'));
-        parts.push(writeJavaString(JSON.stringify(token.meta)));
+        // ASCII JSON escapes preserve Unicode through Java's modified UTF-8
+        // strings and the binary-string import path, including surrogate pairs.
+        const metaJson = JSON.stringify(token.meta).replace(/[^\\x00-\\x7f]/g,
+          char => '\\\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+        parts.push(writeJavaString(metaJson));
       }
 
       // 寫入 masterKey (也需要轉義斜槓)
@@ -1766,7 +1789,7 @@ export function getExportCode() {
     // ==================== TOTP Authenticator 加密匯出 ====================
 
     /**
-     * 顯示 TOTP Authenticator 匯出密碼輸入對話框
+     * 顯示 TOTP Authenticator 匯出密碼輸入模態框
      */
     function showTOTPAuthExportModal() {
       showModal('totpAuthExportModal', () => {
@@ -1781,7 +1804,7 @@ export function getExportCode() {
     }
 
     /**
-     * 隱藏 TOTP Authenticator 匯出對話框
+     * 隱藏 TOTP Authenticator 匯出模態框
      */
     function hideTOTPAuthExportModal() {
       hideModal('totpAuthExportModal');
@@ -1793,22 +1816,20 @@ export function getExportCode() {
     async function executeTOTPAuthExport() {
       const password = document.getElementById('totpAuthExportPassword').value;
       if (!password) {
-        showCenterToast('❌', '請輸入加密密碼');
+        showCenterToast('❌', t('transferEncryptionPassword'));
         return;
       }
 
       try {
-        showCenterToast('⏳', '正在生成加密備份...');
-
         // 取得排序後的金鑰
         const sortSelect = document.getElementById('exportSortOrder');
         const sortValue = sortSelect ? sortSelect.value : 'index-asc';
         const secretsToExport = sortSecretsForExport([...secrets], sortValue);
 
-        await exportAsTOTPAuthenticatorEncrypted(secretsToExport, password);
+        if (await exportAsTOTPAuthenticatorEncrypted(secretsToExport, password) === false) return;
         hideTOTPAuthExportModal();
       } catch (error) {
-        showCenterToast('❌', '匯出失敗：' + error.message);
+        showCenterToast('❌', t('transferExportFailedPrefix') + error.message);
       }
     }
 
@@ -1844,9 +1865,14 @@ export function getExportCode() {
      * @param {string} password - 加密密碼
      */
     async function exportAsTOTPAuthenticatorEncrypted(sortedSecrets, password) {
+      if (sortedSecrets.some(secret => String(secret.type || 'TOTP').toUpperCase() === 'HOTP' ||
+          String(secret.algorithm || 'SHA1').toUpperCase() !== 'SHA1')) {
+        showCenterToast('❌', t('transferTOTPUnsupported'));
+        return false;
+      }
       const filenamePrefix = '2FA-secrets';
 
-      // 建置 TOTP Authenticator 格式的資料
+      // 構建 TOTP Authenticator 格式的資料
       const entries = sortedSecrets.map((secret, index) => {
         const issuer = secret.name ? secret.name.trim() : '';
         const name = secret.account ? secret.account.trim() : '';
@@ -1927,27 +1953,8 @@ export function getExportCode() {
     }
 
     function showExportSuccess(count, format) {
-      const formatName = format || '金鑰';
-      const toast = document.createElement('div');
-      toast.style.cssText =
-        'position: fixed;' +
-        'top: 20px;' +
-        'right: 20px;' +
-        'background: #27ae60;' +
-        'color: white;' +
-        'padding: 15px 20px;' +
-        'border-radius: 8px;' +
-        'z-index: 9999;' +
-        'font-size: 14px;' +
-        'box-shadow: 0 4px 12px rgba(0,0,0,0.2);';
-      toast.textContent = '✅ 成功匯出 ' + count + ' 個金鑰（' + formatName + '格式）！';
-      document.body.appendChild(toast);
-
-      setTimeout(() => {
-        if (toast.parentNode) {
-          toast.parentNode.removeChild(toast);
-        }
-      }, 3000);
+      const formatName = format || t('transferSecret');
+      showCenterToast('✅', t('transferExported', { count, format: formatName }));
     }
 `;
 }

@@ -85,7 +85,7 @@ export function getImportUtilsCode() {
             inQuotes = !inQuotes;
           }
         } else if (char === ',' && !inQuotes) {
-          // 欄位分隔符
+          // 字段分隔符
           fields.push(current.trim());
           current = '';
         } else {
@@ -120,7 +120,7 @@ export function getImportUtilsCode() {
     /**
      * 解碼匯入檔案內容
      * 相容普通 UTF-8/UTF-16 文本以及 FreeOTP 的 Java 序列化二進位制備份
-     * @param {string} fileName - 檔名
+     * @param {string} fileName - 文件名
      * @param {ArrayBuffer|Uint8Array} arrayBuffer - 檔案二進位制內容
      * @returns {string} 解碼後的文本內容
      */

@@ -5,7 +5,7 @@
 ## 📋 功能特性
 
 - ✅ 從 PhoneFactor SQLite 資料庫提取所有 2FA 帳戶
-- ✅ 支援所有帳戶類型（account_type=0/1/2）
+- ✅ 支援所有帳戶型別（account_type=0/1/2）
 - ✅ 自動處理 Microsoft 個人帳戶（account_type=1）的 Base64 → Base32 金鑰轉換
 - ✅ 支援企業帳戶（account_type=2）的 SHA256 演算法
 - ✅ 自動清理金鑰中的空格、換行符等無效字元
@@ -21,11 +21,11 @@
 
 ## 📱 步驟 1：從 Microsoft Authenticator 匯出資料庫
 
-### 方法：使用檔案管理器
+### 方法：使用文件管理器
 
 **手機需要 Root 許可權，如果沒有可以使用 Android 模擬器登入帳號**
 
-1. 使用支援 Root 的檔案管理器（如 Root Explorer、Solid Explorer）
+1. 使用支持 Root 的文件管理器（如 Root Explorer、Solid Explorer）
 2. 導航到 `/data/data/com.azure.authenticator/databases/`
 3. 複製以下檔案到電腦：
    - `PhoneFactor`（主資料庫檔案，必需）
@@ -39,7 +39,7 @@
 
 ## 🚀 步驟 2：執行匯出指令碼
 
-### 檔案放置
+### 文件放置
 
 將資料庫檔案放在以下固定位置：
 
@@ -51,15 +51,15 @@ tools/MSAuthExport/databases/PhoneFactor
 
 ```
 tools/MSAuthExport/databases/
-├── PhoneFactor          (主資料庫，必需)
-├── PhoneFactor-wal      (WAL 日誌，如果存在)
-└── PhoneFactor-shm      (共享記憶體，如果存在)
+├── PhoneFactor          (主数据库，必需)
+├── PhoneFactor-wal      (WAL 日志，如果存在)
+└── PhoneFactor-shm      (共享内存，如果存在)
 ```
 
 ### 執行指令碼
 
 ```bash
-# 或在指令碼目錄執行
+# 或在脚本目录运行
 cd tools/MSAuthExport
 python MSAuthExportScript.py
 ```
@@ -68,12 +68,12 @@ python MSAuthExportScript.py
 
 ```
 ============================================================
-Microsoft Authenticator 匯出工具
+Microsoft Authenticator 导出工具
 ============================================================
-輸出檔案: msauth-export-2025-12-14-164508.txt
+输出文件: msauth-export-2025-12-14-164508.txt
 ============================================================
 
-找到 50 個有效帳戶
+找到 50 个有效账户
 
   [ 1] AWS                        amazon@qq.com              (account_type=0)
   [ 2] GitHub                     test@gmail.com             (account_type=0)
@@ -82,13 +82,13 @@ Microsoft Authenticator 匯出工具
   ...
 
 ============================================================
-成功匯出 50 個帳戶到檔案: msauth-export-2025-12-14-164508.txt
+成功导出 50 个账户到文件: msauth-export-2025-12-14-164508.txt
 ============================================================
 
 下一步操作:
-  1. 在 2FA Manager 中點選 "匯入" 按鈕
-  2. 選擇或拖拽檔案: msauth-export-2025-12-14-164508.txt
-  3. 應該成功匯入所有 50 個帳戶
+  1. 在 2FA Manager 中点击 "导入" 按钮
+  2. 选择或拖拽文件: msauth-export-2025-12-14-164508.txt
+  3. 应该成功导入所有 50 个账户
 ```
 
 ## 📄 輸出格式說明
@@ -105,13 +105,13 @@ otpauth://totp/AzureAD:admin%40company.com?secret=ABCD1234EFGH5678&digits=6&peri
 
 - **secret**: 金鑰（已清理空格，轉為大寫）
 - **digits**: 驗證碼位數（固定 6 位）
-- **period**: 重新整理週期（固定 30 秒）
-- **algorithm**: 雜湊演算法（SHA1 或 SHA256，根據帳戶類型自動選擇）
+- **period**: 刷新周期（固定 30 秒）
+- **algorithm**: 雜湊演算法（SHA1 或 SHA256，根據帳戶型別自動選擇）
 - **issuer**: 服務提供商名稱
 
 ## 📥 步驟 3：匯入到 2FA Manager
 
-1. 訪問你的 2FA Manager 例項
+1. 訪問你的 2FA Manager 實例
 2. 點選 **"匯入"** 按鈕
 3. 選擇或拖拽生成的 `msauth-export-*.txt` 檔案
 4. 系統會自動識別 otpauth:// URL 格式並預覽
@@ -121,9 +121,9 @@ otpauth://totp/AzureAD:admin%40company.com?secret=ABCD1234EFGH5678&digits=6&peri
 
 ## 🔧 技術細節
 
-### 帳戶類型處理
+### 帳戶型別處理
 
-Microsoft Authenticator 使用 `account_type` 欄位區分帳戶類型，指令碼會自動識別並處理：
+Microsoft Authenticator 使用 `account_type` 欄位區分帳戶型別，指令碼會自動識別並處理：
 
 | account_type | 說明                                   | 處理方式             | 演算法 |
 | ------------ | -------------------------------------- | -------------------- | ------ |
@@ -145,7 +145,7 @@ Microsoft 個人帳戶（account_type=1）的金鑰儲存為 Base64 編碼，指
 指令碼會自動清理所有金鑰中的：
 
 - 空格 (` `)
-- 製表符 (`\t`)
+- 制表符 (`\t`)
 - 換行符 (`\n`, `\r`)
 
 並統一轉換為大寫字母，確保符合標準格式。
@@ -179,7 +179,7 @@ SQLite 的 WAL（Write-Ahead Logging）模式會將最新的資料寫入單獨�
 - Android 系統保護應用資料目錄 `/data/data/`，普通使用者無法訪問
 - 如果裝置未 Root，可以使用 Android 模擬器（如 BlueStacks、Memu）登入 Microsoft Authenticator
 
-### 相容性
+### 兼容性
 
 **指令碼相容性**：
 
@@ -203,7 +203,7 @@ SQLite 的 WAL（Write-Ahead Logging）模式會將最新的資料寫入單獨�
 **錯誤資訊**：
 
 ```
-錯誤: 未找到 PhoneFactor 資料庫檔案
+错误: 未找到 PhoneFactor 数据库文件
 ```
 
 **解決方案**：
@@ -241,7 +241,7 @@ SQLite 的 WAL（Write-Ahead Logging）模式會將最新的資料寫入單獨�
 **錯誤資訊**：
 
 ```
-[XX] 轉換失敗，跳過: Microsoft user@outlook.com
+[XX] 转换失败，跳过: Microsoft user@outlook.com
 ```
 
 **解決方案**：
@@ -263,11 +263,11 @@ SQLite 的 WAL（Write-Ahead Logging）模式會將最新的資料寫入單獨�
 2. 檢查匯出檔案中的金鑰格式
 3. 嘗試重新匯出和匯入
 
-## 📝 更新日誌
+## 📝 更新日志
 
 **版本 2.0.0** (2025-12-14)
 
-- ✅ 新增對所有帳戶類型的支援（account_type=0/1/2）
+- ✅ 新增對所有帳戶型別的支援（account_type=0/1/2）
 - ✅ 實現 Base64 → Base32 自動轉換
 - ✅ 支援 SHA256 演算法（企業帳戶）
 - ✅ 簡化資料庫路徑為單一固定位置
