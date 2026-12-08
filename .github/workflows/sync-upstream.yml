@@ -7,6 +7,15 @@ on:
         description: Upstream branch or tag to sync
         required: false
         default: main
+  # One-click repositories have no workflows, so they add the short entry in
+  # .github/sync-upstream-entry.yml, which calls this workflow.
+  workflow_call:
+    inputs:
+      upstream_ref:
+        description: Upstream branch or tag to sync
+        required: false
+        default: main
+        type: string
 
 permissions:
   contents: write
@@ -38,8 +47,9 @@ jobs:
 
       - name: Sync files from upstream
         run: |
-          rsync -a --delete \
-            --exclude '.git/' \
+          rsync -a --checksum --delete \
+            --exclude '/.git/' \
+            --exclude '/.github/workflows/' \
             ../upstream/ ./
 
       - name: Merge deployment config
@@ -78,13 +88,17 @@ jobs:
 
       - name: Commit and push changes
         run: |
-          if git diff --quiet --exit-code; then
+          git add -A
+
+          # Application upgrades must not change the caller's workflows.
+          git diff --cached --exit-code -- .github/workflows/
+
+          if git diff --cached --quiet --exit-code; then
             echo "No upstream changes to commit."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
           git commit -m "chore: sync upstream ($UPSTREAM_REF)"
           git push
