@@ -4,33 +4,9 @@
 
 **[English](README_EN.md)**
 
-![Version](https://img.shields.io/badge/version-1.5.0-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
-
 **主要特性：** TOTP/HOTP 验证码自动生成 · 二维码扫描/图片识别/粘贴截图/拖拽图片添加密钥 · AES-GCM 256 位加密存储 · 从 Google Authenticator、Aegis、2FAS、Bitwarden 等应用批量导入 · 多格式导出（TXT/JSON/CSV/HTML/Google 迁移二维码） · 自动备份与还原 · WebDAV/S3/OneDrive/Google Drive 远程备份同步 · 设置面板（密码修改/同步设置） · 深色/浅色主题 · 响应式设计适配手机/平板/桌面
 
-## 📸 截图预览
-
-|                    桌面端                     |                    平板端                    |                    手机端                    |
-| :-------------------------------------------: | :------------------------------------------: | :------------------------------------------: |
-| ![桌面端](docs/images/screenshot-desktop.png) | ![平板端](docs/images/screenshot-tablet.png) | ![手机端](docs/images/screenshot-mobile.png) |
-
 ## 🚀 快速部署
-
-### 在线体验
-
-访问演示站点（密码 `2fa-Demo.`）：**[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
-
-### 一键部署（推荐）
-
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa)
-
-> 推荐一键部署；所有用户统一通过 **Sync Upstream** 原地升级，禁止通过删除 Worker、删除仓库或重装方式升级。
-
-1. 点击上方按钮，使用 GitHub 登录并授权
-2. 登录 Cloudflare 账户，点击 **Deploy** 等待部署完成（KV 存储自动创建）
-3. 打开 Cloudflare 给你的 Workers 链接，**设置管理密码**即可开始使用
 
 > Git 自动构建会直接使用仓库中的 `wrangler.toml` 部署；当前配置已显式声明 `SECRETS_KV`，Wrangler 会在首次部署时自动创建所需 KV，并在后续部署中继续复用当前 Worker 已绑定的资源。
 > 如果你在 Cloudflare Dashboard 中手动配置 Git 构建命令，**部署命令请使用 `npm run deploy`，不要直接写 `npx wrangler deploy`**，这样会保留项目里的版本注入流程，并和仓库默认部署入口保持一致。
@@ -196,24 +172,7 @@ https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?type=hotp&counter=5
 | [开发指南](docs/DEVELOPMENT.md)               | 本地开发、测试、代码规范                           |
 | [PWA 指南](docs/PWA_GUIDE.md)                 | PWA 安装与离线功能                                 |
 
-## 🤝 参与贡献
-
-欢迎提交 [Issue](https://github.com/wuzf/2fa/issues) 和 [Pull Request](https://github.com/wuzf/2fa/pulls)。开发相关请参考 [开发指南](docs/DEVELOPMENT.md)。
-
 ## 📄 许可证
 
 [MIT License](LICENSE)
 
-## 🌟 Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=wuzf/2fa&type=date&legend=top-left)](https://www.star-history.com/#wuzf/2fa&type=date&legend=top-left)
-
----
-
-<div align="center">
-
-**如果这个项目对您有帮助，请给一个 ⭐**
-
-Made with ❤️ by [wuzf](https://github.com/wuzf)
-
-</div>
