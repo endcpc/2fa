@@ -19,43 +19,38 @@ const rootDir = join(__dirname, '..');
 // 解析命令列引數（--output 可以是相對倉庫根目錄的路徑或絕對路徑）
 const args = process.argv.slice(2);
 const shouldMinify = args.includes('--minify');
-const outputArg = args.find(arg => arg.startsWith('--output='));
-const outputPath = outputArg
-  ? resolve(rootDir, outputArg.slice('--output='.length))
-  : join(rootDir, 'dist', 'worker.js');
+const outputArg = args.find((arg) => arg.startsWith('--output='));
+const outputPath = outputArg ? resolve(rootDir, outputArg.slice('--output='.length)) : join(rootDir, 'dist', 'worker.js');
 
 console.log('🚀 开始构建 Release 版本...\n');
 
 async function buildRelease() {
-  try {
-    // 確保輸出目錄存在
-    const outputDir = dirname(outputPath);
-    if (!existsSync(outputDir)) {
-      mkdirSync(outputDir, { recursive: true });
-    }
+	try {
+		// 確保輸出目錄存在
+		const outputDir = dirname(outputPath);
+		if (!existsSync(outputDir)) {
+			mkdirSync(outputDir, { recursive: true });
+		}
 
-    // 讀取 package.json 取得版本資訊
-    const packageJson = JSON.parse(
-      readFileSync(join(rootDir, 'package.json'), 'utf-8')
-    );
+		// 讀取 package.json 取得版本資訊
+		const packageJson = JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf-8'));
 
-    // 生成版本信息
-    const buildDate = new Date().toISOString();
-    const version = packageJson.version;
+		// 產生版本資訊
+		const buildDate = new Date().toISOString();
+		const version = packageJson.version;
 
+		console.log('📦 项目信息：');
+		console.log(`   名称: ${packageJson.name}`);
+		console.log(`   版本: ${version}`);
+		console.log(`   构建时间: ${buildDate}\n`);
 
-    console.log('📦 项目信息：');
-    console.log(`   名称: ${packageJson.name}`);
-    console.log(`   版本: ${version}`);
-    console.log(`   构建时间: ${buildDate}\n`);
-
-    // The shared builder embeds globalThis.__BUILD_SW_VERSION__ and resolves
-    // mainFields: ['browser', 'module', 'main'] for every supported entry point.
-    const runtime = await buildRuntime({ rootDir, minify: shouldMinify });
-    const serviceWorkerVersion = runtime.buildId;
-    // The banner goes outside the hashed bundle, so the build identity does not
-    // change. scripts/publish-release.js checks its @version against the tag.
-    const banner = `/**
+		// The shared builder embeds globalThis.__BUILD_SW_VERSION__ and resolves
+		// mainFields: ['browser', 'module', 'main'] for every supported entry point.
+		const runtime = await buildRuntime({ rootDir, minify: shouldMinify });
+		const serviceWorkerVersion = runtime.buildId;
+		// The banner goes outside the hashed bundle, so the build identity does not
+		// change. scripts/publish-release.js checks its @version against the tag.
+		const banner = `/**
  * 2FA Manager - Cloudflare Worker (Release Build)
  *
  * @name ${packageJson.name}
@@ -68,37 +63,39 @@ async function buildRelease() {
  * For source code, visit: https://github.com/wuzf/2fa
  */
 `;
-    writeFileSync(outputPath, banner + runtime.code, 'utf8');
+		writeFileSync(outputPath, banner + runtime.code, 'utf8');
 
-    // 取得檔案大小
-    const outputContent = readFileSync(outputPath, 'utf-8');
-    const fileSizeKB = (Buffer.byteLength(outputContent, 'utf-8') / 1024).toFixed(2);
+		// 取得檔案大小
+		const outputContent = readFileSync(outputPath, 'utf-8');
+		const fileSizeKB = (Buffer.byteLength(outputContent, 'utf-8') / 1024).toFixed(2);
 
-    console.log('\n✅ 构建成功！');
-    console.log(`   输出文件: ${outputPath}`);
-    console.log(`   文件大小: ${fileSizeKB} KB`);
-    console.log(`   压缩模式: ${shouldMinify ? '已启用' : '未启用'}`);
+		console.log('\n✅ 构建成功！');
+		console.log(`   输出文件: ${outputPath}`);
+		console.log(`   文件大小: ${fileSizeKB} KB`);
+		console.log(`   压缩模式: ${shouldMinify ? '已启用' : '未启用'}`);
 
-    // 生成後設資料檔案
-    const metadataPath = outputPath.replace('.js', '.metadata.json');
-    const metadata = {
-      name: packageJson.name,
-      version: version,
-      author: packageJson.author,
-      license: packageJson.license,
-      buildDate: buildDate,
-      buildId: runtime.buildId,
-      minified: shouldMinify,
-      fileSizeKB: parseFloat(fileSizeKB),
-      repository: packageJson.repository?.url || 'https://github.com/wuzf/2fa',
-    };
+		// 產生後設資料檔案
+		const metadataPath = /\.c?m?js$/i.test(outputPath)
+			? outputPath.replace(/\.c?m?js$/i, '.metadata.json')
+			: `${outputPath}.metadata.json`;
+		const metadata = {
+			name: packageJson.name,
+			version: version,
+			author: packageJson.author,
+			license: packageJson.license,
+			buildDate: buildDate,
+			buildId: runtime.buildId,
+			minified: shouldMinify,
+			fileSizeKB: parseFloat(fileSizeKB),
+			repository: packageJson.repository?.url || 'https://github.com/wuzf/2fa',
+		};
 
-    writeFileSync(metadataPath, JSON.stringify(metadata, null, 2));
-    console.log(`   元数据文件: ${metadataPath}`);
+		writeFileSync(metadataPath, JSON.stringify(metadata, null, 2));
+		console.log(`   元数据文件: ${metadataPath}`);
 
-    // 生成部署說明
-    const readmePath = join(outputDir, 'DEPLOY.md');
-    const deployReadme = `# 2FA Manager - 部署说明
+		// 產生部署說明
+		const readmePath = join(outputDir, 'DEPLOY.md');
+		const deployReadme = `# 2FA Manager - 部署说明
 
 ## 📦 发布版本
 
@@ -207,7 +204,7 @@ wrangler secret put ENCRYPTION_KEY
 ## 📚 更多信息
 
 - [项目主页](https://github.com/wuzf/2fa)
-- [完整文档](https://github.com/wuzf/2fa/blob/main/README.md)
+- [正體中文使用指南](https://github.com/endcpc/2fa/blob/main/README.md)
 - [部署指南](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md)
 - [网盘备份配置指南](https://github.com/wuzf/2fa/blob/main/docs/CLOUD_DRIVE_SETUP.md)
 
@@ -218,19 +215,18 @@ ${JSON.stringify(metadata, null, 2)}
 \`\`\`
 `;
 
-    writeFileSync(readmePath, deployReadme);
-    console.log(`   部署说明: ${readmePath}`);
+		writeFileSync(readmePath, deployReadme);
+		console.log(`   部署说明: ${readmePath}`);
 
-    console.log('\n🎉 构建完成！\n');
-    console.log('📖 接下来的步骤：');
-    console.log('   1. 查看 dist/DEPLOY.md 了解部署说明');
-    console.log('   2. 将 dist/worker.js 部署到 Cloudflare Workers');
-    console.log('   3. 配置 KV namespace 和环境变量\n');
-
-  } catch (error) {
-    console.error('\n❌ 构建失败：', error);
-    process.exit(1);
-  }
+		console.log('\n🎉 构建完成！\n');
+		console.log('📖 接下来的步骤：');
+		console.log('   1. 查看 dist/DEPLOY.md 了解部署说明');
+		console.log('   2. 将 dist/worker.js 部署到 Cloudflare Workers');
+		console.log('   3. 配置 KV namespace 和环境变量\n');
+	} catch (error) {
+		console.error('\n❌ 构建失败：', error);
+		process.exit(1);
+	}
 }
 
 buildRelease();

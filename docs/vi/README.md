@@ -1,6 +1,12 @@
 # 🔐 2FA
 
-Hệ thống quản lý khóa xác thực hai yếu tố được xây dựng trên Cloudflare Workers. Triển khai miễn phí, tăng tốc trên toàn cầu và hỗ trợ sử dụng ngoại tuyến qua PWA.
+Tự lưu trữ ứng dụng xác thực trên Cloudflare Workers. Tự động điền mã trong trình duyệt và xem mã trên điện thoại ngay cả khi ngoại tuyến.
+
+**[Triển khai một lần nhấp](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Dùng thử](https://2fa-dev.wzf.workers.dev) · [Hướng dẫn](#guide) · [Trải nghiệm giao diện trực tuyến](https://2fa-themes.pages.dev/)**
+
+Mật khẩu dùng thử `2fa-Demo.` · Không nhập khóa bí mật thật trên trang dùng thử.
+
+![Giao diện mặc định trên máy tính và giao diện Cupertino tối trên điện thoại](../images/overview.webp)
 
 ![Phiên bản](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![Giấy phép](https://img.shields.io/badge/license-MIT-green)
@@ -14,13 +20,31 @@ Hệ thống quản lý khóa xác thực hai yếu tố được xây dựng tr
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**Tính năng chính:** Tự động tạo mã TOTP/HOTP · Thêm khóa bằng cách quét mã QR, nhận diện hình ảnh, dán ảnh chụp màn hình hoặc kéo thả ảnh · Lưu trữ mã hóa AES-GCM 256 bit · Nhập hàng loạt từ Google Authenticator, Aegis, 2FAS, Bitwarden và các ứng dụng khác · Xuất nhiều định dạng (TXT/JSON/CSV/HTML/mã QR di chuyển của Google) · Tự động sao lưu và khôi phục · Đồng bộ bản sao lưu từ xa qua WebDAV/S3/OneDrive/Google Drive · Cài đặt bảo mật, đồng bộ và tùy chọn · 15 ngôn ngữ trên toàn dự án (tự động nhận diện / chọn thủ công) · Giao diện sáng, tối hoặc theo hệ thống · Giao diện thích ứng lấy cảm hứng từ Fluent 2
+<a name="community-themes"></a>
+
+## Giao diện
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Đây chỉ là một vài chủ đề cộng đồng; xem tất cả trong [danh mục chủ đề cộng đồng](https://github.com/wuzf/2fa-theme-mytheme).
+
+## Tính năng chính
+
+- Tự động tạo mã TOTP/HOTP · Thêm khóa bằng cách quét mã QR, nhận diện hình ảnh, dán ảnh chụp màn hình hoặc kéo thả ảnh
+- Nhập hàng loạt từ Google Authenticator, Aegis, 2FAS, Bitwarden và các ứng dụng khác · Xuất nhiều định dạng (TXT/JSON/CSV/HTML/mã QR di chuyển của Google)
+- Tự động sao lưu và khôi phục · Đồng bộ bản sao lưu từ xa qua WebDAV/S3/OneDrive/Google Drive
 
 Ứng dụng web, tiện ích trình duyệt, thiết lập ban đầu, trang OTP công khai, thông báo API và tài liệu sao lưu hỗ trợ tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Anh, tiếng Nhật, tiếng Hàn, tiếng Đức, tiếng Pháp, tiếng Tây Ban Nha, tiếng Bồ Đào Nha (Brazil), tiếng Ý, tiếng Nga, tiếng Thổ Nhĩ Kỳ, tiếng Indonesia, tiếng Việt và tiếng Thái. Giao diện dùng ngôn ngữ của trình duyệt hoặc lựa chọn thủ công; nếu ngôn ngữ trình duyệt không được hỗ trợ thì dùng tiếng Anh. Có thể nhập bản sao lưu CSV/HTML giữa các ngôn ngữ giao diện khác nhau.
 
 ## 🧩 Tiện ích trình duyệt
 
-Cài đặt 2FA Verification Assistant: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
+Cài đặt 2FA Verification Assistant: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
 
 Mở liên kết cài đặt trong trình duyệt tương ứng. Sau khi cài đặt, nhập URL của hệ thống 2FA do bạn tự triển khai vào phần cài đặt tiện ích và đăng nhập vào hệ thống đó trong cùng trình duyệt để xem, sao chép và điền mã TOTP. Tự động điền yêu cầu cấp quyền cho từng trang web; bạn có thể cấp quyền ngay lần đầu điền mã trên trang web đó. Tiện ích cần một hệ thống đã triển khai từ dự án này và giao diện hỗ trợ 15 ngôn ngữ nêu trên. Firefox trên máy tính và Android đều yêu cầu phiên bản 153 trở lên và tab thông thường; không hỗ trợ tab vùng chứa trên máy tính hoặc tab riêng tư trên cả hai nền tảng. Firefox cho Android được hỗ trợ từ phiên bản 1.2.0 trên cửa hàng tiện ích, nhưng chưa được kiểm chứng trên thiết bị thật. Firefox cho Android không cung cấp phím tắt cho tiện ích mở rộng.
 
@@ -33,10 +57,6 @@ Mở liên kết cài đặt trong trình duyệt tương ứng. Sau khi cài đ
 | ![Máy tính](../images/screenshot-desktop.png) | ![Máy tính bảng](../images/screenshot-tablet.png) | ![Điện thoại](../images/screenshot-mobile.png) |
 
 ## 🚀 Triển khai nhanh
-
-### Bản dùng thử trực tuyến
-
-Truy cập trang dùng thử (mật khẩu `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### Triển khai bằng một lần nhấp (khuyến nghị)
 
@@ -90,13 +110,13 @@ Quy trình tự động giữ nguyên tên Worker, liên kết KV và các cài 
 >
 > Bạn cũng có thể tự tạo `.github/workflows/sync-upstream.yml` và sao chép nội dung từ <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml>. Tệp này chỉ vài dòng; các bước nâng cấp lấy từ kho gốc nên không bao giờ cần cập nhật. Sau đó làm theo các bước nâng cấp bên trên.
 
-> **Nếu lần nâng cấp trước thất bại với lỗi `without workflows permission`**: Sau khi bản sửa được đưa lên nhánh `main` của kho nguồn, các quy trình **Sync Upstream** hiện có bước tự động hợp nhất cấu hình triển khai có thể nâng cấp theo các bước bên trên mà không cần sửa YAML hoặc cấu hình PAT. Bắt đầu lượt chạy mới với `main`; các thẻ phát hành cũ không chứa bản sửa. Với trường hợp khác, xem [khắc phục sự cố nâng cấp](../DEPLOYMENT.md#升级故障排查) (tiếng Trung).
+> **Nếu lần nâng cấp trước thất bại với lỗi `without workflows permission`**: Sau khi bản sửa được đưa lên nhánh `main` của kho nguồn, các quy trình **Sync Upstream** hiện có bước tự động hợp nhất cấu hình triển khai có thể nâng cấp theo các bước bên trên mà không cần sửa YAML hoặc cấu hình PAT. Bắt đầu lượt chạy mới với `main`; các thẻ phát hành cũ không chứa bản sửa. Với trường hợp khác, xem [khắc phục sự cố nâng cấp](../DEPLOYMENT.md#升級故障排查) (tiếng Trung).
 
 Cách này không ảnh hưởng đến Workers, liên kết KV hoặc Secrets hiện có. **Nếu đã thiết lập `ENCRYPTION_KEY`, bạn không cần nhập lại khi nâng cấp; nếu chưa thiết lập, bạn vẫn có thể dùng quy trình nâng cấp này.**
 
 > ⚠️ `ENCRYPTION_KEY` là khóa chính để giải mã dữ liệu hiện có. Hãy lưu vào trình quản lý mật khẩu ngay khi tạo lần đầu. Không thể xem Cloudflare Secrets sau khi lưu; nâng cấp thông thường không cần nhập lại, nhưng nếu xóa khóa mà chưa lưu giá trị gốc, dữ liệu mã hóa hiện có sẽ không thể khôi phục.
 
-> ⚠️ **Quay về phiên bản trước 1.8.0**: Từ 1.8.0, các lần tăng bộ đếm HOTP được lưu riêng với dữ liệu chính. Trước khi quay về phiên bản cũ, gọi điểm cuối hợp nhất dữ liệu một lần để ghi các bộ đếm trở lại dữ liệu chính; nếu không, bộ đếm HOTP sẽ trở về giá trị tại thời điểm nâng cấp. Xem [các bước quay về phiên bản cũ](../DEPLOYMENT.md#回滚到-180-之前的版本) (tiếng Trung). Các hệ thống chỉ dùng TOTP không bị ảnh hưởng.
+> ⚠️ **Quay về phiên bản trước 1.8.0**: Từ 1.8.0, các lần tăng bộ đếm HOTP được lưu riêng với dữ liệu chính. Trước khi quay về phiên bản cũ, gọi điểm cuối hợp nhất dữ liệu một lần để ghi các bộ đếm trở lại dữ liệu chính; nếu không, bộ đếm HOTP sẽ trở về giá trị tại thời điểm nâng cấp. Xem [các bước quay về phiên bản cũ](../DEPLOYMENT.md#回滾到-180-之前的版本) (tiếng Trung). Các hệ thống chỉ dùng TOTP không bị ảnh hưởng.
 
 #### Kiểm tra kết quả hợp nhất
 
@@ -108,6 +128,8 @@ Quy trình `Sync Upstream` được thiết kế để luôn hoàn tất nâng c
 4. Nếu duy trì các cấu hình `wrangler.toml` rất đặc thù, hãy tạo thêm commit khi cần
 
 > Nếu Cloudflare không tự động bắt đầu triển khai lại, vào trang **Deployments** và triển khai lại commit mới nhất của kho mã hiện tại — không xóa rồi cài đặt lại.
+
+<a name="guide"></a>
 
 ## 📖 Hướng dẫn sử dụng
 
@@ -214,6 +236,8 @@ Xem [hướng dẫn cài đặt và sử dụng](../BROWSER_EXTENSION.md), [thô
 
 ## 🔒 Bảo mật
 
+[**Lưu trữ và khôi phục dữ liệu**](../../.github/SECURITY.md#storage-en)
+
 - **Mật khẩu**: Băm có salt bằng PBKDF2-SHA256 (100.000 vòng lặp); JWT được lưu trong cookie HttpOnly + Secure + SameSite=Strict
 - **Mã hóa dữ liệu**: Khi cấu hình `ENCRYPTION_KEY`, mọi khóa bí mật, bản sao lưu và thông tin xác thực WebDAV/S3/OneDrive/Google Drive được mã hóa bằng AES-GCM 256 bit; hãy giữ giá trị khóa gốc — không thể giải mã dữ liệu nếu mất khóa
 - **Truyền tải**: HTTPS trên toàn bộ kết nối, TLS 1.2+
@@ -268,7 +292,7 @@ Hoan nghênh bạn gửi [Issue](https://github.com/wuzf/2fa/issues) và [Pull R
 
 <div align="center">
 
-**Nếu dự án hữu ích với bạn, hãy tặng một ⭐**
+**Nếu 2FA hữu ích với bạn, hãy tặng dự án một sao trên [GitHub](https://github.com/wuzf/2fa).**
 
 Được tạo bằng ❤️ bởi [wuzf](https://github.com/wuzf)
 

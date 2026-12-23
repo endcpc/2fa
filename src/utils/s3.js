@@ -225,13 +225,25 @@ export async function pushToAllS3(backupKey, backupContent, env) {
  * 推送備份到單個 S3 目標
  * @private
  */
+function _encodeS3PathSegments(value) {
+	return String(value || '')
+		.split('/')
+		.filter(Boolean)
+		.map((segment) => encodeURIComponent(segment))
+		.join('/');
+}
+
 async function _pushToSingleS3(backupKey, backupContent, config, env) {
 	const logger = getLogger(env);
 
 	try {
 		const endpoint = config.endpoint.replace(/\/+$/, '');
-		const prefix = config.prefix ? config.prefix.replace(/\/+$/, '') + '/' : '';
-		const targetUrl = `${endpoint}/${config.bucket}/${prefix}${backupKey}`;
+		const encodedBucket = encodeURIComponent(config.bucket);
+		const encodedPrefix = _encodeS3PathSegments(config.prefix);
+		const encodedKey = encodeURIComponent(backupKey);
+		const targetUrl = encodedPrefix
+			? `${endpoint}/${encodedBucket}/${encodedPrefix}/${encodedKey}`
+			: `${endpoint}/${encodedBucket}/${encodedKey}`;
 
 		logger.info('开始推送备份到 S3', {
 			backupKey,
@@ -253,6 +265,7 @@ async function _pushToSingleS3(backupKey, backupContent, config, env) {
 		try {
 			const response = await client.fetch(targetUrl, {
 				method: 'PUT',
+				redirect: 'error',
 				signal: controller.signal,
 				headers: {
 					'Content-Type': getBackupContentType(backupKey, { encrypted: backupContent.startsWith('v1:') }),
@@ -352,7 +365,7 @@ export async function testS3Connection(config) {
 	});
 
 	// 第一步：ListObjectsV2 驗證認證和 Bucket 訪問
-	const listUrl = `${endpoint}/${config.bucket}?list-type=2&max-keys=1`;
+	const listUrl = `${endpoint}/${encodeURIComponent(config.bucket)}?list-type=2&max-keys=1`;
 
 	// 每個網路請求獨立 15s 超時，避免第一步耗時擠佔第二步預算
 	const fetchWithTimeout = async (url, options) => {
@@ -361,6 +374,7 @@ export async function testS3Connection(config) {
 		try {
 			return await client.fetch(url, {
 				...options,
+				redirect: 'error',
 				signal: controller.signal,
 			});
 		} finally {
@@ -394,8 +408,12 @@ export async function testS3Connection(config) {
 
 	// 第二步：上傳測試檔案
 	const prefix = config.prefix ? config.prefix.replace(/\/+$/, '') + '/' : '';
+	const encodedBucket = encodeURIComponent(config.bucket);
+	const encodedPrefix = _encodeS3PathSegments(config.prefix);
 	const testFileName = '.2fa-s3-test.txt';
-	const testFileUrl = `${endpoint}/${config.bucket}/${prefix}${testFileName}`;
+	const testFileUrl = encodedPrefix
+		? `${endpoint}/${encodedBucket}/${encodedPrefix}/${encodeURIComponent(testFileName)}`
+		: `${endpoint}/${encodedBucket}/${encodeURIComponent(testFileName)}`;
 	const testContent = JSON.stringify({
 		test: true,
 		timestamp: new Date().toISOString(),

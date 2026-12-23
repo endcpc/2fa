@@ -80,7 +80,7 @@ export function generateBackupKey(format = DEFAULT_EXPORT_FORMAT, options = {}) 
 	const includeUtcMarker = options.includeUtcMarker === true;
 	const dateStr = now.toISOString().split('T')[0];
 	const timeStr = now.toISOString().split('T')[1].replace(/:/g, '-').replace('.', '-').replace('Z', '');
-	const rand = Math.random().toString(36).slice(2, 6);
+	const rand = Math.random().toString(36).slice(2, 6).padEnd(4, '0');
 	const extension = sanitizeBackupFormat(format);
 
 	return `backup_${dateStr}_${timeStr}${includeUtcMarker ? '-UTC' : ''}-${rand}.${extension}`;
@@ -160,6 +160,7 @@ export function normalizeBackupSecrets(secrets = [], _timestamp = new Date().toI
 				return null;
 			}
 
+			const type = parseBackupType(pickBackupValue(secret.type, secret.tokenType));
 			return {
 				// Keep legacy numeric ids: extension bindings and favourites reference them.
 				id:
@@ -169,8 +170,8 @@ export function normalizeBackupSecrets(secrets = [], _timestamp = new Date().toI
 				name: normalizedName,
 				account: String(secret.account || secret.label || '').trim(),
 				secret: cleanSecret,
-				type: parseBackupType(pickBackupValue(secret.type, secret.tokenType)),
-				digits: parseBackupDefaultedInteger(secret.digits, 6),
+				type,
+				digits: parseBackupDefaultedInteger(secret.digits, type === 'STEAM' ? 5 : 6),
 				period: parseBackupDefaultedInteger(pickBackupValue(secret.period, secret.timeStep), 30),
 				algorithm: parseBackupAlgorithm(pickBackupValue(secret.algorithm, secret.algo)),
 				counter: parseBackupInteger(secret.counter, 0),
@@ -365,6 +366,7 @@ export async function decodeBackupEntry(backupContent, env, options = {}) {
 		if (Array.isArray(decrypted?.secrets)) {
 			const timestamp = decrypted.timestamp || metadata.created || parseBackupTimeFromKey(backupKey);
 			const { secrets, entryNumbers, rejectedSecrets } = decodeBackupSecretList(decrypted.secrets, timestamp);
+			const storedSkippedInvalidCount = sanitizeSkippedInvalidCount(metadata.skippedInvalidCount ?? decrypted.skippedInvalidCount);
 
 			return finalizeDecodedBackup(
 				excludeNonRestorableSecrets({
@@ -379,7 +381,7 @@ export async function decodeBackupEntry(backupContent, env, options = {}) {
 					content: JSON.stringify(decrypted, null, 2),
 					skippedInvalidCount: rejectedSecrets.length,
 				}),
-				{ storedSkippedInvalidCount: sanitizeSkippedInvalidCount(metadata.skippedInvalidCount) },
+				{ storedSkippedInvalidCount },
 			);
 		}
 
@@ -424,11 +426,21 @@ function decodeBackupContentByFormat(content, format, options = {}) {
 	}
 }
 
+function sanitizeFilenamePrefix(rawPrefix, fallback) {
+	const cleaned = String(rawPrefix || '')
+		.trim()
+		.replace(/[^A-Za-z0-9._-]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 64);
+	return cleaned || fallback;
+}
+
 export async function buildDownloadContent(secrets, format, options = {}) {
-	const encoded = await encodeBackupContent(secrets, options);
+	const resolvedFormat = sanitizeBackupFormat(options.format ?? format);
+	const encoded = await encodeBackupContent(secrets, { ...options, format: resolvedFormat });
 	return {
 		content: encoded.content,
-		contentType: getBackupContentType(format),
+		contentType: getBackupContentType(resolvedFormat),
 		extension: encoded.format,
 		filename: getDownloadFilename(encoded.format, {
 			timestamp: options.timestamp || encoded.timestamp,
@@ -443,7 +455,7 @@ export function getDownloadFilename(format, options = {}) {
 	const dateStr = getDownloadDateString(options.timestamp);
 
 	if (options.reason === 'export') {
-		const prefix = String(options.filenamePrefix || '2FA-secrets').trim() || '2FA-secrets';
+		const prefix = sanitizeFilenamePrefix(options.filenamePrefix, '2FA-secrets');
 		switch (normalizedFormat) {
 			case 'txt':
 				return `${prefix}-otpauth-${dateStr}.txt`;
@@ -458,7 +470,7 @@ export function getDownloadFilename(format, options = {}) {
 		}
 	}
 
-	const prefix = String(options.filenamePrefix || '2FA-backup').trim() || '2FA-backup';
+	const prefix = sanitizeFilenamePrefix(options.filenamePrefix, '2FA-backup');
 	return `${prefix}-${dateStr}.${normalizedFormat}`;
 }
 
@@ -624,13 +636,14 @@ function decodeCsvBackupContent(content, options = {}) {
 		}
 
 		entryNumbers.push(i);
+		const type = parseBackupType(fields[typeIndex]);
 		secrets.push({
 			id: crypto.randomUUID(),
 			name,
 			account: String(fields[accountIndex] || '').trim(),
 			secret: cleanSecret,
-			type: parseBackupType(fields[typeIndex]),
-			digits: parseBackupDefaultedInteger(fields[digitsIndex], 6),
+			type,
+			digits: parseBackupDefaultedInteger(fields[digitsIndex], type === 'STEAM' ? 5 : 6),
 			period: parseBackupDefaultedInteger(fields[periodIndex], 30),
 			algorithm: parseBackupAlgorithm(fields[algorithmIndex]),
 			counter: parseBackupInteger(fields[counterIndex], 0),
@@ -716,13 +729,14 @@ function decodeHtmlTableBackupContent(content, options = {}) {
 		entryNumbers.push(index + 1);
 		const hasCounterColumn = cells.length >= 9;
 		const account = normalizeLegacyHtmlAccount(cells[1]);
+		const type = parseBackupType(cells[3]);
 		secrets.push({
 			id: crypto.randomUUID(),
 			name,
 			account,
 			secret: cleanSecret,
-			type: parseBackupType(cells[3]),
-			digits: parseBackupDefaultedInteger(cells[4], 6),
+			type,
+			digits: parseBackupDefaultedInteger(cells[4], type === 'STEAM' ? 5 : 6),
 			period: parseBackupDefaultedInteger(cells[5], 30),
 			algorithm: parseBackupAlgorithm(cells[6]),
 			counter: hasCounterColumn ? parseBackupInteger(cells[7], 0) : 0,
@@ -1007,6 +1021,7 @@ function buildOTPAuthUrl(secret) {
 	const serviceName = String(secret.name || 'Unknown').trim() || 'Unknown';
 	const accountName = String(secret.account || '').trim();
 	const label = accountName ? `${encodeURIComponent(serviceName)}:${encodeURIComponent(accountName)}` : encodeURIComponent(serviceName);
+	const type = String(secret.type || 'TOTP').toUpperCase();
 	const params = new URLSearchParams();
 
 	params.set(
@@ -1015,9 +1030,9 @@ function buildOTPAuthUrl(secret) {
 			.replace(/[\s\-+]/g, '')
 			.toUpperCase(),
 	);
-	params.set('digits', String(secret.digits || 6));
+	params.set('digits', String(secret.digits || (type === 'STEAM' ? 5 : 6)));
 
-	if (String(secret.type || 'TOTP').toUpperCase() === 'HOTP') {
+	if (type === 'HOTP') {
 		params.set('counter', String(secret.counter || 0));
 		params.set('algorithm', String(secret.algorithm || 'SHA1').toUpperCase());
 		if (serviceName) {
@@ -1031,7 +1046,8 @@ function buildOTPAuthUrl(secret) {
 	if (serviceName) {
 		params.set('issuer', serviceName);
 	}
-	return `otpauth://totp/${label}?${params.toString()}`;
+	const scheme = type === 'STEAM' ? 'steam' : 'totp';
+	return `otpauth://${scheme}/${label}?${params.toString()}`;
 }
 
 // Returns null when the line is not a readable otpauth URL. The secret is not checked here.
@@ -1049,13 +1065,37 @@ function parseOTPAuthUrl(uri) {
 	} catch {
 		return null;
 	}
-	const type = parseBackupType(url.hostname);
+	let type = parseBackupType(url.hostname);
+	if (
+		type === 'TOTP' &&
+		String(url.searchParams.get('encoder') || '')
+			.trim()
+			.toLowerCase() === 'steam'
+	) {
+		type = 'STEAM';
+	}
 	const rawLabel = url.pathname.replace(/^\//, '');
-	const separatorIndex = rawLabel.indexOf(':');
+	const literalColonIndex = rawLabel.indexOf(':');
 	const issuerParam = url.searchParams.get('issuer') || '';
 	const label = safeDecodeURIComponent(rawLabel);
-	const issuerFromLabel = separatorIndex >= 0 ? safeDecodeURIComponent(rawLabel.slice(0, separatorIndex)) : '';
-	const accountFromLabel = separatorIndex >= 0 ? safeDecodeURIComponent(rawLabel.slice(separatorIndex + 1)) : '';
+	let issuerFromLabel = '';
+	let accountFromLabel = '';
+	if (literalColonIndex >= 0) {
+		issuerFromLabel = safeDecodeURIComponent(rawLabel.slice(0, literalColonIndex));
+		accountFromLabel = safeDecodeURIComponent(rawLabel.slice(literalColonIndex + 1));
+	} else if (issuerParam && label === issuerParam) {
+		issuerFromLabel = issuerParam;
+		accountFromLabel = '';
+	} else if (issuerParam && label.startsWith(`${issuerParam}:`)) {
+		issuerFromLabel = issuerParam;
+		accountFromLabel = label.slice(issuerParam.length + 1);
+	} else {
+		const encodedColonMatch = /%3A/i.exec(rawLabel);
+		if (encodedColonMatch) {
+			issuerFromLabel = safeDecodeURIComponent(rawLabel.slice(0, encodedColonMatch.index));
+			accountFromLabel = safeDecodeURIComponent(rawLabel.slice(encodedColonMatch.index + encodedColonMatch[0].length));
+		}
+	}
 	const inferredIssuer = issuerParam || issuerFromLabel || '';
 	const account = accountFromLabel || (inferredIssuer ? (label && label !== inferredIssuer ? label : '') : label);
 	const issuer = issuerParam || issuerFromLabel || label || 'Unknown';
@@ -1067,7 +1107,7 @@ function parseOTPAuthUrl(uri) {
 		account: account || '',
 		secret: cleanSecret,
 		type,
-		digits: parseBackupDefaultedInteger(url.searchParams.get('digits'), 6),
+		digits: parseBackupDefaultedInteger(url.searchParams.get('digits'), type === 'STEAM' ? 5 : 6),
 		period: parseBackupDefaultedInteger(url.searchParams.get('period'), 30),
 		algorithm: parseBackupAlgorithm(url.searchParams.get('algorithm')),
 		counter: parseBackupInteger(url.searchParams.get('counter'), 0),
@@ -1164,15 +1204,22 @@ function decodeHtmlEntities(value) {
 }
 
 function extractEmbeddedJsonFromHtml(content) {
-	const scriptMatch = String(content).match(
-		new RegExp(`<script[^>]*id=["']${HTML_BACKUP_JSON_ID}["'][^>]*type=["']application/json["'][^>]*>([\\s\\S]*?)<\\/script>`, 'i'),
-	);
+	const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+	const idRegex = new RegExp(`\\bid\\s*=\\s*["']${HTML_BACKUP_JSON_ID}["']`, 'i');
+	const typeRegex = /\btype\s*=\s*["']application\/json["']/i;
+	let match;
+	while ((match = scriptRegex.exec(String(content))) !== null) {
+		const attrs = match[1] || '';
+		if (idRegex.test(attrs) && typeRegex.test(attrs)) {
+			return decodeHtmlEntities(match[2].trim());
+		}
+	}
 
-	return scriptMatch ? decodeHtmlEntities(scriptMatch[1].trim()) : '';
+	return '';
 }
 
 function extractOTPAuthUrlsFromHtml(content) {
-	const matches = String(content).match(/otpauth:\/\/(?:totp|hotp)\/[^"'<>\s]+/gi) || [];
+	const matches = String(content).match(/otpauth:\/\/(?:totp|hotp|steam)\/[^"'<>\s]+/gi) || [];
 	return matches.map((item) => decodeHtmlEntities(item));
 }
 
@@ -1305,20 +1352,33 @@ function getSecretStructureErrors(secret) {
 function getOtpParameterErrors(secret) {
 	const errors = [];
 	const type = secret.type;
-	if (type !== 'TOTP' && type !== 'HOTP') {
-		errors.push('不支持的OTP类型，仅支持TOTP或HOTP');
+	const isSteam = type === 'STEAM';
+	if (type !== 'TOTP' && type !== 'HOTP' && !isSteam) {
+		errors.push('不支持的OTP类型，仅支持TOTP、HOTP或STEAM');
 	}
-	if (secret.digits !== 6 && secret.digits !== 8) {
-		errors.push('验证码位数仅支持6位或8位');
-	}
-	if (!['SHA1', 'SHA256', 'SHA512'].includes(secret.algorithm)) {
-		errors.push('哈希算法仅支持SHA1、SHA256或SHA512');
-	}
-	if (type === 'TOTP' && !(Number.isSafeInteger(secret.period) && secret.period > 0)) {
-		errors.push('TOTP周期必须是正整数');
-	}
-	if (type === 'HOTP' && !(Number.isSafeInteger(secret.counter) && secret.counter >= 0)) {
-		errors.push('HOTP计数器必须是非负安全整数');
+	if (isSteam) {
+		if (secret.digits !== 5) {
+			errors.push('Steam 验证码固定为5位字符');
+		}
+		if (secret.algorithm !== 'SHA1') {
+			errors.push('Steam 验证码固定使用SHA1算法');
+		}
+		if (secret.period !== 30) {
+			errors.push('Steam 验证码的刷新周期固定为30秒');
+		}
+	} else {
+		if (secret.digits !== 6 && secret.digits !== 8) {
+			errors.push('验证码位数仅支持6位或8位');
+		}
+		if (!['SHA1', 'SHA256', 'SHA512'].includes(secret.algorithm)) {
+			errors.push('哈希算法仅支持SHA1、SHA256或SHA512');
+		}
+		if (type === 'TOTP' && !(Number.isSafeInteger(secret.period) && secret.period > 0)) {
+			errors.push('TOTP周期必须是正整数');
+		}
+		if (type === 'HOTP' && !(Number.isSafeInteger(secret.counter) && secret.counter >= 0)) {
+			errors.push('HOTP计数器必须是非负安全整数');
+		}
 	}
 
 	return errors;

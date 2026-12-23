@@ -1,6 +1,6 @@
 # 🔐 2FA
 
-基於 Cloudflare Workers 的兩步驟驗證金鑰管理系統。免費部署、全球加速、支援 PWA 離線使用。
+在自己的 Cloudflare 帳戶中一鍵部署兩步驗證器，無需購買伺服器。電腦上用瀏覽器擴充功能自動填碼，手機離線也能查看驗證碼。
 
 <!-- README_LANGUAGE_NAV_START -->
 
@@ -10,21 +10,48 @@
 
 <!-- README_LANGUAGE_NAV_END -->
 
-![Version](https://img.shields.io/badge/version-2.0.0-blue)
+**[一鍵部署](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [線上體驗](https://2fa-dev.wzf.workers.dev) · [使用指南](https://github.com/wuzf/2fa/wiki) · [線上體驗主題](https://2fa-themes.pages.dev/)**
+
+示範密碼 `2fa-Demo.` · 請勿在示範站輸入真實金鑰。
+
+![桌面端預設主題與手機端 Cupertino 深色主題](docs/images/overview.webp)
+
+![Version](https://img.shields.io/badge/version-2.1.1-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
 
-**主要特色：** TOTP/HOTP 驗證碼自動產生 · QR Code 掃描/圖片識別/貼上截圖/拖曳圖片新增金鑰 · AES-GCM 256 位元加密儲存 · 從 Google Authenticator、Aegis、2FAS、Bitwarden 等應用程式批次匯入 · 多格式匯出（TXT/JSON/CSV/HTML/Google 轉移 QR Code） · 自動備份與還原 · WebDAV/S3/OneDrive/Google Drive 遠端備份同步 · 帳號安全/同步/偏好設定 · 專案全模組 15 語支援（自動判定 / 手動切換） · 淺色/深色/跟隨系統主題 · Fluent 2 風格響應式介面
+<a name="community-themes"></a>
 
-網頁、瀏覽器擴充功能、初始設定、公開 OTP 頁面、API 提示與備份文件統一支援：正體中文、English、日本語、한국어、Deutsch、Français、Español、Português (Brasil)、Italiano、Русский、Türkçe、Bahasa Indonesia、Tiếng Việt、ไทย。介面可依瀏覽器自動判定或手動選擇，未支援的瀏覽器語言使用英文；不同語言匯出的 CSV/HTML 備份可互相匯入。
+## 主題預覽
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+在 **設定 → 外觀與主題 → 主題 → 社群主題** 中預覽和安裝。查看[全部社群主題](https://github.com/wuzf/2fa-theme-mytheme)。
+
+## 主要特色
+
+- **新增帳號**　掃描 QR Code、貼上截圖或拖入圖片，產生 TOTP 和 HOTP 驗證碼。
+- **Steam Guard**　支援 Steam 令牌（5 位字元、30 秒週期、SHA1），可直接新增，也可從 Watt Toolkit（Steam++）匯出的 `.mpo`（含密碼保護與舊版無密碼）或 `.mafile` 檔案批次匯入。
+- **遷移帳號**　從 Google Authenticator、Aegis、2FAS、Bitwarden 等批次匯入，支援 TXT、JSON、CSV、HTML 和 Google 遷移 QR Code 匯出。
+- **備份與恢復**　可將自動備份同步到 WebDAV、S3、OneDrive 或 Google Drive。配置 `ENCRYPTION_KEY` 後，新建備份使用 AES-256-GCM 加密。
+
+網頁和擴充功能支援 14 種語言，可跟隨瀏覽器或手動切換。不同介面語言匯出的 CSV 和 HTML 備份可相互匯入。
 
 ## 🧩 瀏覽器擴充功能
 
 安裝 2FA 驗證助手：**[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/zh-TW/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**。
 
-請使用對應瀏覽器開啟安裝連結。安裝後，在擴充功能設定中填寫自己的 2FA 實例網址，並在同一瀏覽器中登入實例，即可查看、複製及填入 TOTP 驗證碼；自動填入按網站授權，可在首次填入時一併啟用。擴充功能需搭配已部署的本專案使用，介面支援上述 14 種語言。Firefox 桌面版與 Android 版均要求 153 及以上版本，並使用一般分頁；不支援桌面容器分頁及兩端的隱私分頁。Firefox 附加元件商店自 1.2.0 版起支援 Android，尚未完成 Firefox Android 實機驗證。Firefox Android 不提供擴充功能快捷鍵。Edge Android 已有使用者實測可用。
+請使用對應瀏覽器開啟安裝連結。安裝後，在擴充功能設定中填寫自己的 2FA 實例網址，並在同一瀏覽器中登入實例，即可查看、複製及填入 TOTP 驗證碼；自動填入按網站授權，可在首次填入時一併啟用。Steam 帳號會顯示在「全部帳號」中，可查看與複製 5 位 Steam Guard 驗證碼。擴充功能需搭配已部署的本專案使用，介面支援上述 14 種語言。Firefox 桌面版與 Android 版均要求 153 及以上版本，並使用一般分頁；不支援桌面容器分頁及兩端的隱私分頁。Firefox 附加元件商店自 1.2.0 版起支援 Android，尚未完成 Firefox Android 實機驗證。Firefox Android 不提供擴充功能快捷鍵。Edge Android 已有使用者實測可用。
 
 [安裝與使用指南](docs/BROWSER_EXTENSION.md) · [Chrome / Edge 隱私權政策](extension/PRIVACY.md) · [Firefox 隱私權政策](extension/PRIVACY_FIREFOX.md)
+
+如果擴充功能對你有幫助，歡迎在 [Chrome 應用商店](https://chromewebstore.google.com/detail/lifeiloiefdlbohelpjajdbopeocalhl/reviews)、[Microsoft Edge 商店](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm) 或 [Firefox 附加元件商店](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/reviews/) 留下簡短評分或評價，幫助更多自託管使用者發現它。
 
 ## 📸 截圖預覽
 
@@ -33,10 +60,6 @@
 | ![桌面端](docs/images/screenshot-desktop.png) | ![平板端](docs/images/screenshot-tablet.png) | ![手機端](docs/images/screenshot-mobile.png) |
 
 ## 🚀 快速部署
-
-### 線上體驗
-
-造訪示範網站（密碼 `2fa-Demo.`）：**[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### 一鍵部署（推薦）
 
@@ -90,7 +113,26 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 >
 > 也可以手動新增 `.github/workflows/sync-upstream.yml`，內容複製自 <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml>。這個入口只有十幾行，升級步驟由上游提供，以後不必再更新它。之後依照上面步驟升級。
 
----
+> **之前因 `without workflows permission` 升級失敗**：修復釋出到上游 `main` 後，已有自動合併部署配置步驟的 **Sync Upstream** 可以直接按上面步驟升級，無需修改 YAML 或配置 PAT。請選擇 `main` 發起新執行，不要選擇不含修復的舊版本標籤。其他情況見[升級故障排查](docs/DEPLOYMENT.md#升級故障排查)。
+
+這種方式不會動現有 Worker、KV 繫結或 Secrets。**如果你已經設定了 `ENCRYPTION_KEY`，升級時無需重新填寫；如果你沒設定，也照樣用這套流程升級。**
+
+> ⚠️ `ENCRYPTION_KEY` 是解密現有資料的主金鑰，請務必在首次建立時儲存到密碼管理器。Cloudflare Secret 儲存後不會再次顯示原值；正常升級不需要重新填寫，但如果你把它刪了又沒儲存原值，已有加密資料將無法恢復。
+
+> ⚠️ **回滾到 1.8.0 之前的版本**：1.8.0 起 HOTP 計數器的遞增單獨儲存，回滾前需要先呼叫一次壓實介面把計數器寫回主資料，否則 HOTP 計數器會退回到升級時的值。步驟見[回滾到 1.8.0 之前的版本](docs/DEPLOYMENT.md#回滾到-180-之前的版本)。只用 TOTP 的部署不受影響。
+
+#### 如果你想檢查合併結果
+
+`Sync Upstream` 的設計目標是始終在**同一倉庫、同一 Worker**上完成升級。現在工作流會自動合併 `wrangler.toml`，並在摘要中展示與上游的差異，便於你確認哪些值來自本地部署配置：
+
+1. 在 GitHub Actions 的執行摘要裡查看 `wrangler.toml` diff
+2. 開啟當前倉庫裡的 `wrangler.toml`
+3. 確認 Worker 名稱、KV 繫結、路由和現有部署設定仍然正確
+4. 如果你自己維護了非常特殊的 `wrangler.toml` 配置，再按需要補充提交
+
+> 如果 Cloudflare 沒有自動開始重新部署，也是在 **Deployments** 頁面重新部署當前倉庫的最新提交，而不是刪除後重灌。
+
+<a name="guide"></a>
 
 ## 📖 使用指南
 
@@ -102,16 +144,15 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **選擇圖片** — 上傳 QR Code 截圖，自動識別
 - **貼上截圖** — Ctrl+V 貼上剪貼簿中的 QR Code 截圖（適合無相機的 PC 使用者）
 - **拖曳圖片** — 直接將 QR Code 圖片拖入彈出視窗，自動識別
-- **手動新增** — 輸入服務名稱與 Base32 金鑰（可展開進階設定調整位數/週期/演算法）
+- **手動新增** — 輸入服務名稱和 Base32 金鑰（可展開進階設定選擇 TOTP / HOTP / Steam Guard 型別，調整位數/週期/演算法）
 
 ### 日常使用
 
 - **複製驗證碼**：直接點選驗證碼數字
-- **管理金鑰**：點選卡片右上角 **⋯** → 檢視 QR Code / 複製 URI / 複製網頁連結 / 編輯 / 刪除
-- **搜尋**：頂部搜尋框依服務名稱或帳號即時搜尋
-- **智慧聚合**：預設依服務系列自動分組，同一服務的多個帳號彙整在一起，亦可切換為全平鋪；重新整理後的預設顯示方式可在偏好設定中固定
-- **排序**：依新增時間或名稱排序
-- **多國語言**：懸浮按鈕 → **設定 → 偏好設定 → 顯示語言**，支援上述 14 種語言或跟隨瀏覽器
+- **管理金鑰**：點選卡片右上角 **⋯** → 查看 QR Code / 複製 URI / 複製網頁連結 / 編輯 / 刪除
+- **搜尋**：頂部搜尋框按服務名或帳戶名即時搜尋
+- **智慧聚合**：預設按服務家族自動聚合，同一服務的多個帳戶歸在一起，也可切換為全部平鋪；重新整理後的預設顯示方式可在偏好設定中固定
+- **排序**：按新增時間或名稱排序
 - **主題**：懸浮按鈕 → **設定 → 偏好設定 → 主題模式**，選擇淺色、深色或跟隨系統
 
 ### 批次匯入
@@ -120,20 +161,21 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 **相容格式：**
 
-| 來源                   | 格式                                    |
-| ---------------------- | --------------------------------------- |
-| 通用                   | `otpauth://` URI 文字（TXT）、CSV、HTML |
-| Google Authenticator   | 轉移 QR Code（`otpauth-migration://`）  |
-| Aegis                  | JSON 匯出檔案                           |
-| 2FAS                   | `.2fas` 匯出檔案                        |
-| Bitwarden              | JSON、Authenticator CSV 匯出檔案        |
-| LastPass Authenticator | JSON 匯出檔案                           |
-| andOTP                 | JSON 匯出檔案                           |
-| Ente Auth              | 匯出檔案                                |
+| 來源                    | 格式                                                                |
+| ----------------------- | ------------------------------------------------------------------- |
+| 通用                    | `otpauth://` URI 文本（TXT）、JSON、CSV、HTML（支援明文或密碼加密） |
+| Google Authenticator    | 遷移 QR Code（`otpauth-migration://`）                              |
+| Aegis                   | JSON 匯出檔案                                                       |
+| 2FAS                    | `.2fas` 匯出檔案                                                    |
+| Bitwarden               | JSON、Authenticator CSV 匯出檔案                                    |
+| LastPass Authenticator  | JSON 匯出檔案                                                       |
+| andOTP                  | JSON 匯出檔案                                                       |
+| Ente Auth               | 匯出檔案                                                            |
+| Watt Toolkit（Steam++） | `.mpo`（密碼保護或舊版無密碼）、`.mafile`                           |
 
 ### 批次匯出
 
-點選懸浮按鈕 → **📤 批次匯出**，支援 TXT、JSON、CSV、HTML 格式，以及產生 **Google Authenticator 轉移 QR Code**（可直接掃碼匯入）。
+點選懸浮按鈕 → **📤 批次匯出**，支援 TXT、JSON、CSV、HTML 及多種驗證器應用格式，以及產生 **Google Authenticator 遷移 QR Code**（可直接掃碼匯入）。匯出預設保持明文以便跨工具遷移；勾選頂部的可選密碼加密開關（`AES-256-GCM + PBKDF2-SHA256`）即可對任意檔案匯出格式（含歷史備份匯出）加密保護，並可在批次匯入中解密恢復或下載原檔案。
 標準 TXT / JSON / CSV / HTML 匯出在連線時優先使用統一後端格式；離線或請求內容過大時會自動降級至本機相容匯出，持續保證 PWA 可用性。
 
 ### 備份與還原
@@ -152,7 +194,24 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - **OneDrive** — 透過 Microsoft OAuth 授權後，將備份寫入 OneDrive 應用程式專用目錄下的子路徑
 - **Google Drive** — 透過 Google OAuth 授權後，將備份寫入 Google Drive 指定目錄
 
-在 **設定 → 同步設定** 中新增與管理遠端備份目標。
+在 **設定 → 同步設定** 中新增和管理遠端備份目標。
+
+遠端備份儲存的是應用產生的同一份備份內容。若建立備份時已配置 `ENCRYPTION_KEY`，遠端檔案內容也是加密密文；恢復時需在 Worker 中保留同一個 `ENCRYPTION_KEY`。
+
+詳細配置步驟見：[網盤備份配置指南](docs/CLOUD_DRIVE_SETUP.md)
+
+### 設定
+
+點選懸浮按鈕 → **⚙️ 設定**：
+
+- **修改密碼** — 更改管理密碼
+- **主題模式** — 選擇淺色、深色或跟隨系統
+- **驗證碼交接動效** — 關閉或選擇流轉、翻牌、聚光動效
+- **登入有效期** — 自定義 JWT 過期時間
+- **預設匯出格式** — 控制匯出按鈕預設格式，也用於新建備份檔案和遠端自動備份的副檔名
+- **備份保留數量** — 調整自動備份保留份數
+- **遠端備份** — 配置 WebDAV/S3/OneDrive/Google Drive 備份目標
+- **退出登入** — 一鍵清除當前會話 Cookie 與本地快取，離線/服務端故障時仍能本地登出
 
 ### 主題
 
@@ -166,15 +225,28 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ---
 
-## 🔒 安全性
+- **iOS**：Safari 開啟 → 分享按鈕 → 新增到主螢幕
+- **Android**：Chrome 開啟 → 選單（⋮）→ 新增到主螢幕
 
-- **密碼**：PBKDF2-SHA256（100,000 次反覆運算）加鹽雜湊，JWT 儲存於 HttpOnly + Secure + SameSite=Strict Cookie 中
-- **資料加密**：設定 `ENCRYPTION_KEY` 後所有金鑰、備份以及 WebDAV/S3/OneDrive/Google Drive 憑證皆使用 AES-GCM 256 位元加密；請務必妥善儲存原始金鑰，遺失後無法解密既有資料
+安裝後可像原生應用一樣全屏使用，支援離線訪問。
+
+### Chrome / Edge / Firefox 驗證碼輔助填充
+
+在目標網站點選擴充功能選擇帳戶，或按 `Ctrl+Shift+U` 填入已繫結帳戶的當前 TOTP。為網站授權後，可在該網站自動檢測驗證碼框並填充；多個帳戶匹配時顯示選擇面板。支援單框和 6/8 格輸入，不主動提交表單。Steam Guard 為 5 位字元，當前僅在擴充功能中查看和複製，不參與自動填充。
+
+擴充功能使用網頁登入會話，支援明確啟用離線快取，均無需保持主網頁開啟。網頁登入模式在後臺臨時讀取金鑰，離線模式則在本機保留獨立金鑰快取，斷網後仍可取碼。種子不傳給彈窗或目標網站，離線快取沒有額外密碼加密。支援開放 Shadow DOM 與同源 iframe；暫不支援 HOTP、跨域 iframe、關閉的 Shadow DOM 或隱私模式。
+
+詳見[安裝與使用指南](docs/BROWSER_EXTENSION.md)、[Chrome / Edge 隱私說明](extension/PRIVACY.md)及[Firefox 隱私說明](extension/PRIVACY_FIREFOX.md)。
+
+## 🔒 安全
+
+[**資料如何儲存與恢復**](.github/SECURITY.md#storage-zh)
+
+- **密碼**：PBKDF2-SHA256（100,000 次迭代）加鹽雜湊，JWT 儲存在 HttpOnly + Secure + SameSite=Strict Cookie 中
+- **資料加密**：配置 `ENCRYPTION_KEY` 後所有金鑰、備份以及 WebDAV/S3/OneDrive/Google Drive 憑據使用 AES-GCM 256 位加密；請務必儲存原始金鑰，丟失後無法解密已有資料
 - **傳輸**：全程 HTTPS，TLS 1.2+
-- **隱私**：OTP 於用戶端本地運算產生，不蒐集使用資料，完全開源
-- **登入有效期限**：預設 30 天，可在設定中自訂，活躍使用自動續期（剩餘 < 7 天時自動延長）
-
----
+- **隱私**：OTP 在客戶端產生，不收集使用資料，完全開源
+- **登入有效期**：預設 30 天，可在設定中自定義，活躍使用自動續期（剩餘 < 7 天時自動延長）
 
 ## 🔗 公開 OTP API
 
@@ -186,12 +258,46 @@ https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?digits=8&period=60
 https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?type=hotp&counter=5
 ```
 
-參數：`type`（totp/hotp）、`digits`（6/8）、`period`（30/60/120）、`algorithm`（sha1/sha256/sha512）、`counter`（HOTP 專用）
+引數：`type`（totp/hotp/steam）、`digits`（6/8，Steam 固定 5）、`period`（30/60/120，Steam 固定 30）、`algorithm`（sha1/sha256/sha512，Steam 固定 sha1）、`counter`（HOTP 用）
 
-TOTP 網頁同時顯示目前與下一期驗證碼，均可點選複製，到期後原地更新。HOTP 網頁顯示連結中指定計數器的驗證碼，複製不會推進計數器。
+TOTP 網頁同時顯示當前和下一個驗證碼，均可點選複製，到期後原地更新。HOTP 網頁顯示連結中指定計數器的驗證碼，複製不會推進計數器。
+
+## 📚 更多檔案
+
+| 檔案                                            | 說明                                               |
+| ----------------------------------------------- | -------------------------------------------------- |
+| [部署指南](docs/DEPLOYMENT.md)                  | 手動部署、KV 配置、Secrets 管理                    |
+| [網盤備份配置指南](docs/CLOUD_DRIVE_SETUP.md)   | OneDrive / Google Drive 中文配置步驟與簡化設計建議 |
+| [API 參考](docs/API_REFERENCE.md)               | 完整 API 端點檔案                                  |
+| [架構設計](docs/ARCHITECTURE.md)                | 系統架構與技術實現                                 |
+| [開發指南](docs/DEVELOPMENT.md)                 | 本地開發、測試、程式碼規範                         |
+| [PWA 指南](docs/PWA_GUIDE.md)                   | PWA 安裝與離線功能                                 |
+| [瀏覽器擴充功能指南](docs/BROWSER_EXTENSION.md) | Chrome / Edge / Firefox 擴充功能安裝、使用與許可權 |
+| [自定義主題](docs/THEMES.md)                    | 安裝、切換和製作主題                               |
+| [主題 SDK](docs/THEME_APP_SDK.md)               | 完整前端主題的介面、打包與驗收                     |
+
+## 🤝 參與貢獻
+
+歡迎提交 [Issue](https://github.com/wuzf/2fa/issues) 和 [Pull Request](https://github.com/wuzf/2fa/pulls)。開發相關請參考 [開發指南](docs/DEVELOPMENT.md)。
+
+## 📄 許可證
+
+[MIT License](LICENSE)
+
+## 🌟 Star History
+
+<p align="center">
+  <a href="https://github.com/wuzf/2fa/tree/star-history">
+    <img alt="Star History Chart" src="https://raw.githubusercontent.com/wuzf/2fa/refs/heads/star-history/star-history.svg" />
+  </a>
+</p>
 
 ---
 
 ## 📄 授權條款
 
-本專案採用 [MIT License](LICENSE) 開源授權。
+**如果 2FA 幫到了你，歡迎在 [GitHub](https://github.com/wuzf/2fa) 上點個 Star。**
+
+Made with ❤️ by [wuzf](https://github.com/wuzf)
+
+</div>

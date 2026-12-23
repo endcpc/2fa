@@ -85,6 +85,9 @@ export function getStateCode() {
     }
     let saveQueue = Promise.resolve(); // 儲存操作佇列，確保序列執行避免併發覆蓋
     function queueSecretWrite(type, accountId, sessionGeneration, operation) {
+      if (typeof operation !== 'function' || typeof sessionGeneration !== 'number') {
+        throw new TypeError('queueSecretWrite requires (type, accountId, sessionGeneration, operation)');
+      }
       const handle = beginSecretWrite(type, accountId, sessionGeneration);
       if (!handle) return Promise.resolve({ status: 'session-invalidated' });
       return saveQueue.then(() => {

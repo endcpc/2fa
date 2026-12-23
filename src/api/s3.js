@@ -75,6 +75,14 @@ export async function handleGetS3Configs(request, env) {
  * body 含 id 時更新，不含 id 時新增
  * secretAccessKey 為空時保留已儲存的金鑰
  */
+function isSameOriginUrl(urlA, urlB) {
+	try {
+		return new URL(urlA).origin === new URL(urlB).origin;
+	} catch {
+		return false;
+	}
+}
+
 export async function handleSaveS3Config(request, env) {
 	const logger = getLogger(env);
 
@@ -91,12 +99,19 @@ export async function handleSaveS3Config(request, env) {
 			return body;
 		}
 
-		// secretAccessKey 為空時保留舊金鑰
+		const configs = await getS3Configs(env);
+		if (!body.id && configs.length >= MAX_ALLOWED) {
+			return createErrorResponse('超出数量限制', `最多允许配置 ${MAX_ALLOWED} 个 S3 目标`, 400, request);
+		}
+
+		// secretAccessKey 為空時僅在同源 Endpoint 下保留舊金鑰，防止更換 Endpoint 竊取已存憑據
 		if (!body.secretAccessKey) {
 			if (body.id) {
-				const configs = await getS3Configs(env);
 				const existing = configs.find((c) => c.id === body.id);
 				if (existing && existing.secretAccessKey) {
+					if (!isSameOriginUrl(body.endpoint, existing.endpoint)) {
+						return createErrorResponse('请求验证失败', '修改 Endpoint 时必须重新输入 Secret Access Key', 400, request);
+					}
 					body.secretAccessKey = existing.secretAccessKey;
 				} else {
 					return createErrorResponse('请求验证失败', 'Secret Access Key 不能为空（无已保存的配置）', 400, request);
@@ -202,12 +217,15 @@ export async function handleTestS3(request, env) {
 			return body;
 		}
 
-		// secretAccessKey 為空時從 KV 讀取已儲存的金鑰
+		// secretAccessKey 為空時僅在同源 Endpoint 下從 KV 讀取已儲存的金鑰
 		if (!body.secretAccessKey) {
 			if (body.id) {
 				const configs = await getS3Configs(env);
 				const existing = configs.find((c) => c.id === body.id);
 				if (existing && existing.secretAccessKey) {
+					if (!isSameOriginUrl(body.endpoint, existing.endpoint)) {
+						return createErrorResponse('请求验证失败', '修改 Endpoint 时必须重新输入 Secret Access Key', 400, request);
+					}
 					body.secretAccessKey = existing.secretAccessKey;
 				} else {
 					return createErrorResponse('请求验证失败', 'Secret Access Key 不能为空（无已保存的配置）', 400, request);

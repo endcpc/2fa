@@ -79,6 +79,14 @@ export async function handleGetWebDAVConfigs(request, env) {
  * body 含 id 時更新，不含 id 時新增
  * password 為空時保留已儲存的密碼
  */
+function isSameOriginUrl(urlA, urlB) {
+	try {
+		return new URL(urlA).origin === new URL(urlB).origin;
+	} catch {
+		return false;
+	}
+}
+
 export async function handleSaveWebDAVConfig(request, env) {
 	const logger = getLogger(env);
 
@@ -95,13 +103,19 @@ export async function handleSaveWebDAVConfig(request, env) {
 			return body;
 		}
 
-		// password 為空時保留舊密碼
+		const configs = await getWebDAVConfigs(env);
+		if (!body.id && configs.length >= MAX_ALLOWED) {
+			return createErrorResponse('超出数量限制', `最多允许配置 ${MAX_ALLOWED} 个 WebDAV 目标`, 400, request);
+		}
+
+		// password 為空時僅在同源目標下保留舊密碼，防止更換 URL 竊取已存憑據
 		if (!body.password) {
 			if (body.id) {
-				// 更新已有配置：從已儲存的目標中找密碼
-				const configs = await getWebDAVConfigs(env);
 				const existing = configs.find((c) => c.id === body.id);
 				if (existing && existing.password) {
+					if (!isSameOriginUrl(body.url, existing.url)) {
+						return createErrorResponse('请求验证失败', '修改目标地址时必须重新输入密码', 400, request);
+					}
 					body.password = existing.password;
 				} else {
 					return createErrorResponse('请求验证失败', '密码不能为空（无已保存的配置）', 400, request);
@@ -207,12 +221,15 @@ export async function handleTestWebDAV(request, env) {
 			return body;
 		}
 
-		// password 為空時從 KV 讀取已儲存的密碼
+		// password 為空時僅在同源目標下從 KV 讀取已儲存的密碼，防止向新 URL 洩露憑據
 		if (!body.password) {
 			if (body.id) {
 				const configs = await getWebDAVConfigs(env);
 				const existing = configs.find((c) => c.id === body.id);
 				if (existing && existing.password) {
+					if (!isSameOriginUrl(body.url, existing.url)) {
+						return createErrorResponse('请求验证失败', '修改目标地址时必须重新输入密码', 400, request);
+					}
 					body.password = existing.password;
 				} else {
 					return createErrorResponse('请求验证失败', '密码不能为空（无已保存的配置）', 400, request);

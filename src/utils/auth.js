@@ -8,7 +8,7 @@ import { getLanguageHeaders, localizeResponseData } from './i18n.js';
 import { checkRateLimit, scopedRateLimitKey, createRateLimitResponse, getClientIdentifier, RATE_LIMIT_PRESETS } from './rateLimit.js';
 import { getAllowedOrigin, getSecurityHeaders } from './security.js';
 import { getLogger } from './logger.js';
-import { getSettings, KV_SETTINGS_KEY, sanitizeLanguage, VALID_LANGUAGES } from './settings.js';
+import { KV_SETTINGS_KEY, sanitizeLanguage, VALID_LANGUAGES } from './settings.js';
 import { canonicalLanguagePreference } from '../shared/languages.js';
 import {
 	ValidationError,
@@ -72,13 +72,43 @@ async function getJwtRefreshThresholdDays(env) {
 const PASSWORD_MIN_LENGTH = 8;
 const PBKDF2_ITERATIONS = 100000; // PBKDF2 迭代次數
 
+function timingSafeEqualBytes(a, b) {
+	if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) {
+		return false;
+	}
+	if (typeof crypto?.subtle?.timingSafeEqual === 'function') {
+		return crypto.subtle.timingSafeEqual(a, b);
+	}
+	let diff = 0;
+	for (let i = 0; i < a.length; i += 1) {
+		diff |= a[i] ^ b[i];
+	}
+	return diff === 0;
+}
+
+async function parseJsonObjectBody(request) {
+	let body;
+	try {
+		body = await request.json();
+	} catch (error) {
+		if (error?.name === 'SyntaxError') {
+			throw new ValidationError('无效的 JSON 格式');
+		}
+		throw error;
+	}
+	if (!body || typeof body !== 'object' || Array.isArray(body)) {
+		throw new ValidationError('请求体必须是 JSON 对象');
+	}
+	return body;
+}
+
 /**
  * 驗證密碼強度
  * @param {string} password - 密碼
  * @returns {Object} { valid: boolean, message: string }
  */
 export function validatePasswordStrength(password) {
-	if (!password || password.length < PASSWORD_MIN_LENGTH) {
+	if (typeof password !== 'string' || password.length < PASSWORD_MIN_LENGTH) {
 		return {
 			valid: false,
 			message: `密码长度至少为 ${PASSWORD_MIN_LENGTH} 位`,
@@ -159,14 +189,18 @@ export async function hashPassword(password) {
  */
 export async function verifyPassword(password, storedHash, env = null) {
 	try {
+		if (typeof password !== 'string' || typeof storedHash !== 'string') {
+			return false;
+		}
 		// 分離鹽值和雜湊值
 		const [saltB64, hashB64] = storedHash.split('$');
 		if (!saltB64 || !hashB64) {
 			return false;
 		}
 
-		// 解碼鹽值
+		// 解碼鹽值與儲存雜湊
 		const salt = Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0));
+		const storedHashBytes = Uint8Array.from(atob(hashB64), (c) => c.charCodeAt(0));
 
 		// 將密碼轉換為 ArrayBuffer
 		const encoder = new TextEncoder();
@@ -187,11 +221,8 @@ export async function verifyPassword(password, storedHash, env = null) {
 			256,
 		);
 
-		// 將計算的雜湊值轉換為 Base64
-		const calculatedHashB64 = btoa(String.fromCharCode(...new Uint8Array(hashBuffer)));
-
-		// 比較雜湊值
-		return calculatedHashB64 === hashB64;
+		// 常量時間比較原始雜湊位元組
+		return timingSafeEqualBytes(new Uint8Array(hashBuffer), storedHashBytes);
 	} catch (error) {
 		if (env) {
 			const logger = getLogger(env);
@@ -569,12 +600,12 @@ export async function handleFirstTimeSetup(request, env) {
 			return createRateLimitResponse(rateLimitInfo, request);
 		}
 
-		const { password, confirmPassword, language } = await request.json();
+		const { password, confirmPassword, language } = await parseJsonObjectBody(request);
 
 		// 驗證密碼
-		if (!password || !confirmPassword) {
+		if (typeof password !== 'string' || typeof confirmPassword !== 'string' || !password || !confirmPassword) {
 			throw new ValidationError('请提供密码和确认密码', {
-				missing: !password ? 'password' : 'confirmPassword',
+				missing: typeof password !== 'string' || !password ? 'password' : 'confirmPassword',
 			});
 		}
 
@@ -614,9 +645,8 @@ export async function handleFirstTimeSetup(request, env) {
 
 		// 先儲存語言，確保設定寫入失敗時仍可重試首次設定；舊客戶端不修改已有偏好。
 		if (language !== undefined) {
-			const settings = await getSettings(env, { omitUnsetLanguage: true });
-			settings.language = sanitizeLanguage(language);
-			await env.SECRETS_KV.put(KV_SETTINGS_KEY, JSON.stringify(settings));
+			const { saveSetupLanguageSettings } = await import('../storage/secrets-store.js');
+			await saveSetupLanguageSettings(env, sanitizeLanguage(language));
 		}
 
 		// 儲存到 KV
@@ -722,9 +752,9 @@ export async function handleLogin(request, env) {
 			return createRateLimitResponse(rateLimitInfo, request);
 		}
 
-		const { credential } = await request.json();
+		const { credential } = await parseJsonObjectBody(request);
 
-		if (!credential) {
+		if (typeof credential !== 'string' || !credential) {
 			throw new ValidationError('请提供密码', {
 				missing: 'credential',
 			});

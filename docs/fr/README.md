@@ -1,6 +1,12 @@
 # 🔐 2FA
 
-Un système de gestion des clés d’authentification à deux facteurs, conçu sur Cloudflare Workers. Déploiement gratuit, accélération mondiale et prise en charge du mode hors ligne avec une PWA.
+Hébergez votre propre application d’authentification sur Cloudflare Workers. Remplissez les codes automatiquement dans le navigateur et consultez-les hors ligne sur votre téléphone.
+
+**[Déployer en un clic](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Démo](https://2fa-dev.wzf.workers.dev) · [Guide](#guide) · [Essayer les thèmes en ligne](https://2fa-themes.pages.dev/)**
+
+Mot de passe de la démo `2fa-Demo.` · Ne saisissez jamais de clés réelles dans la démo.
+
+![Vue par défaut sur ordinateur et thème Cupertino sombre sur mobile](../images/overview.webp)
 
 ![Version](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -14,13 +20,31 @@ Un système de gestion des clés d’authentification à deux facteurs, conçu s
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**Fonctionnalités principales :** Génération automatique de codes TOTP/HOTP · Ajout de clés par lecture de QR code, reconnaissance d’image, capture d’écran collée ou glisser-déposer · Stockage chiffré avec AES-GCM 256 bits · Importation en masse depuis Google Authenticator, Aegis, 2FAS, Bitwarden, etc. · Exportation multiformat (TXT/JSON/CSV/HTML/QR codes de migration Google) · Sauvegarde et restauration automatiques · Synchronisation des sauvegardes distantes via WebDAV/S3/OneDrive/Google Drive · Paramètres de sécurité, de synchronisation et de préférences · 15 langues dans l’ensemble du projet (détection automatique / sélection manuelle) · Thème clair, sombre ou système · Interface adaptative inspirée de Fluent 2
+<a name="community-themes"></a>
+
+## Thèmes
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Ce ne sont que quelques thèmes de la communauté ; le [catalogue des thèmes de la communauté](https://github.com/wuzf/2fa-theme-mytheme) les présente tous.
+
+## Fonctionnalités principales
+
+- Génération automatique de codes TOTP/HOTP · Ajout de clés par lecture de QR code, reconnaissance d’image, capture d’écran collée ou glisser-déposer
+- Importation en masse depuis Google Authenticator, Aegis, 2FAS, Bitwarden, etc. · Exportation multiformat (TXT/JSON/CSV/HTML/QR codes de migration Google)
+- Sauvegarde et restauration automatiques · Synchronisation des sauvegardes distantes via WebDAV/S3/OneDrive/Google Drive
 
 L’application web, les extensions de navigateur, la configuration initiale, les pages OTP publiques, les messages de l’API et les documents de sauvegarde prennent en charge le chinois simplifié, le chinois traditionnel, l’anglais, le japonais, le coréen, l’allemand, le français, l’espagnol, le portugais (Brésil), l’italien, le russe, le turc, l’indonésien, le vietnamien et le thaï. L’interface suit la langue du navigateur ou une sélection manuelle ; l’anglais est utilisé si la langue du navigateur n’est pas prise en charge. Les sauvegardes CSV/HTML peuvent être importées quelle que soit la langue de l’interface.
 
 ## 🧩 Extension de navigateur
 
-Installer 2FA Verification Assistant : **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
+Installer 2FA Verification Assistant : **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
 
 Ouvrez le lien d’installation dans le navigateur correspondant. Après l’installation, saisissez l’URL de votre instance 2FA auto-hébergée dans les paramètres de l’extension, puis connectez-vous à cette instance dans le même navigateur pour afficher, copier et saisir les codes TOTP. Le remplissage automatique nécessite une autorisation pour chaque site Web, que vous pouvez accorder la première fois que vous y saisissez un code. L’extension nécessite une instance déployée de ce projet et son interface prend en charge les 15 langues indiquées ci-dessus. Firefox sur ordinateur et Android nécessite la version 153 ou ultérieure et des onglets normaux ; les onglets de conteneur sur ordinateur et les onglets privés sur les deux plateformes ne sont pas pris en charge. Firefox pour Android est pris en charge à partir de la version 1.2.0 de la boutique de modules, mais n’a pas encore été testé sur un appareil physique. Firefox pour Android ne propose pas de raccourcis clavier pour les extensions.
 
@@ -33,10 +57,6 @@ Ouvrez le lien d’installation dans le navigateur correspondant. Après l’ins
 | ![Ordinateur](../images/screenshot-desktop.png) | ![Tablette](../images/screenshot-tablet.png) | ![Mobile](../images/screenshot-mobile.png) |
 
 ## 🚀 Déploiement rapide
-
-### Démonstration en ligne
-
-Consultez le site de démonstration (mot de passe `2fa-Demo.`) : **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### Déploiement en un clic (recommandé)
 
@@ -90,13 +110,13 @@ Le workflow conserve automatiquement le nom du Worker, les liaisons KV et les pa
 >
 > Vous pouvez aussi créer `.github/workflows/sync-upstream.yml` vous-même et copier son contenu depuis <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml>. Ce point d'entrée ne fait que quelques lignes ; les étapes de mise à jour viennent du dépôt d'origine, il n'a donc jamais besoin d'être modifié. Suivez ensuite les étapes de mise à jour ci-dessus.
 
-> **Si une mise à jour précédente a échoué avec `without workflows permission`** : une fois le correctif publié sur la branche amont `main`, les workflows **Sync Upstream** existants qui comportent l’étape de fusion automatique de la configuration de déploiement peuvent effectuer la mise à jour en suivant les étapes ci-dessus, sans modifier de YAML ni configurer de PAT. Lancez une nouvelle exécution avec `main` ; les anciennes étiquettes de version ne contiennent pas le correctif. Pour les autres cas, consultez le [dépannage des mises à jour](../DEPLOYMENT.md#升级故障排查) (en chinois).
+> **Si une mise à jour précédente a échoué avec `without workflows permission`** : une fois le correctif publié sur la branche amont `main`, les workflows **Sync Upstream** existants qui comportent l’étape de fusion automatique de la configuration de déploiement peuvent effectuer la mise à jour en suivant les étapes ci-dessus, sans modifier de YAML ni configurer de PAT. Lancez une nouvelle exécution avec `main` ; les anciennes étiquettes de version ne contiennent pas le correctif. Pour les autres cas, consultez le [dépannage des mises à jour](../DEPLOYMENT.md#升級故障排查) (en chinois).
 
 Cette méthode n’affecte pas les Workers, les liaisons KV ni les Secrets existants. **Si vous avez déjà configuré `ENCRYPTION_KEY`, vous n’avez pas besoin de la saisir à nouveau lors des mises à jour ; si vous ne l’avez pas configurée, vous pouvez tout de même utiliser cette méthode.**
 
 > ⚠️ `ENCRYPTION_KEY` est la clé maîtresse permettant de déchiffrer les données existantes. Veillez à l’enregistrer dans un gestionnaire de mots de passe dès sa création. Les Secrets Cloudflare ne peuvent plus être consultés après enregistrement. Les mises à jour normales ne nécessitent pas de les saisir à nouveau, mais si vous supprimez cette clé sans avoir conservé sa valeur d’origine, les données chiffrées existantes ne pourront pas être récupérées.
 
-> ⚠️ **Retour à une version antérieure à 1.8.0** : depuis la version 1.8.0, les incréments des compteurs HOTP sont stockés séparément des données principales. Avant de revenir en arrière, appelez une fois le point de terminaison de compactage pour réintégrer les compteurs ; sinon, ils reviendront à leurs valeurs au moment de la mise à jour. Consultez la [procédure de retour à une version antérieure](../DEPLOYMENT.md#回滚到-180-之前的版本) (en chinois). Les déploiements utilisant uniquement TOTP ne sont pas concernés.
+> ⚠️ **Retour à une version antérieure à 1.8.0** : depuis la version 1.8.0, les incréments des compteurs HOTP sont stockés séparément des données principales. Avant de revenir en arrière, appelez une fois le point de terminaison de compactage pour réintégrer les compteurs ; sinon, ils reviendront à leurs valeurs au moment de la mise à jour. Consultez la [procédure de retour à une version antérieure](../DEPLOYMENT.md#回滾到-180-之前的版本) (en chinois). Les déploiements utilisant uniquement TOTP ne sont pas concernés.
 
 #### Vérifier le résultat de la fusion
 
@@ -108,6 +128,8 @@ Le workflow `Sync Upstream` est conçu pour toujours effectuer les mises à jour
 4. Si vous gérez des configurations très spécifiques dans `wrangler.toml`, effectuez des commits supplémentaires si nécessaire.
 
 > Si Cloudflare ne lance pas automatiquement le redéploiement, accédez à la page **Deployments** et redéployez le dernier commit de votre dépôt actuel. Ne supprimez pas l’installation pour la réinstaller.
+
+<a name="guide"></a>
 
 ## 📖 Guide d’utilisation
 
@@ -214,6 +236,8 @@ Consultez le [guide d’installation et d’utilisation](../BROWSER_EXTENSION.md
 
 ## 🔒 Sécurité
 
+[**Stockage et restauration des données**](../../.github/SECURITY.md#storage-en)
+
 - **Mot de passe** : hachage salé PBKDF2-SHA256 (100 000 itérations), JWT stocké dans des cookies HttpOnly + Secure + SameSite=Strict.
 - **Chiffrement des données** : lorsque `ENCRYPTION_KEY` est configurée, toutes les clés secrètes, les sauvegardes et les identifiants WebDAV/S3/OneDrive/Google Drive sont chiffrés avec AES-GCM 256 bits. Conservez impérativement la clé d’origine : sans elle, les données chiffrées ne peuvent pas être déchiffrées.
 - **Transport** : HTTPS de bout en bout, TLS 1.2+.
@@ -268,7 +292,7 @@ Vos [Issues](https://github.com/wuzf/2fa/issues) et [Pull Requests](https://gith
 
 <div align="center">
 
-**Si ce projet vous est utile, accordez-lui une ⭐**
+**Si 2FA vous est utile, donnez une étoile au projet sur [GitHub](https://github.com/wuzf/2fa).**
 
 Créé avec ❤️ par [wuzf](https://github.com/wuzf)
 

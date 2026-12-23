@@ -5,6 +5,7 @@
 
 import { getStandaloneHead } from '../standalone.js';
 import { getBackupDocumentStyles } from '../styles/backupDocument.js';
+import { getEncryptedExportCode } from './export/encryptedExport.js';
 
 /**
  * 取得匯出相關程式碼
@@ -60,6 +61,9 @@ export function getExportCode() {
       showModal('exportFormatModal', () => {
         const exportCount = document.getElementById('exportCount');
         exportCount.textContent = secrets.length;
+        const encryptToggle = document.getElementById('exportEncryptToggle');
+        if (encryptToggle) encryptToggle.checked = false;
+        syncExportSecurityNote();
         syncExportHiddenNote();
         syncDefaultExportButton();
       });
@@ -207,8 +211,9 @@ export function getExportCode() {
         optionEl.className = 'sub-format-option';
         optionEl.onclick = () => selectSubFormat(option.id);
 
+        const iconName = option.iconName || (option.encrypted ? 'lock' : 'file');
         optionEl.innerHTML = \`
-          <div class="sub-format-icon">\${dialogIcon('file')}</div>
+          <div class="sub-format-icon">\${dialogIcon(iconName)}</div>
           <div class="sub-format-info">
             <div class="sub-format-name">\${option.name}</div>
             <div class="sub-format-ext">\${option.ext}</div>
@@ -227,6 +232,7 @@ export function getExportCode() {
     // 隱藏二級格式選擇模態框
     function refreshExportTranslations() {
       updateDefaultExportButton();
+      syncExportSecurityNote();
       if (currentSubFormatId && document.getElementById('subFormatModal')?.classList.contains('show')) {
         showSubFormatModal(currentSubFormatId, true);
       }
@@ -242,6 +248,11 @@ export function getExportCode() {
     function selectSubFormat(formatId) {
       // 直接關閉二級模態框，不返回主介面
       hideModal('subFormatModal');
+
+      if (isExportEncryptionEnabled() && !isBuiltInEncryptedOrQrFormat(formatId)) {
+        showEncryptedExportModal({ mode: 'secrets', format: formatId });
+        return;
+      }
 
       // 取得排序選項
       const sortSelect = document.getElementById('exportSortOrder');
@@ -264,8 +275,13 @@ export function getExportCode() {
         return;
       }
 
-      // 單一格式，直接匯出
+      // 單一格式
       hideExportFormatModal();
+
+      if (isExportEncryptionEnabled() && !isBuiltInEncryptedOrQrFormat(format)) {
+        showEncryptedExportModal({ mode: 'secrets', format: format });
+        return;
+      }
 
       try {
         // 取得排序選項
@@ -337,83 +353,71 @@ export function getExportCode() {
       const opts = {
         filenamePrefix: options.filenamePrefix || '2FA-secrets',
         source: options.source || 'export',
-        metadata: options.metadata || {}
+        metadata: options.metadata || {},
+        encryptPassword: options.encryptPassword || '',
+        shouldAbort: options.shouldAbort,
+        iterations: options.iterations,
+        secretCount: Number.isInteger(options.secretCount) ? options.secretCount : secretsData.length,
+        payloadFormat: options.payloadFormat || format
       };
 
       switch(format) {
         case 'txt':
-          await exportStandardFormatViaApi(secretsData, format, opts);
-          break;
+          return await exportStandardFormatViaApi(secretsData, format, opts);
         case 'json':
-          await exportStandardFormatViaApi(secretsData, format, opts);
-          break;
+          return await exportStandardFormatViaApi(secretsData, format, opts);
         case 'csv':
-          await exportStandardFormatViaApi(secretsData, format, opts);
-          break;
+          return await exportStandardFormatViaApi(secretsData, format, opts);
         case 'html':
-          await exportStandardFormatViaApi(secretsData, format, opts);
-          break;
+          return await exportStandardFormatViaApi(secretsData, format, opts);
         case 'google':
           // Google Authenticator 匯出使用專門的模態框
           showExportToGoogleModal();
-          break;
+          return true;
         case 'aegis':
-          exportAsAegis(secretsData, opts);
-          break;
+          return await exportAsAegis(secretsData, opts);
         case '2fas':
-          exportAs2FAS(secretsData, opts);
-          break;
+          return await exportAs2FAS(secretsData, opts);
         case 'andotp':
-          exportAsAndOTP(secretsData, opts);
-          break;
+          return await exportAsAndOTP(secretsData, opts);
         case 'freeotp-plus':
-          exportAsFreeOTPPlusJSON(secretsData, opts);
-          break;
+          return await exportAsFreeOTPPlusJSON(secretsData, opts);
         case 'freeotp':
           // FreeOTP 原版需要密碼，顯示模態框
           showFreeOTPExportModal();
-          break;
+          return true;
         case 'totp-auth':
           // TOTP Authenticator 需要密碼，顯示模態框
           showTOTPAuthExportModal();
-          break;
+          return true;
         case 'lastpass':
-          exportAsLastPass(secretsData, opts);
-          break;
+          return await exportAsLastPass(secretsData, opts);
         case 'proton':
-          exportAsProtonAuthenticator(secretsData, opts);
-          break;
+          return await exportAsProtonAuthenticator(secretsData, opts);
         case 'authpro':
-          exportAsAuthenticatorPro(secretsData, opts);
-          break;
+          return await exportAsAuthenticatorPro(secretsData, opts);
         case 'bitwarden-auth-csv':
-          exportAsBitwardenAuthenticatorCSV(secretsData, opts);
-          break;
+          return await exportAsBitwardenAuthenticatorCSV(secretsData, opts);
         case 'bitwarden-auth-json':
-          exportAsBitwardenAuthenticatorJSON(secretsData, opts);
-          break;
+          return await exportAsBitwardenAuthenticatorJSON(secretsData, opts);
         case 'ente-auth':
           // Ente Auth 使用標準 OTPAuth TXT 格式
-          await exportAsOTPAuth(secretsData, { formatName: 'ente-auth' });
-          break;
+          return await exportAsOTPAuth(secretsData, { ...opts, formatName: 'ente-auth', payloadFormat: 'ente-auth' });
         case 'winauth':
           // WinAuth 使用標準 OTPAuth TXT 格式
-          await exportAsOTPAuth(secretsData, { formatName: 'winauth' });
-          break;
+          return await exportAsOTPAuth(secretsData, { ...opts, formatName: 'winauth', payloadFormat: 'winauth' });
         case 'aegis-txt':
           // Aegis TXT 使用標準 OTPAuth TXT 格式
-          await exportAsOTPAuth(secretsData, { formatName: 'aegis-txt' });
-          break;
+          return await exportAsOTPAuth(secretsData, { ...opts, formatName: 'aegis-txt', payloadFormat: 'aegis-txt' });
         case 'authenticator-txt':
           // Authenticator Pro TXT 使用標準 OTPAuth TXT 格式
-          await exportAsOTPAuth(secretsData, { formatName: 'authpro-txt' });
-          break;
+          return await exportAsOTPAuth(secretsData, { ...opts, formatName: 'authpro-txt', payloadFormat: 'authenticator-txt' });
         case 'freeotp-txt':
           // FreeOTP TXT 使用標準 OTPAuth TXT 格式
-          await exportAsOTPAuth(secretsData, { formatName: 'freeotp-txt' });
-          break;
+          return await exportAsOTPAuth(secretsData, { ...opts, formatName: 'freeotp-txt', payloadFormat: 'freeotp-txt' });
         default:
           showCenterToast('❌', t('transferUnsupportedExport'));
+          return false;
       }
     }
 
@@ -421,20 +425,17 @@ export function getExportCode() {
     async function exportStandardFormatLocally(sortedSecrets, format, options = {}) {
       switch (format) {
         case 'txt':
-          await exportAsOTPAuth(sortedSecrets, {
+          return await exportAsOTPAuth(sortedSecrets, {
             ...options,
-            formatName: 'otpauth'
+            formatName: 'otpauth',
+            payloadFormat: 'txt'
           });
-          return;
         case 'json':
-          await exportAsJSON(sortedSecrets, options);
-          return;
+          return await exportAsJSON(sortedSecrets, { ...options, payloadFormat: 'json' });
         case 'csv':
-          await exportAsCSV(sortedSecrets, options);
-          return;
+          return await exportAsCSV(sortedSecrets, { ...options, payloadFormat: 'csv' });
         case 'html':
-          await exportAsHTML(sortedSecrets, options);
-          return;
+          return await exportAsHTML(sortedSecrets, { ...options, payloadFormat: 'html' });
         default:
           throw new Error(t('transferUnsupportedExport'));
       }
@@ -445,13 +446,16 @@ export function getExportCode() {
     }
 
     async function exportStandardFormatViaApi(sortedSecrets, format, options = {}) {
+      const isAborted = () => typeof options.shouldAbort === 'function' && options.shouldAbort();
       const fallbackToLocalExport = async (reasonMessage) => {
+        if (isAborted()) return false;
         console.warn('Export API unavailable, falling back to local export:', reasonMessage);
         showCenterToast('⚠️', reasonMessage);
-        await exportStandardFormatLocally(sortedSecrets, format, options);
+        return await exportStandardFormatLocally(sortedSecrets, format, options);
       };
 
       try {
+        if (isAborted()) return false;
         showCenterToast('INFO', t('transferPreparingExport'));
 
         const response = await authenticatedFetch('/api/secrets/export', {
@@ -467,6 +471,8 @@ export function getExportCode() {
             secrets: sortedSecrets
           })
         });
+
+        if (isAborted()) return false;
 
         if (response.status === 202) {
           let errorMessage = t('transferOnlineRequired');
@@ -492,12 +498,13 @@ export function getExportCode() {
             // ignore non-JSON error responses
           }
 
+          if (isAborted()) return false;
+
           if (shouldFallbackToLocalStandardExport(response.status, errorData)) {
             const fallbackMessage = response.status === 413
               ? t('transferLargeLocalExport')
               : t('transferOfflineLocalExport');
-            await fallbackToLocalExport(fallbackMessage);
-            return;
+            return await fallbackToLocalExport(fallbackMessage);
           }
 
           throw new Error(errorMessage);
@@ -517,7 +524,17 @@ export function getExportCode() {
         }
 
         const blob = await response.blob();
-        const saved = await downloadFile(blob, filename, blob.type || response.headers.get('Content-Type') || 'application/octet-stream');
+        if (isAborted()) return false;
+        const saved = await finalizeExportFile(
+          blob,
+          filename,
+          blob.type || response.headers.get('Content-Type') || 'application/octet-stream',
+          {
+            ...options,
+            secretCount: sortedSecrets.length,
+            payloadFormat: options.payloadFormat || format
+          }
+        );
         if (saved) {
           const formatNames = {
             txt: 'OTPAuth TXT',
@@ -525,32 +542,35 @@ export function getExportCode() {
             csv: 'CSV',
             html: 'HTML'
           };
-          showExportSuccess(sortedSecrets.length, formatNames[format] || format.toUpperCase());
+          showExportSuccess(sortedSecrets.length, formatExportSuccessLabel(formatNames[format] || format.toUpperCase(), options));
         }
+        return saved;
       } catch (error) {
+        if (isAborted()) return false;
         const errorMessage = error && error.message ? error.message : t('transferExportFailed');
         const isNetworkFailure = error && (error.name === 'TypeError' || /Failed to fetch|NetworkError/i.test(errorMessage));
 
         if (isNetworkFailure) {
-          await fallbackToLocalExport(t('transferNetworkLocalExport'));
-          return;
+          return await fallbackToLocalExport(t('transferNetworkLocalExport'));
         }
 
         console.error('Export failed:', error);
         showCenterToast('ERR', t('transferExportFailedPrefixASCII') + errorMessage);
+        return false;
       }
     }
 
     function buildLocalOTPAuthUrl(secret) {
       const serviceName = String(secret.name || 'Unknown').trim() || 'Unknown';
       const accountName = secret.account ? String(secret.account).trim() : '';
-      const type = String(secret.type || 'TOTP').toUpperCase() === 'HOTP' ? 'HOTP' : 'TOTP';
+      const rawType = String(secret.type || 'TOTP').toUpperCase();
+      const type = rawType === 'HOTP' ? 'HOTP' : rawType === 'STEAM' ? 'STEAM' : 'TOTP';
       const label = accountName
         ? encodeURIComponent(serviceName) + ':' + encodeURIComponent(accountName)
         : encodeURIComponent(serviceName);
       const params = new URLSearchParams({
         secret: String(secret.secret || '').replace(/[\\s\\-+]/g, '').toUpperCase(),
-        digits: String(secret.digits || 6),
+        digits: String(secret.digits || (type === 'STEAM' ? 5 : 6)),
         algorithm: String(secret.algorithm || 'SHA1').toUpperCase()
       });
 
@@ -564,7 +584,8 @@ export function getExportCode() {
       }
 
       params.set('period', String(secret.period || 30));
-      return 'otpauth://totp/' + label + '?' + params.toString();
+      const scheme = type === 'STEAM' ? 'steam' : 'totp';
+      return 'otpauth://' + scheme + '/' + label + '?' + params.toString();
     }
 
     async function exportAsOTPAuth(sortedSecrets, options = {}) {
@@ -573,49 +594,34 @@ export function getExportCode() {
       const otpauthUrls = sortedSecrets.map(secret => buildLocalOTPAuthUrl(secret));
 
       const content = otpauthUrls.join('\\n');
-      const saved = await downloadFile(content, filenamePrefix + '-' + formatName + '-' + getDateString() + '.txt', 'text/plain;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-' + formatName + '-' + getDateString() + '.txt', 'text/plain;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || formatName
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, t('transferOTPAuthText'));
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel(t('transferOTPAuthText'), options));
       }
+      return saved;
     }
 
     // 匯出為 JSON 格式
     async function exportAsJSON(sortedSecrets, options = {}) {
       const filenamePrefix = options.filenamePrefix || '2FA-secrets';
-      const exportData = {
-        version: '1.0',
-        exportDate: new Date().toISOString(),
-        count: sortedSecrets.length,
-        secrets: sortedSecrets.map(secret => {
-          const type = secret.type || 'TOTP';
-          const entry = {
-            issuer: secret.name,
-            account: secret.account || '',
-            secret: secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase(),
-            type: type,
-            digits: secret.digits || 6,
-            period: secret.period || 30,
-            algorithm: secret.algorithm || 'SHA1'
-          };
-          // HOTP 型別才需要 counter
-          if (type.toUpperCase() === 'HOTP') {
-            entry.counter = secret.counter || 0;
-          }
-          return entry;
-        })
-      };
-
-      // 新增後設資料（如果有）
-      if (options.metadata) {
-        exportData.metadata = options.metadata;
-      }
+      const exportData = buildLocalJsonExportData(sortedSecrets, options);
 
       const content = JSON.stringify(exportData, null, 2);
-      const saved = await downloadFile(content, filenamePrefix + '-data-' + getDateString() + '.json', 'application/json;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-data-' + getDateString() + '.json', 'application/json;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'json'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, t('transferJSONData'));
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel(t('transferJSONData'), options));
       }
+      return saved;
     }
+${getEncryptedExportCode()}
 
     // 匯出為 CSV 格式
     async function exportAsCSV(sortedSecrets, options = {}) {
@@ -632,7 +638,7 @@ export function getExportCode() {
           escapeCSV(secret.account || ''),
           escapeCSV(secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase()),
           escapeCSV(secret.type || 'TOTP'),
-          secret.digits || 6,
+          secret.digits || (type === 'STEAM' ? 5 : 6),
           secret.period || 30,
           escapeCSV(secret.algorithm || 'SHA1'),
           type === 'HOTP' ? (secret.counter || 0) : ''
@@ -643,10 +649,15 @@ export function getExportCode() {
       const content = csvRows.join('\\n');
       // 新增 BOM 以確保 Excel 正確識別 UTF-8
       const bom = '\\uFEFF';
-      const saved = await downloadFile(bom + content, filenamePrefix + '-table-' + getDateString() + '.csv', 'text/csv;charset=utf-8');
+      const saved = await finalizeExportFile(bom + content, filenamePrefix + '-table-' + getDateString() + '.csv', 'text/csv;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'csv'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, t('transferCSVTable'));
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel(t('transferCSVTable'), options));
       }
+      return saved;
     }
 
     // ==================== 第三方驗證器格式匯出 ====================
@@ -679,12 +690,13 @@ export function getExportCode() {
 
           const serviceName = String(secret.name || 'Unknown').trim() || 'Unknown';
           const accountName = secret.account ? String(secret.account).trim() : '';
-          const type = String(secret.type || 'TOTP').toUpperCase() === 'HOTP' ? 'HOTP' : 'TOTP';
+          const rawType = String(secret.type || 'TOTP').toUpperCase();
+          const type = rawType === 'HOTP' ? 'HOTP' : rawType === 'STEAM' ? 'STEAM' : 'TOTP';
           const normalizedEntry = {
             ...secret,
             secret: normalizedSecret,
             type,
-            digits: secret.digits || 6,
+            digits: secret.digits || (type === 'STEAM' ? 5 : 6),
             period: secret.period || 30,
             algorithm: String(secret.algorithm || 'SHA1').toUpperCase(),
             counter: secret.counter || 0
@@ -706,7 +718,8 @@ export function getExportCode() {
             otpauthUrl = 'otpauth://hotp/' + label + '?' + params.toString();
           } else {
             params.set('period', String(secret.period || 30));
-            otpauthUrl = 'otpauth://totp/' + label + '?' + params.toString();
+            const scheme = type === 'STEAM' ? 'steam' : 'totp';
+            otpauthUrl = 'otpauth://' + scheme + '/' + label + '?' + params.toString();
           }
 
           return {
@@ -753,19 +766,25 @@ export function getExportCode() {
 
         const qrDataUrls = [];
 
+        const isAborted = () => typeof options.shouldAbort === 'function' && options.shouldAbort();
+        if (isAborted()) return false;
+
         if (shouldEmbedQRCodes) {
           await waitForQRCodeLibrary();
+          if (isAborted()) return false;
 
           const BATCH_SIZE = 10;
           const totalCount = secretsData.length;
 
           for (let i = 0; i < secretsData.length; i += BATCH_SIZE) {
+            if (isAborted()) return false;
             const batch = secretsData.slice(i, i + BATCH_SIZE);
             showCenterToast('⏳', t('transferQRProgress', { count: i + batch.length, total: totalCount }));
 
             const batchQrUrls = await Promise.all(
               batch.map(data => generateQRCodeDataURL(data.otpauthUrl))
             );
+            if (isAborted()) return false;
 
             qrDataUrls.push(...batchQrUrls);
           }
@@ -773,6 +792,7 @@ export function getExportCode() {
           showCenterToast('ℹ️', t('transferQRLimit'));
         }
 
+        if (isAborted()) return false;
         showCenterToast('🔨', t('transferGeneratingHTML'));
 
         const qrDescription = shouldEmbedQRCodes
@@ -847,13 +867,20 @@ export function getExportCode() {
           '</body>\\n' +
           '</html>';
 
-        const saved = await downloadFile(htmlContent, filenamePrefix + '-backup-' + getDateString() + '.html', 'text/html;charset=utf-8');
+        const saved = await finalizeExportFile(htmlContent, filenamePrefix + '-backup-' + getDateString() + '.html', 'text/html;charset=utf-8', {
+          ...options,
+          secretCount: sortedSecrets.length,
+          payloadFormat: options.payloadFormat || 'html'
+        });
         if (saved) {
-          showExportSuccess(sortedSecrets.length, t('transferHTMLPage'));
+          showExportSuccess(sortedSecrets.length, formatExportSuccessLabel(t('transferHTMLPage'), options));
         }
+        return saved;
       } catch (error) {
+        if (typeof options.shouldAbort === 'function' && options.shouldAbort()) return false;
         console.error('HTML导出失败:', error);
         showCenterToast('❌', t('transferHTMLFailed') + error.message);
+        return false;
       }
     }
 
@@ -884,7 +911,7 @@ export function getExportCode() {
           info: {
             secret: secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase(),
             algo: algo,
-            digits: secret.digits || 6,
+            digits: secret.digits || (type === 'steam' ? 5 : 6),
             period: secret.period || 30
           }
         };
@@ -910,10 +937,15 @@ export function getExportCode() {
       };
 
       const content = JSON.stringify(exportData, null, 2);
-      const saved = await downloadFile(content, filenamePrefix + '-aegis-' + getDateString() + '.json', 'application/json;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-aegis-' + getDateString() + '.json', 'application/json;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'aegis'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'Aegis');
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel('Aegis', options));
       }
+      return saved;
     }
 
     /**
@@ -947,7 +979,7 @@ export function getExportCode() {
             label: secret.account || '',
             account: secret.account || '',
             issuer: secret.name || '',
-            digits: secret.digits || 6,
+            digits: secret.digits || (tokenType === 'STEAM' ? 5 : 6),
             period: secret.period || 30,
             algorithm: algorithm,
             tokenType: tokenType,
@@ -979,10 +1011,15 @@ export function getExportCode() {
 
       const content = JSON.stringify(exportData, null, 2);
       // 2FAS 使用 .2fas 副檔名
-      const saved = await downloadFile(content, filenamePrefix + '-2fas-' + getDateString() + '.2fas', 'application/json;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-2fas-' + getDateString() + '.2fas', 'application/json;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || '2fas'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, '2FAS');
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel('2FAS', options));
       }
+      return saved;
     }
 
     /**
@@ -1001,7 +1038,7 @@ export function getExportCode() {
           secret: secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase(),
           issuer: secret.name || '',
           label: secret.account || '',
-          digits: secret.digits || 6,
+          digits: secret.digits || (type === 'STEAM' ? 5 : 6),
           type: type,
           algorithm: algorithm,
           thumbnail: 'Default',
@@ -1019,10 +1056,15 @@ export function getExportCode() {
       });
 
       const content = JSON.stringify(entries, null, 2);
-      const saved = await downloadFile(content, filenamePrefix + '-andotp-' + getDateString() + '.json', 'application/json;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-andotp-' + getDateString() + '.json', 'application/json;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'andotp'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'andOTP');
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel('andOTP', options));
       }
+      return saved;
     }
 
     /**
@@ -1075,7 +1117,7 @@ export function getExportCode() {
         const token = {
           algo: algo,
           counter: type === 'HOTP' ? (secret.counter || 0) : 0,
-          digits: secret.digits || 6,
+          digits: secret.digits || (type === 'STEAM' ? 5 : 6),
           issuerExt: secret.name || '',
           label: secret.account || '',
           period: secret.period || 30,
@@ -1093,10 +1135,15 @@ export function getExportCode() {
 
       // FreeOTP+ 使用緊湊 JSON 格式（無縮排）
       const content = JSON.stringify(exportData);
-      const saved = await downloadFile(content, filenamePrefix + '-freeotp-plus-' + getDateString() + '.json', 'application/json;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-freeotp-plus-' + getDateString() + '.json', 'application/json;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'freeotp-plus'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'FreeOTP+');
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel('FreeOTP+', options));
       }
+      return saved;
     }
 
     /**
@@ -1105,7 +1152,7 @@ export function getExportCode() {
      * @param {Object} options - 匯出選項
      */
     async function exportAsLastPass(sortedSecrets, options = {}) {
-      if (sortedSecrets.some(secret => String(secret.type || 'TOTP').toUpperCase() === 'HOTP')) {
+      if (sortedSecrets.some(secret => ['HOTP', 'STEAM'].includes(String(secret.type || 'TOTP').toUpperCase()))) {
         showCenterToast('❌', t('transferLastPassHOTP'));
         return false;
       }
@@ -1163,10 +1210,15 @@ export function getExportCode() {
       };
 
       const content = JSON.stringify(exportData);
-      const saved = await downloadFile(content, filenamePrefix + '-lastpass-' + getDateString() + '.json', 'application/json;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-lastpass-' + getDateString() + '.json', 'application/json;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'lastpass'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'LastPass Authenticator');
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel('LastPass Authenticator', options));
       }
+      return saved;
     }
 
     /**
@@ -1199,7 +1251,7 @@ export function getExportCode() {
           secret: secret.secret.replace(/[\\s\\-+]/g, '').toUpperCase(),
           issuer: serviceName,
           algorithm: algo,
-          digits: (secret.digits || 6).toString(),
+          digits: (secret.digits || (type === 'steam' ? 5 : 6)).toString(),
           period: (secret.period || 30).toString()
         });
 
@@ -1226,10 +1278,15 @@ export function getExportCode() {
       };
 
       const content = JSON.stringify(exportData);
-      const saved = await downloadFile(content, filenamePrefix + '-proton-' + getDateString() + '.json', 'application/json;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-proton-' + getDateString() + '.json', 'application/json;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'proton'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'Proton Authenticator');
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel('Proton Authenticator', options));
       }
+      return saved;
     }
 
     /**
@@ -1242,15 +1299,15 @@ export function getExportCode() {
 
       // Algorithm 映射: SHA1=0, SHA256=1, SHA512=2
       const algoMap = { 'SHA1': 0, 'SHA256': 1, 'SHA512': 2 };
-      // Type 映射: hotp=1, totp=2
-      const typeMap = { 'hotp': 1, 'totp': 2 };
+      // Type 對映: hotp=1, totp=2, steam=4
+      const typeMap = { 'hotp': 1, 'totp': 2, 'steam': 4 };
 
       const authenticators = sortedSecrets.map((secret, index) => {
         const serviceName = secret.name ? secret.name.trim() : '';
         const accountName = secret.account ? secret.account.trim() : '';
         const type = (secret.type || 'TOTP').toLowerCase();
         const algo = (secret.algorithm || 'SHA1').toUpperCase();
-        const digits = secret.digits || 6;
+        const digits = secret.digits || (type === 'steam' ? 5 : 6);
         const period = secret.period || 30;
 
         return {
@@ -1277,10 +1334,15 @@ export function getExportCode() {
       };
 
       const content = JSON.stringify(exportData);
-      const saved = await downloadFile(content, filenamePrefix + '-authpro-' + getDateString() + '.authpro', 'application/json;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-authpro-' + getDateString() + '.authpro', 'application/json;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'authpro'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'Authenticator Pro');
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel('Authenticator Pro', options));
       }
+      return saved;
     }
 
     /**
@@ -1299,7 +1361,7 @@ export function getExportCode() {
         const accountName = secret.account ? secret.account.trim() : '';
         const type = (secret.type || 'TOTP').toLowerCase();
         const algo = (secret.algorithm || 'SHA1').toUpperCase();
-        const digits = secret.digits || 6;
+        const digits = secret.digits || (type === 'steam' ? 5 : 6);
         const period = secret.period || 30;
 
         // 構建 otpauth:// URI
@@ -1342,10 +1404,15 @@ export function getExportCode() {
       });
 
       const content = csvRows.join('\\n');
-      const saved = await downloadFile(content, filenamePrefix + '-bitwarden-auth-' + getDateString() + '.csv', 'text/csv;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-bitwarden-auth-' + getDateString() + '.csv', 'text/csv;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'bitwarden-auth-csv'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'Bitwarden Authenticator CSV');
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel('Bitwarden Authenticator CSV', options));
       }
+      return saved;
     }
 
     /**
@@ -1370,7 +1437,7 @@ export function getExportCode() {
         const accountName = secret.account ? secret.account.trim() : '';
         const type = (secret.type || 'TOTP').toLowerCase();
         const algo = (secret.algorithm || 'SHA1').toUpperCase();
-        const digits = secret.digits || 6;
+        const digits = secret.digits || (type === 'steam' ? 5 : 6);
         const period = secret.period || 30;
 
         // 構建 otpauth:// URI
@@ -1420,10 +1487,15 @@ export function getExportCode() {
       };
 
       const content = JSON.stringify(exportData);
-      const saved = await downloadFile(content, filenamePrefix + '-bitwarden-auth-' + getDateString() + '.json', 'application/json;charset=utf-8');
+      const saved = await finalizeExportFile(content, filenamePrefix + '-bitwarden-auth-' + getDateString() + '.json', 'application/json;charset=utf-8', {
+        ...options,
+        secretCount: sortedSecrets.length,
+        payloadFormat: options.payloadFormat || 'bitwarden-auth-json'
+      });
       if (saved) {
-        showExportSuccess(sortedSecrets.length, 'Bitwarden Authenticator JSON');
+        showExportSuccess(sortedSecrets.length, formatExportSuccessLabel('Bitwarden Authenticator JSON', options));
       }
+      return saved;
     }
 
     /**
@@ -1598,7 +1670,7 @@ export function getExportCode() {
         // Token 後設資料 (明文)
         const tokenMeta = {
           algo: algo,
-          digits: secret.digits || 6,
+          digits: secret.digits || (type === 'STEAM' ? 5 : 6),
           issuerExt: secret.name || '',
           label: secret.account || '',
           period: secret.period || 30,
@@ -1610,8 +1682,9 @@ export function getExportCode() {
         const secretBytes = base32Decode(secret.secret);
 
         // 加密 secret
+        const hmacAlgo = 'Hmac' + algo;
         const tokenIv = crypto.getRandomValues(new Uint8Array(12));
-        const tokenAad = new TextEncoder().encode('HmacSHA1');
+        const tokenAad = new TextEncoder().encode(hmacAlgo);
 
         const encryptedSecretBuffer = await crypto.subtle.encrypt(
           {
@@ -1628,7 +1701,7 @@ export function getExportCode() {
           mCipher: 'AES/GCM/NoPadding',
           mCipherText: toSignedBytes(new Uint8Array(encryptedSecretBuffer)),
           mParameters: toSignedBytes(generateGCMParams(tokenIv)),
-          mToken: 'HmacSHA1'
+          mToken: hmacAlgo
         };
 
         tokensData.push({
@@ -1851,8 +1924,8 @@ export function getExportCode() {
 
       // 二進位制轉十六進位制
       let hex = '';
-      for (let i = 0; i + 4 <= bits.length; i += 4) {
-        hex += parseInt(bits.substr(i, 4), 2).toString(16).toUpperCase();
+      for (let i = 0; i + 8 <= bits.length; i += 8) {
+        hex += parseInt(bits.substr(i, 8), 2).toString(16).toUpperCase().padStart(2, '0');
       }
 
       return hex;
@@ -1865,7 +1938,7 @@ export function getExportCode() {
      * @param {string} password - 加密密碼
      */
     async function exportAsTOTPAuthenticatorEncrypted(sortedSecrets, password) {
-      if (sortedSecrets.some(secret => String(secret.type || 'TOTP').toUpperCase() === 'HOTP' ||
+      if (sortedSecrets.some(secret => ['HOTP', 'STEAM'].includes(String(secret.type || 'TOTP').toUpperCase()) ||
           String(secret.algorithm || 'SHA1').toUpperCase() !== 'SHA1')) {
         showCenterToast('❌', t('transferTOTPUnsupported'));
         return false;

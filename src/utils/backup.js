@@ -103,6 +103,11 @@ class BackupManager {
 			return null;
 		}
 
+		if (!secrets || secrets.length === 0) {
+			this.logger.info('📭 无密钥需要备份');
+			return null;
+		}
+
 		// 檢查是否正在備份：暫存最新快照，待當前備份完成後自動執行
 		if (this.backupInProgress) {
 			this.logger.debug('⏳ 备份已在进行中，已暂存最新数据等待执行');
@@ -122,15 +127,14 @@ class BackupManager {
 	 * 執行備份
 	 */
 	async executeBackup(secrets, reason = 'manual', ctx) {
-		if (!secrets || secrets.length === 0) {
-			this.logger.info('📭 无密钥需要备份');
-			return null;
-		}
-
 		this.backupInProgress = true;
 		const startTime = Date.now();
 
 		try {
+			if (!secrets || secrets.length === 0) {
+				this.logger.info('📭 无密钥需要备份');
+				return null;
+			}
 			this.logger.info('🔄 开始执行备份', {
 				reason,
 				secretCount: secrets.length,
@@ -222,10 +226,13 @@ class BackupManager {
 				this.logger.debug('性能指标记录失败', {}, metricsError);
 			}
 
-			// 非同步清理舊備份（不阻塞）
-			this._cleanupOldBackupsAsync().catch((err) => {
+			// 非同步清理舊備份（不阻塞；在 Workers 中註冊到 ctx.waitUntil 防止被提前取消）
+			const cleanupPromise = this._cleanupOldBackupsAsync().catch((err) => {
 				this.logger.warn('清理旧备份失败（不影响主流程）', {}, err);
 			});
+			if (typeof ctx?.waitUntil === 'function') {
+				ctx.waitUntil(cleanupPromise);
+			}
 
 			return {
 				success: true,
@@ -260,7 +267,7 @@ class BackupManager {
 					reason: nextPendingBackup.reason,
 					immediate: nextPendingBackup.exact === true,
 				});
-				this.executeBackup(nextPendingBackup.secrets, nextPendingBackup.reason, nextPendingBackup.ctx)
+				const compensatingPromise = this.executeBackup(nextPendingBackup.secrets, nextPendingBackup.reason, nextPendingBackup.ctx)
 					.then((result) => {
 						this._resolveCompletionHandles(nextPendingBackup.completionHandles, result);
 					})
@@ -268,6 +275,10 @@ class BackupManager {
 						this._rejectCompletionHandles(nextPendingBackup.completionHandles, err);
 						this.logger.error('补偿备份失败', { reason: nextPendingBackup.reason }, err);
 					});
+				const waitUntilCtx = nextPendingBackup.ctx || ctx;
+				if (typeof waitUntilCtx?.waitUntil === 'function') {
+					waitUntilCtx.waitUntil(compensatingPromise);
+				}
 			}
 		}
 	}
@@ -488,10 +499,25 @@ class BackupManager {
  */
 let backupManager = null;
 
+const backupManagersByKv = new WeakMap();
+
 /**
  * 取得備份管理器實例
+ * 按 SECRETS_KV 繫結複用實例，避免 Workers 每次請求新建 env 包裝物件導致併發鎖失效
  */
 export function getBackupManager(env) {
+	const kv = env?.SECRETS_KV;
+	if (kv && typeof kv === 'object') {
+		let manager = backupManagersByKv.get(kv);
+		if (!manager) {
+			manager = new BackupManager(env);
+			backupManagersByKv.set(kv, manager);
+		} else {
+			manager.env = env;
+		}
+		backupManager = manager;
+		return manager;
+	}
 	if (!backupManager || backupManager.env !== env) {
 		backupManager = new BackupManager(env);
 	}
@@ -511,7 +537,7 @@ export async function triggerBackup(secrets, env, options = {}) {
  */
 export async function executeImmediateBackup(secrets, env, reason = 'manual') {
 	const manager = getBackupManager(env);
-	return manager.executeBackup(secrets, reason);
+	return manager.triggerBackup(secrets, { immediate: true, reason });
 }
 
 /**

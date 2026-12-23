@@ -1,6 +1,12 @@
 # 🔐 2FA
 
-Cloudflare Workers 기반의 2단계 인증 키 관리 시스템입니다. 무료로 배포할 수 있으며, 전 세계에서 빠르게 접속하고 PWA로 오프라인에서도 사용할 수 있습니다.
+Cloudflare Workers에서 내 인증 앱을 직접 운영하세요. 브라우저에서 인증 코드를 자동으로 입력하고 휴대폰에서는 오프라인으로도 확인할 수 있습니다.
+
+**[원클릭 배포](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [데모](https://2fa-dev.wzf.workers.dev) · [사용 가이드](#guide) · [온라인에서 테마 체험](https://2fa-themes.pages.dev/)**
+
+데모 비밀번호 `2fa-Demo.` · 데모에 실제 비밀 키를 입력하지 마세요.
+
+![데스크톱 기본 테마와 모바일 Cupertino 다크 테마](../images/overview.webp)
 
 ![Version](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -14,13 +20,31 @@ Cloudflare Workers 기반의 2단계 인증 키 관리 시스템입니다. 무�
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**주요 기능:** TOTP/HOTP 코드 자동 생성 · QR 코드 스캔/이미지 인식/스크린샷 붙여넣기/이미지 끌어놓기로 키 추가 · AES-GCM 256비트 암호화 저장 · Google Authenticator, Aegis, 2FAS, Bitwarden 등에서 일괄 가져오기 · 다양한 형식으로 내보내기(TXT/JSON/CSV/HTML/Google 이전용 QR 코드) · 자동 백업 및 복원 · WebDAV/S3/OneDrive/Google Drive 원격 백업 동기화 · 보안/동기화/환경 설정 · 프로젝트 전반에 걸친 15개 언어 지원(자동 감지/직접 선택) · 밝게/어둡게/시스템 설정에 따르는 테마 · Fluent 2에서 영감을 받은 반응형 UI
+<a name="community-themes"></a>
+
+## 테마
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+위는 커뮤니티 테마의 일부입니다. 전체 테마는 [커뮤니티 테마 카탈로그](https://github.com/wuzf/2fa-theme-mytheme)에서 볼 수 있습니다.
+
+## 주요 기능
+
+- TOTP/HOTP 코드 자동 생성 · QR 코드 스캔/이미지 인식/스크린샷 붙여넣기/이미지 끌어놓기로 키 추가
+- Google Authenticator, Aegis, 2FAS, Bitwarden 등에서 일괄 가져오기 · 다양한 형식으로 내보내기(TXT/JSON/CSV/HTML/Google 이전용 QR 코드)
+- 자동 백업 및 복원 · WebDAV/S3/OneDrive/Google Drive 원격 백업 동기화
 
 웹 앱, 브라우저 확장 프로그램, 초기 설정, 공개 OTP 페이지, API 메시지, 백업 문서는 중국어 간체, 중국어 번체, 영어, 일본어, 한국어, 독일어, 프랑스어, 스페인어, 포르투갈어(브라질), 이탈리아어, 러시아어, 튀르키예어, 인도네시아어, 베트남어, 태국어를 지원합니다. 인터페이스는 브라우저 언어 또는 직접 선택한 언어를 따르며, 지원하지 않는 브라우저 언어에는 영어를 사용합니다. CSV/HTML 백업은 생성 시점과 다른 인터페이스 언어에서도 가져올 수 있습니다.
 
 ## 🧩 브라우저 확장 프로그램
 
-2FA Verification Assistant 설치: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
+2FA Verification Assistant 설치: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
 
 해당 브라우저에서 설치 링크를 여세요. 설치 후 확장 프로그램 설정에 직접 호스팅한 2FA 인스턴스 URL을 입력하고 같은 브라우저에서 해당 인스턴스에 로그인하면 TOTP 코드를 확인, 복사, 입력할 수 있습니다. 자동 입력에는 웹사이트별 권한이 필요하며, 해당 웹사이트에서 처음 코드를 입력할 때 허용할 수 있습니다. 확장 프로그램을 사용하려면 이 프로젝트의 배포된 인스턴스가 있어야 하며, 인터페이스는 위의 15개 언어를 지원합니다. Firefox 데스크톱 및 Android 버전 모두 153 이상과 일반 탭이 필요합니다. 데스크톱 컨테이너 탭과 두 플랫폼의 사생활 보호 탭은 지원하지 않습니다. Firefox Android는 스토어 버전 1.2.0부터 지원하지만, 실기기 검증은 아직 완료되지 않았습니다. Firefox Android는 확장 프로그램 키보드 단축키를 제공하지 않습니다.
 
@@ -33,10 +57,6 @@ Cloudflare Workers 기반의 2단계 인증 키 관리 시스템입니다. 무�
 | ![데스크톱](../images/screenshot-desktop.png) | ![태블릿](../images/screenshot-tablet.png) | ![모바일](../images/screenshot-mobile.png) |
 
 ## 🚀 빠른 배포
-
-### 라이브 데모
-
-데모 사이트 방문(비밀번호 `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### 원클릭 배포(권장)
 
@@ -90,13 +110,13 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 >
 > `.github/workflows/sync-upstream.yml`을 직접 만들고 <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml>의 내용을 복사해도 됩니다. 이 진입점은 몇 줄뿐이며 업그레이드 단계는 업스트림에서 가져오므로 앞으로 수정할 필요가 없습니다. 그런 다음 위 업그레이드 절차를 따르세요.
 
-> **이전 업그레이드가 `without workflows permission` 오류로 실패한 경우**: 수정 사항이 업스트림 `main`에 반영된 후에는 배포 설정 자동 병합 단계가 포함된 기존 **Sync Upstream** 워크플로로 위 절차에 따라 업그레이드할 수 있습니다. YAML을 수정하거나 PAT를 설정할 필요가 없습니다. `main`으로 새 실행을 시작하세요. 이전 릴리스 태그에는 수정 사항이 포함되어 있지 않습니다. 그 외의 경우는 [업그레이드 문제 해결](../DEPLOYMENT.md#升级故障排查)(중국어)을 참고하세요.
+> **이전 업그레이드가 `without workflows permission` 오류로 실패한 경우**: 수정 사항이 업스트림 `main`에 반영된 후에는 배포 설정 자동 병합 단계가 포함된 기존 **Sync Upstream** 워크플로로 위 절차에 따라 업그레이드할 수 있습니다. YAML을 수정하거나 PAT를 설정할 필요가 없습니다. `main`으로 새 실행을 시작하세요. 이전 릴리스 태그에는 수정 사항이 포함되어 있지 않습니다. 그 외의 경우는 [업그레이드 문제 해결](../DEPLOYMENT.md#升級故障排查)(중국어)을 참고하세요.
 
 이 방식은 기존 Worker, KV 바인딩, Secrets에 영향을 주지 않습니다. **이미 `ENCRYPTION_KEY`를 설정했다면 업그레이드 중 다시 입력할 필요가 없습니다. 아직 설정하지 않았더라도 같은 방식으로 업그레이드할 수 있습니다.**
 
 > ⚠️ `ENCRYPTION_KEY`는 기존 데이터를 복호화하는 마스터 키입니다. 처음 생성할 때 반드시 비밀번호 관리자에 보관하세요. Cloudflare Secrets는 저장 후 값을 확인할 수 없습니다. 일반적인 업그레이드에는 재입력이 필요하지 않지만, 원래 값을 보관하지 않은 채 삭제하면 기존 암호화 데이터를 복구할 수 없습니다.
 
-> ⚠️ **1.8.0 이전 버전으로 롤백**: 1.8.0부터 HOTP 카운터 증가분은 주 데이터와 별도로 저장됩니다. 롤백하기 전에 compaction 엔드포인트를 한 번 호출해 카운터를 주 데이터에 다시 기록하세요. 그렇지 않으면 HOTP 카운터가 업그레이드 당시의 값으로 돌아갑니다. [롤백 절차](../DEPLOYMENT.md#回滚到-180-之前的版本)(중국어)를 참고하세요. TOTP만 사용하는 배포에는 영향이 없습니다.
+> ⚠️ **1.8.0 이전 버전으로 롤백**: 1.8.0부터 HOTP 카운터 증가분은 주 데이터와 별도로 저장됩니다. 롤백하기 전에 compaction 엔드포인트를 한 번 호출해 카운터를 주 데이터에 다시 기록하세요. 그렇지 않으면 HOTP 카운터가 업그레이드 당시의 값으로 돌아갑니다. [롤백 절차](../DEPLOYMENT.md#回滾到-180-之前的版本)(중국어)를 참고하세요. TOTP만 사용하는 배포에는 영향이 없습니다.
 
 #### 병합 결과 확인
 
@@ -108,6 +128,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 4. `wrangler.toml`에 특수한 설정을 유지하고 있다면 필요에 따라 추가 커밋을 합니다
 
 > Cloudflare가 자동으로 재배포를 시작하지 않으면 **Deployments** 페이지에서 현재 저장소의 최신 커밋을 다시 배포하세요. 삭제 후 재설치하지 마세요.
+
+<a name="guide"></a>
 
 ## 📖 사용 가이드
 
@@ -214,6 +236,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ## 🔒 보안
 
+[**데이터 저장 및 복구**](../../.github/SECURITY.md#storage-en)
+
 - **비밀번호**: 솔트를 적용한 PBKDF2-SHA256 해시(100,000회 반복)를 사용하고, JWT는 HttpOnly + Secure + SameSite=Strict 쿠키에 저장합니다
 - **데이터 암호화**: `ENCRYPTION_KEY`를 설정하면 모든 시크릿, 백업, WebDAV/S3/OneDrive/Google Drive 인증 정보를 AES-GCM 256비트로 암호화합니다. 원래 키를 반드시 보관하세요. 분실하면 암호화된 데이터를 복호화할 수 없습니다
 - **통신**: 모든 통신에 HTTPS, TLS 1.2+를 사용합니다
@@ -268,7 +292,7 @@ TOTP 페이지는 현재 코드와 다음 코드를 모두 표시하고 각각 �
 
 <div align="center">
 
-**이 프로젝트가 도움이 되었다면 ⭐를 눌러 주세요**
+**2FA가 유용하다면 [GitHub](https://github.com/wuzf/2fa)에서 스타를 눌러 주세요.**
 
 [wuzf](https://github.com/wuzf)가 ❤️를 담아 제작
 

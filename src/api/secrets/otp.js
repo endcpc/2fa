@@ -15,14 +15,33 @@ import { createJsonResponse, createErrorResponse } from '../../utils/response.js
 import { getLogger } from '../../utils/logger.js';
 import { isAppearanceSafeMode } from '../../ui/publicAppearance.js';
 
+function createPublicOtpJsonResponse(payload, request) {
+	const response = createJsonResponse(payload, 200, request, {
+		'Cache-Control': 'no-store',
+		'Access-Control-Allow-Origin': '*',
+	});
+	response.headers.delete('Access-Control-Allow-Credentials');
+	return response;
+}
+
+function createPublicOtpErrorResponse(title, message, status, request) {
+	const response = createErrorResponse(title, message, status, request);
+	const wantsJson = request ? new URL(request.url).searchParams.get('format') === 'json' : false;
+	if (wantsJson) {
+		response.headers.set('Access-Control-Allow-Origin', '*');
+		response.headers.delete('Access-Control-Allow-Credentials');
+	}
+	return response;
+}
+
 /**
  * 處理生成OTP（支援高階引數）
  *
  * 公開 API，無需認證，允許跨域訪問
  *
  * 支援的查詢引數:
- * - type: TOTP|HOTP (預設 TOTP)
- * - digits: 6|8 (預設 6)
+ * - type: TOTP|HOTP|STEAM (預設 TOTP)
+ * - digits: 6|8 (STEAM 固定 5，預設 6)
  * - period: 30|60|120 (預設 30，僅 TOTP)
  * - algorithm: SHA1|SHA256|SHA512 (預設 SHA1)
  * - counter: 非負整數 (預設 0，僅 HOTP)
@@ -59,7 +78,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 
 		// 非瀏覽器（curl / API 呼叫）保留原有 400 + 文本說明
 		return new Response(
-			`Missing secret parameter!\n\nUsage: ${origin}/otp/YOUR_SECRET_KEY\nExample: ${origin}/otp/JBSWY3DPEHPK3PXP\n\nAPI Mode: ${origin}/otp/YOUR_SECRET_KEY?format=json\n\nAdvanced Options:\n- ?type=TOTP|HOTP\n- ?digits=6|8\n- ?period=30|60\n- ?algorithm=SHA1|SHA256|SHA512\n- ?counter=0 (for HOTP)`,
+			`Missing secret parameter!\n\nUsage: ${origin}/otp/YOUR_SECRET_KEY\nExample: ${origin}/otp/JBSWY3DPEHPK3PXP\n\nAPI Mode: ${origin}/otp/YOUR_SECRET_KEY?format=json\n\nAdvanced Options:\n- ?type=TOTP|HOTP|STEAM\n- ?digits=6|8 (STEAM fixed at 5)\n- ?period=30|60\n- ?algorithm=SHA1|SHA256|SHA512\n- ?counter=0 (for HOTP)`,
 			{
 				status: 400,
 				headers: {
@@ -74,7 +93,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 
 	const validation = validateBase32(secret);
 	if (!validation.valid) {
-		return createErrorResponse(
+		return createPublicOtpErrorResponse(
 			'密钥格式错误',
 			`密钥"${secret}"不是有效的Base32格式。Base32密钥应只包含字母A-Z和数字2-7，且长度至少8位`,
 			400,
@@ -95,8 +114,11 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 		if (request) {
 			const url = new URL(request.url);
 			type = (url.searchParams.get('type') || 'TOTP').toUpperCase();
-			digits = parseInt(url.searchParams.get('digits')) || 6;
-			period = parseInt(url.searchParams.get('period')) || 30;
+			// Steam Guard 固定 5 位，未顯式指定時使用該預設值
+			const digitsParam = url.searchParams.get('digits');
+			digits = digitsParam === null || digitsParam === '' ? (type === 'STEAM' ? 5 : 6) : Number(digitsParam);
+			const periodParam = url.searchParams.get('period');
+			period = periodParam === null || periodParam === '' ? 30 : Number(periodParam);
 			algorithm = url.searchParams.get('algorithm') || 'SHA1';
 			const counterParam = url.searchParams.get('counter');
 			counter = counterParam === null || counterParam === '' ? 0 : Number(counterParam);
@@ -106,7 +128,7 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 			// 驗證OTP引數
 			const otpValidation = validateOTPParams({ type, digits, period, algorithm, counter });
 			if (!otpValidation.valid) {
-				return createErrorResponse('OTP参数验证失败', otpValidation.error, 400, request);
+				return createPublicOtpErrorResponse('OTP参数验证失败', otpValidation.error, 400, request);
 			}
 		}
 
@@ -116,22 +138,21 @@ export async function handleGenerateOTP(secret, request = null, env = null) {
 
 		// 預設 JSON 保持單驗證碼結構；HOTP 只讀取請求指定的計數器。
 		if (format === 'json' && (!preview || type === 'HOTP')) {
-			return createJsonResponse({ token: otp }, 200, request, { 'Cache-Control': 'no-store' });
+			return createPublicOtpJsonResponse({ token: otp }, request);
 		}
 
-		// 三個驗證碼固定使用同一時間基準，避免生成過程中跨週期導致錯配。
+		// 三個驗證碼固定使用同一時間基準，避免產生過程中跨週期導致錯配。
 		// 多預備一期，在下期碼提升為當前碼時即可連續顯示新的下期碼。
-		const nextToken = type === 'TOTP' ? await generateOTP(secret, loadTime + period, options) : null;
-		const followingToken = type === 'TOTP' ? await generateOTP(secret, loadTime + period * 2, options) : null;
-		const validUntil = type === 'TOTP' ? (Math.floor(loadTime / period) + 1) * period * 1000 : null;
+		const isTimeBased = type === 'TOTP' || type === 'STEAM';
+		const nextToken = isTimeBased ? await generateOTP(secret, loadTime + period, options) : null;
+		const followingToken = isTimeBased ? await generateOTP(secret, loadTime + period * 2, options) : null;
+		const validUntil = isTimeBased ? (Math.floor(loadTime / period) + 1) * period * 1000 : null;
 		const serverTime = Date.now();
 		if (format === 'json') {
-			return createJsonResponse({ token: otp, nextToken, followingToken, period, validUntil, serverTime }, 200, request, {
-				'Cache-Control': 'no-store',
-			});
+			return createPublicOtpJsonResponse({ token: otp, nextToken, followingToken, period, validUntil, serverTime }, request);
 		}
 
-		const remainingTime = type === 'TOTP' ? Math.max(0, (validUntil - serverTime) / 1000) : 0;
+		const remainingTime = isTimeBased ? Math.max(0, (validUntil - serverTime) / 1000) : 0;
 		return createQuickOtpPage(otp, {
 			appearance: await readAppearance(),
 			request,

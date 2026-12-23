@@ -24,11 +24,19 @@ class Schema {
 	 * @returns {Object} { valid: boolean, errors: string[], data: Object }
 	 */
 	validate(data) {
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			return {
+				valid: false,
+				errors: ['请求体必须是 JSON 对象'],
+				data: {},
+			};
+		}
+
 		const errors = [];
 		const validated = {};
 
 		for (const [field, rules] of Object.entries(this.definition)) {
-			const value = data[field];
+			const value = Object.hasOwn(data, field) ? data[field] : undefined;
 
 			// 處理必填欄位
 			if (rules.required && (value === undefined || value === null || value === '')) {
@@ -39,7 +47,7 @@ class Schema {
 			// 可選欄位且未提供值，使用預設值
 			if (!rules.required && (value === undefined || value === null)) {
 				if (rules.default !== undefined) {
-					validated[field] = rules.default;
+					validated[field] = typeof rules.default === 'function' ? rules.default(data) : rules.default;
 				}
 				continue;
 			}
@@ -159,7 +167,7 @@ export const addSecretSchema = new Schema({
 		required: true,
 		type: 'string',
 		message: '密钥不能为空',
-		transform: (v) => v.toUpperCase().trim(),
+		transform: (v) => v.toUpperCase().trim().replace(/\s/g, ''),
 		validator: (v) => {
 			const validation = validateBase32(v);
 			if (!validation.valid) {
@@ -179,28 +187,50 @@ export const addSecretSchema = new Schema({
 		type: 'string',
 		default: 'TOTP',
 		transform: (v) => v.toUpperCase(),
-		validator: (v) => ['TOTP', 'HOTP'].includes(v.toUpperCase()) || '不支持的OTP类型，仅支持TOTP或HOTP',
+		validator: (v) => ['TOTP', 'HOTP', 'STEAM'].includes(v.toUpperCase()) || '不支持的OTP类型，仅支持TOTP、HOTP或STEAM',
 	},
 	digits: {
 		required: false,
 		type: 'number',
-		default: 6,
+		// Steam Guard 固定 5 位字元，其餘型別預設 6 位
+		default: (data) => (String(data?.type || 'TOTP').toUpperCase() === 'STEAM' ? 5 : 6),
 		transform: (v) => parseInt(v, 10),
-		validator: (v) => [6, 8].includes(parseInt(v, 10)) || '验证码位数仅支持6位或8位',
+		validator: (v, data) => {
+			const type = String(data?.type || 'TOTP').toUpperCase();
+			const digits = parseInt(v, 10);
+			if (type === 'STEAM') {
+				return digits === 5 || 'Steam 验证码固定为5位字符';
+			}
+			return [6, 8].includes(digits) || '验证码位数仅支持6位或8位';
+		},
 	},
 	period: {
 		required: false,
 		type: 'number',
 		default: 30,
 		transform: (v) => parseInt(v, 10),
-		validator: (v) => [30, 60, 120].includes(parseInt(v, 10)) || 'TOTP周期仅支持30、60或120秒',
+		validator: (v, data) => {
+			const type = String(data?.type || 'TOTP').toUpperCase();
+			const period = parseInt(v, 10);
+			if (type === 'STEAM') {
+				return period === 30 || 'Steam 验证码的刷新周期固定为30秒';
+			}
+			return [30, 60, 120].includes(period) || 'TOTP周期仅支持30、60或120秒';
+		},
 	},
 	algorithm: {
 		required: false,
 		type: 'string',
 		default: 'SHA1',
 		transform: (v) => v.toUpperCase(),
-		validator: (v) => ['SHA1', 'SHA256', 'SHA512'].includes(v.toUpperCase()) || '哈希算法仅支持SHA1、SHA256或SHA512',
+		validator: (v, data) => {
+			const type = String(data?.type || 'TOTP').toUpperCase();
+			const algorithm = v.toUpperCase();
+			if (type === 'STEAM') {
+				return algorithm === 'SHA1' || 'Steam 验证码固定使用SHA1算法';
+			}
+			return ['SHA1', 'SHA256', 'SHA512'].includes(algorithm) || '哈希算法仅支持SHA1、SHA256或SHA512';
+		},
 	},
 	counter: {
 		required: false,
@@ -293,11 +323,19 @@ function mergeStoredSecretFields(data, existingSecret) {
 			merged[field] = stored;
 		}
 	};
-	['account', 'type', 'digits', 'algorithm'].forEach((field) => keep(field));
+	['account', 'type'].forEach((field) => keep(field));
 
 	const storedType = String(existingSecret.type || 'TOTP').toUpperCase();
 	const requestedType = typeof merged.type === 'string' ? merged.type.toUpperCase() : isOmittedField(merged.type) ? 'TOTP' : null;
-	if (requestedType === storedType && storedType === 'TOTP') {
+	// STEAM 固定 5 位、30 秒、SHA1，與 TOTP/HOTP 互相切換時省略的欄位走新型別預設值，不沿用舊型別不相容的引數
+	const crossesSteamBoundary = requestedType !== storedType && (requestedType === 'STEAM' || storedType === 'STEAM');
+	if (!crossesSteamBoundary) {
+		keep('digits');
+		keep('algorithm');
+	} else if (requestedType !== 'STEAM') {
+		keep('algorithm');
+	}
+	if (requestedType === storedType && (storedType === 'TOTP' || storedType === 'STEAM')) {
 		keep('period');
 	}
 	if (requestedType === storedType && storedType === 'HOTP') {
@@ -441,6 +479,107 @@ export const restoreBackupSchema = new Schema({
 /**
  * WebDAV 配置驗證規則
  */
+function isDisallowedRemoteHostname(hostname) {
+	const rawHost = String(hostname || '')
+		.trim()
+		.toLowerCase()
+		.replace(/^\[|\]$/g, '');
+	if (!rawHost) {
+		return true;
+	}
+	// Strip trailing FQDN dots (e.g. "localhost.", "nas.local.") and reject leading/consecutive dots
+	const host = rawHost.replace(/\.+$/, '');
+	if (!host || host.startsWith('.') || host.includes('..')) {
+		return true;
+	}
+	if (
+		host === 'localhost' ||
+		host.endsWith('.localhost') ||
+		host.endsWith('.local') ||
+		host.endsWith('.internal') ||
+		host.endsWith('.localdomain') ||
+		host.endsWith('.lan') ||
+		host.endsWith('.home.arpa')
+	) {
+		return true;
+	}
+	// IPv6 literals: only allow global unicast 2000::/3, excluding documentation (2001:db8::/32) and 6to4 (2002::/16)
+	if (host.includes(':')) {
+		if (!/^[23][0-9a-f]{3}:/.test(host) || host.startsWith('2001:db8:') || host.startsWith('2002:')) {
+			return true;
+		}
+		return false;
+	}
+	// Single-label non-IPv6 hostnames (e.g. "intranet", "metadata", "redis") are always internal
+	if (!host.includes('.')) {
+		return true;
+	}
+	// IPv4 private / loopback / link-local / CGNAT / unspecified / multicast / invalid octets
+	const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+	if (ipv4Match) {
+		const octets = [Number(ipv4Match[1]), Number(ipv4Match[2]), Number(ipv4Match[3]), Number(ipv4Match[4])];
+		if (octets.some((o) => o > 255)) {
+			return true;
+		}
+		const [a, b] = octets;
+		if (
+			a === 0 ||
+			a === 10 ||
+			a === 127 ||
+			(a === 100 && b >= 64 && b <= 127) ||
+			(a === 169 && b === 254) ||
+			(a === 172 && b >= 16 && b <= 31) ||
+			(a === 192 && b === 168) ||
+			a >= 224
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function validateRemoteHttpsUrl(v) {
+	try {
+		const u = new URL(v);
+		if (u.protocol !== 'https:') {
+			return 'URL 必须使用 HTTPS';
+		}
+		if (u.username || u.password || u.search || u.hash) {
+			return 'URL 格式无效';
+		}
+		if (isDisallowedRemoteHostname(u.hostname)) {
+			return 'URL 不能指向本地或内网地址';
+		}
+		return true;
+	} catch {
+		return 'URL 格式无效';
+	}
+}
+
+function hasControlChar(value) {
+	for (let i = 0; i < value.length; i += 1) {
+		const code = value.charCodeAt(i);
+		if (code <= 0x1f || code === 0x7f) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function hasUnsafePathSegment(pathValue) {
+	const raw = String(pathValue || '');
+	if (hasControlChar(raw) || raw.includes('\\') || raw.includes('?') || raw.includes('#')) {
+		return true;
+	}
+	return raw
+		.trim()
+		.split('/')
+		.some((seg) => {
+			const trimmed = seg.trim();
+			return trimmed === '.' || trimmed === '..';
+		});
+}
+
 export const webdavConfigSchema = new Schema({
 	id: { required: false, type: 'string' },
 	name: {
@@ -449,6 +588,9 @@ export const webdavConfigSchema = new Schema({
 		message: '目标名称不能为空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
+			if (!v.trim()) {
+				return '目标名称不能为空';
+			}
 			if (v.trim().length > 30) {
 				return `目标名称过长，最多支持30个字符（当前：${v.trim().length}）`;
 			}
@@ -459,14 +601,7 @@ export const webdavConfigSchema = new Schema({
 		required: true,
 		type: 'string',
 		message: 'WebDAV URL 不能为空',
-		validator: (v) => {
-			try {
-				const u = new URL(v);
-				return u.protocol === 'https:' || 'URL 必须使用 HTTPS';
-			} catch {
-				return 'URL 格式无效';
-			}
-		},
+		validator: validateRemoteHttpsUrl,
 		transform: (v) => v.replace(/\/+$/, ''),
 	},
 	username: { required: true, type: 'string', message: '用户名不能为空' },
@@ -475,6 +610,12 @@ export const webdavConfigSchema = new Schema({
 		required: false,
 		type: 'string',
 		default: '/',
+		validator: (v) => {
+			if (hasUnsafePathSegment(v)) {
+				return '路径不能包含相对路径段或非法字符';
+			}
+			return true;
+		},
 		transform: (v) => {
 			const p = v.trim().replace(/\/+/g, '/').replace(/\/+$/, '');
 			return p.startsWith('/') ? p || '/' : '/' + p;
@@ -493,6 +634,9 @@ export const s3ConfigSchema = new Schema({
 		message: '目标名称不能为空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
+			if (!v.trim()) {
+				return '目标名称不能为空';
+			}
 			if (v.trim().length > 30) {
 				return `目标名称过长，最多支持30个字符（当前：${v.trim().length}）`;
 			}
@@ -503,17 +647,22 @@ export const s3ConfigSchema = new Schema({
 		required: true,
 		type: 'string',
 		message: 'Endpoint 不能为空',
-		validator: (v) => {
-			try {
-				const u = new URL(v);
-				return u.protocol === 'https:' || 'URL 必须使用 HTTPS';
-			} catch {
-				return 'URL 格式无效';
-			}
-		},
+		validator: validateRemoteHttpsUrl,
 		transform: (v) => v.replace(/\/+$/, ''),
 	},
-	bucket: { required: true, type: 'string', message: 'Bucket 不能为空' },
+	bucket: {
+		required: true,
+		type: 'string',
+		message: 'Bucket 不能为空',
+		transform: (v) => v.trim(),
+		validator: (v) => {
+			const trimmed = v.trim();
+			if (!trimmed || trimmed.includes('/') || hasUnsafePathSegment(trimmed)) {
+				return 'Bucket 名称格式无效';
+			}
+			return true;
+		},
+	},
 	region: { required: false, type: 'string', default: 'auto' },
 	accessKeyId: { required: true, type: 'string', message: 'Access Key ID 不能为空' },
 	secretAccessKey: { required: false, type: 'string', default: '' },
@@ -521,6 +670,12 @@ export const s3ConfigSchema = new Schema({
 		required: false,
 		type: 'string',
 		default: '',
+		validator: (v) => {
+			if (hasUnsafePathSegment(v)) {
+				return '前缀不能包含相对路径段或非法字符';
+			}
+			return true;
+		},
 		transform: (v) => {
 			if (!v || !v.trim()) {
 				return '';
@@ -542,6 +697,9 @@ export const cloudDriveConfigSchema = new Schema({
 		message: '目标名称不能为空',
 		transform: (v) => v.trim(),
 		validator: (v) => {
+			if (!v.trim()) {
+				return '目标名称不能为空';
+			}
 			if (v.trim().length > 30) {
 				return `目标名称过长，最多支持30个字符（当前：${v.trim().length}）`;
 			}
@@ -617,10 +775,10 @@ export function validateBase32(secret) {
 	const byteLength = Math.floor((encodedLength * 5) / 8);
 	const bitLength = byteLength * 8;
 
-	if (cleanSecret.length < 8) {
+	if (encodedLength < 8 || byteLength < 1) {
 		return {
 			valid: false,
-			error: `密钥长度过短（${cleanSecret.length}字符），至少需要8字符以确保基本安全性`,
+			error: `密钥长度过短（${encodedLength}字符），至少需要8字符以确保基本安全性`,
 		};
 	}
 
@@ -689,18 +847,22 @@ export function validateSecretData(secretData) {
  */
 export function validateOTPParams({ type = 'TOTP', digits = 6, period = 30, algorithm = 'SHA1', counter = 0 }) {
 	// 驗證OTP型別
-	const validTypes = ['TOTP', 'HOTP'];
+	const validTypes = ['TOTP', 'HOTP', 'STEAM'];
 	const normalizedType = type.toUpperCase();
 
 	if (!validTypes.includes(normalizedType)) {
 		return {
 			valid: false,
-			error: `不支持的OTP类型"${type}"，请选择以下类型之一：TOTP（时间基准）或HOTP（计数器基准）`,
+			error: `不支持的OTP类型"${type}"，请选择以下类型之一：TOTP（时间基准）、HOTP（计数器基准）或STEAM（Steam Guard）`,
 		};
 	}
 
-	// 驗證驗證碼位數
-	if (![6, 8].includes(digits)) {
+	// 驗證驗證碼位數：Steam Guard 固定 5 位字元
+	if (normalizedType === 'STEAM') {
+		if (digits !== 5) {
+			return { valid: false, error: 'Steam 验证码固定为5位字符' };
+		}
+	} else if (![6, 8].includes(digits)) {
 		return {
 			valid: false,
 			error: `验证码位数设置为${digits}位无效，仅支持6位或8位数字验证码`,
@@ -715,6 +877,11 @@ export function validateOTPParams({ type = 'TOTP', digits = 6, period = 30, algo
 		};
 	}
 
+	// Steam Guard 固定 30 秒週期
+	if (normalizedType === 'STEAM' && period !== 30) {
+		return { valid: false, error: 'Steam 验证码的刷新周期固定为30秒' };
+	}
+
 	// 驗證雜湊演算法
 	const validAlgorithms = ['SHA1', 'SHA256', 'SHA512'];
 	const normalizedAlgorithm = algorithm.toUpperCase();
@@ -724,6 +891,11 @@ export function validateOTPParams({ type = 'TOTP', digits = 6, period = 30, algo
 			valid: false,
 			error: `哈希算法"${algorithm}"不受支持，请选择SHA1、SHA256或SHA512算法`,
 		};
+	}
+
+	// Steam Guard 固定使用 SHA1
+	if (normalizedType === 'STEAM' && normalizedAlgorithm !== 'SHA1') {
+		return { valid: false, error: 'Steam 验证码固定使用SHA1算法' };
 	}
 
 	// 驗證HOTP計數器
@@ -824,11 +996,11 @@ export function checkDuplicateSecret(secrets, name, account, secret = '', exclud
  */
 export function hasSameOtpParameters(existing, requested) {
 	const type = String(existing?.type || 'TOTP').toUpperCase();
-	const digits = Number(existing?.digits || 6);
+	const digits = Number(existing?.digits || (type === 'STEAM' ? 5 : 6));
 	const algorithm = String(existing?.algorithm || 'SHA1')
 		.toUpperCase()
 		.replace('-', '');
 	const sameParameters = type === requested.type && digits === requested.digits && algorithm === requested.algorithm;
 
-	return sameParameters && (type !== 'TOTP' || Number(existing?.period || 30) === requested.period);
+	return sameParameters && (type === 'HOTP' || Number(existing?.period || 30) === requested.period);
 }

@@ -291,22 +291,38 @@ async function ensureBackupIndexesInternal(env, options = {}) {
 		return;
 	}
 
-	const existingIndexEntries = await listAllBackupIndexEntries(env);
-	await Promise.all(existingIndexEntries.map((entry) => env.SECRETS_KV.delete(entry.name)));
+	// 強制重建前先清除索引狀態，防止中途失敗時殘留 version=2 導致後續跳過重建
+	if (state) {
+		await runBackupIndexStateMutation(env, async () => {
+			await env.SECRETS_KV.delete(BACKUP_INDEX_STATE_KEY);
+		});
+	}
 
+	const existingIndexEntries = await listAllBackupIndexEntries(env);
 	const backupKeys = await listAllBackupKeys(env);
+	const nextIndexKeys = new Set();
+
 	for (const backupKeyEntry of backupKeys) {
-		await env.SECRETS_KV.put(createBackupIndexKey(backupKeyEntry.name, backupKeyEntry.metadata), '', {
+		const indexKey = createBackupIndexKey(backupKeyEntry.name, backupKeyEntry.metadata);
+		nextIndexKeys.add(indexKey);
+		await env.SECRETS_KV.put(indexKey, '', {
 			metadata: buildBackupIndexMetadata(backupKeyEntry.name, backupKeyEntry.metadata, {
 				size: typeof backupKeyEntry.size === 'number' ? backupKeyEntry.size : undefined,
 			}),
 		});
 	}
 
-	await writeBackupIndexState(env, {
-		version: BACKUP_INDEX_VERSION,
-		indexedAt: new Date().toISOString(),
-		count: backupKeys.length,
+	const staleIndexEntries = existingIndexEntries.filter((entry) => !nextIndexKeys.has(entry.name));
+	if (staleIndexEntries.length > 0) {
+		await Promise.all(staleIndexEntries.map((entry) => env.SECRETS_KV.delete(entry.name)));
+	}
+
+	await runBackupIndexStateMutation(env, async () => {
+		await writeBackupIndexState(env, {
+			version: BACKUP_INDEX_VERSION,
+			indexedAt: new Date().toISOString(),
+			count: backupKeys.length,
+		});
 	});
 }
 

@@ -13,15 +13,607 @@ export function getPreviewImportCode() {
 	return `
     // ========== 預覽匯入 ==========
 
+    let mpoPendingBytes = null;
+    let mpoRequestGeneration = 0;
+    let encryptedJsonPendingData = null;
+    let encryptedJsonRequestGeneration = 0;
+    let encryptedJsonDecryptingGeneration = 0;
+    let decryptedExportDownloadPayload = null;
+
+    function resetMpoPending() {
+      mpoPendingBytes = null;
+      mpoRequestGeneration += 1;
+    }
+
+    function resetEncryptedJsonPending() {
+      encryptedJsonPendingData = null;
+      encryptedJsonRequestGeneration += 1;
+      encryptedJsonDecryptingGeneration = 0;
+      decryptedExportDownloadPayload = null;
+    }
+
+    async function downloadDecryptedExportFile() {
+      if (!decryptedExportDownloadPayload || typeof downloadFile !== 'function') return false;
+      const { content, filename, mimeType } = decryptedExportDownloadPayload;
+      const saved = await downloadFile(content, filename, mimeType);
+      if (saved) {
+        showCenterToast('✅', t('transferDecryptedFileDownloaded', { filename: filename }));
+      }
+      return saved;
+    }
+
+    function parsePlaintextImportText(rawText) {
+      const text = String(rawText || '').replace(/^\\uFEFF/, '').trim();
+      if (!text) {
+        return { lines: [], errorMessage: t('transferNoValidData') };
+      }
+
+      const trimmedLower = text.toLowerCase();
+      const isHtmlFormat = trimmedLower.startsWith('<!doctype html') ||
+                          trimmedLower.startsWith('<html') ||
+                          text.includes('class="otp-entry"') ||
+                          text.includes('Ente Auth');
+      if (isHtmlFormat) {
+        const htmlLines = parseHTMLImport(text);
+        if (htmlLines.length === 0) {
+          return { lines: [], errorMessage: t('transferHTMLNoKeys') };
+        }
+        return { lines: htmlLines };
+      }
+
+      if (text.startsWith('{') || text.startsWith('[')) {
+        let jsonData;
+        try {
+          jsonData = JSON.parse(text);
+        } catch (jsonError) {
+          console.log('JSON解析失败，按OTPAuth URL格式解析:', jsonError.message);
+        }
+
+        if (jsonData) {
+          if (isEncryptedAegisJson(jsonData)) {
+            return { lines: [], errorMessage: t('transferAegisEncryptedUnsupported') };
+          }
+
+          try {
+            const jsonLines = parseJsonImport(jsonData);
+            if (jsonLines.length === 0) {
+              return { lines: [], errorMessage: t('transferNoValidData') };
+            }
+            return { lines: jsonLines };
+          } catch (parseError) {
+            console.error('JSON导入解析失败:', parseError);
+            return { lines: [], errorMessage: parseError.message || t('transferJSONUnknown') };
+          }
+        }
+      }
+
+      const firstLine = text.split('\\n').find(l => l.trim()) || '';
+      const trimmedFirst = firstLine.trim();
+      const lowerFirst = trimmedFirst.toLowerCase();
+      const isCsvFormat = Boolean(trimmedFirst) &&
+        !lowerFirst.startsWith('otpauth://') &&
+        (isKnownCSVHeader(trimmedFirst) ||
+          (lowerFirst.includes('service') && lowerFirst.includes('secret') && trimmedFirst.includes(',')));
+      if (isCsvFormat) {
+        const csvLines = parseCSVImport(text);
+        if (csvLines.length === 0) {
+          return { lines: [], errorMessage: t('transferCSVNoKeys') };
+        }
+        return { lines: csvLines };
+      }
+
+      return { lines: text.split('\\n').filter(line => line.trim()) };
+    }
+
+    function renderParsedImportLines(lines, options = {}) {
+      const previewList = document.getElementById('importPreviewList');
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+
+      previewList.innerHTML = '';
+      importPreviewRenderers = [];
+      importPreviewData = [];
+
+      if (options.decryptedFile) {
+        const banner = document.createElement('div');
+        banner.className = 'dialog-decrypted-banner';
+        const fileInfo = options.decryptedFile;
+        setImportPreviewRenderer(banner, () =>
+          '<span>' + dialogIcon('check') + ' ' + escapeHTML(t('transferDecryptedFileReady', { filename: fileInfo.filename })) + '</span>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="downloadDecryptedExportFile()">' +
+          escapeHTML(t('transferDownloadDecryptedFile')) + '</button>');
+        previewList.appendChild(banner);
+      }
+
+      let validCount = 0;
+      let invalidCount = 0;
+      let skippedCount = 0;
+
+      lines.forEach((line, index) => {
+        const structuredEntry = line !== null && typeof line === 'object';
+        const trimmedLine = structuredEntry ? '' : String(line).trim();
+        if (!structuredEntry && !trimmedLine) return;
+
+        const item = document.createElement('div');
+        item.className = 'import-preview-item';
+
+        try {
+          let { serviceName, account, secret, type, digits, period, algorithm, counter } = structuredEntry ? line : {};
+          if (!structuredEntry) {
+            const lowerTrimmedLine = trimmedLine.toLowerCase();
+            if (!lowerTrimmedLine.startsWith('otpauth://totp/') && !lowerTrimmedLine.startsWith('otpauth://hotp/') && !lowerTrimmedLine.startsWith('otpauth://steam/')) {
+              throw Object.assign(new Error(t('transferInvalidOTPAuth')), { i18nKey: 'transferInvalidOTPAuth' });
+            }
+            const fixedLine = trimmedLine.replace(/&amp%3B/g, '&');
+            const url = new URL(fixedLine);
+            type = url.protocol === 'otpauth:' ? url.hostname.toLowerCase() : 'totp';
+            if (type === 'totp' && String(url.searchParams.get('encoder') || '').trim().toLowerCase() === 'steam') {
+              type = 'steam';
+            }
+            secret = url.searchParams.get('secret');
+            const issuer = url.searchParams.get('issuer') || '';
+            digits = type === 'steam' ? 5 : parseInt(url.searchParams.get('digits')) || 6;
+            algorithm = type === 'steam' ? 'SHA1' : (url.searchParams.get('algorithm') || 'SHA1').toUpperCase();
+            period = type === 'steam' ? 30 : parseInt(url.searchParams.get('period')) || 30;
+            counter = parseInt(url.searchParams.get('counter')) || 0;
+
+            // 檢查 Ente Auth 格式的已刪除標記
+            const codeDisplayParam = url.searchParams.get('codeDisplay');
+            let isDeleted = false;
+            if (codeDisplayParam) {
+              try {
+                const codeDisplay = JSON.parse(decodeURIComponent(codeDisplayParam));
+                isDeleted = codeDisplay.trashed === true;
+              } catch (e) {
+                console.warn('解析 codeDisplay 失败:', e.message);
+              }
+            }
+
+            if (isDeleted) {
+              item.className += ' skipped';
+              setImportPreviewRenderer(item, () =>
+                '<div class="service-name">' + dialogIcon('info') + ' ' + escapeHTML(issuer || t('transferUnknownService')) + '</div>' +
+                '<div class="account-name" data-i18n="transferDeletedSkip">' + escapeHTML(t('transferDeletedSkip')) + '</div>');
+              previewList.appendChild(item);
+              skippedCount++;
+              return;
+            }
+
+            const decodeLabelPart = value => {
+              try { return decodeURIComponent(value); } catch { return value; }
+            };
+            const rawPath = url.pathname.substring(1);
+            serviceName = issuer;
+            account = '';
+
+            if (rawPath.includes(':')) {
+              const rawPathParts = rawPath.split(':').map(decodeLabelPart);
+              serviceName = rawPathParts[0] || issuer;
+              account = rawPathParts.slice(1).join(':');
+            } else {
+              const decodedPath = decodeLabelPart(rawPath);
+              if (issuer && decodedPath === issuer) {
+                serviceName = issuer;
+                account = '';
+              } else {
+                const rawPathParts = decodedPath.split(':');
+                if (rawPathParts.length >= 2) {
+                  serviceName = rawPathParts[0] || issuer;
+                  account = rawPathParts.slice(1).join(':');
+                } else if (rawPathParts.length === 1) {
+                  if (issuer) {
+                    serviceName = issuer;
+                    account = rawPathParts[0];
+                  } else {
+                    serviceName = rawPathParts[0];
+                  }
+                }
+              }
+            }
+          }
+
+          serviceName = String(serviceName || '').trim();
+          const cleanedSecret = secret ? String(secret).replace(/[\\s\\-+]/g, '') : secret;
+
+          if (cleanedSecret && serviceName) {
+            if (validateBase32(cleanedSecret)) {
+              item.className += ' valid';
+
+              const displayInfo = () => formatImportPreviewName(serviceName, type, digits, period, algorithm);
+
+              setImportPreviewRenderer(item, () =>
+                '<div class="service-name">' + dialogIcon('check') + ' ' + escapeHTML(displayInfo()) + '</div>' +
+                '<div class="account-name">' + escapeHTML(account || t('transferNoAccount')) + '</div>');
+
+              importPreviewData.push({
+                serviceName: serviceName,
+                account: account || '',
+                secret: cleanedSecret.toUpperCase(),
+                type: type,
+                digits: digits,
+                period: period,
+                algorithm: algorithm,
+                counter: counter,
+                valid: true,
+                line: index + 1
+              });
+
+              validCount++;
+            } else {
+              throw Object.assign(new Error(t('transferInvalidBase32')), { i18nKey: 'transferInvalidBase32' });
+            }
+          } else {
+            throw Object.assign(new Error(t('transferMissingFields')), { i18nKey: 'transferMissingFields' });
+          }
+        } catch (error) {
+          item.className += ' invalid';
+          setImportPreviewRenderer(item, () =>
+            '<div class="service-name">' + dialogIcon('error') + t('transferLinePrefix') + (index + 1) + escapeHTML(t('transferLineSuffix')) + '</div>' +
+            '<div class="error-msg">' + escapeHTML(error.i18nKey ? t(error.i18nKey) : error.message) + '</div>');
+
+          importPreviewData.push({
+            line: index + 1,
+            error: error.message,
+            valid: false
+          });
+
+          invalidCount++;
+        }
+
+        previewList.appendChild(item);
+      });
+
+      updateImportStats(validCount, invalidCount, skippedCount);
+      previewDiv.style.display = 'block';
+      setTranslatedText(executeBtn, 'transferImport');
+      executeBtn.disabled = validCount === 0;
+      return validCount;
+    }
+
+    function showEncryptedJsonPasswordPrompt(envelope) {
+      const previewList = document.getElementById('importPreviewList');
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+
+      previewList.innerHTML = '';
+      importPreviewRenderers = [];
+      importPreviewData = [];
+
+      const count = Number.isInteger(envelope && envelope.count) && envelope.count > 0 ? envelope.count : 0;
+      const statsDiv = document.createElement('div');
+      statsDiv.className = 'dialog-encrypted-import';
+      statsDiv.innerHTML =
+        '<strong data-i18n="transferEncryptedExportBackup">' + escapeHTML(t('transferEncryptedExportBackup')) + '</strong>' +
+        '<p></p>' +
+        '<div class="dialog-decrypt-controls">' +
+        '<input type="password" id="encryptedJsonPassword" data-i18n-placeholder="transferBackupPasswordPlaceholder" placeholder="' + escapeHTML(t('transferBackupPasswordPlaceholder')) + '" data-i18n-aria-label="transferBackupPassword" aria-label="' + escapeHTML(t('transferBackupPassword')) + '">' +
+        '<button type="button" onclick="decryptAndPreviewEncryptedJson()" class="btn btn-primary" data-i18n="transferDecrypt">' + escapeHTML(t('transferDecrypt')) + '</button>' +
+        '</div>';
+
+      const descEl = statsDiv.querySelector('p');
+      const titleEl = statsDiv.querySelector('strong');
+      const passwordInput = statsDiv.querySelector('#encryptedJsonPassword');
+      const decryptBtn = statsDiv.querySelector('button');
+      const refreshPromptText = () => {
+        if (titleEl) titleEl.textContent = t('transferEncryptedExportBackup');
+        if (descEl) {
+          if (count > 0) {
+            setTranslatedText(descEl, 'transferEncryptedCount', { count: count });
+          } else {
+            setTranslatedText(descEl, 'transferEncryptedExportDetected');
+          }
+        }
+        if (passwordInput) {
+          passwordInput.placeholder = t('transferBackupPasswordPlaceholder');
+          passwordInput.setAttribute('aria-label', t('transferBackupPassword'));
+        }
+        if (decryptBtn) {
+          const isBusy = encryptedJsonDecryptingGeneration !== 0 && encryptedJsonDecryptingGeneration === encryptedJsonRequestGeneration;
+          setTranslatedText(decryptBtn, isBusy ? 'transferDecrypting' : 'transferDecrypt');
+        }
+      };
+      importPreviewRenderers.push(refreshPromptText);
+      refreshPromptText();
+
+      if (passwordInput) {
+        passwordInput.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            decryptAndPreviewEncryptedJson();
+          }
+        });
+      }
+
+      previewList.appendChild(statsDiv);
+      previewDiv.style.display = 'block';
+      executeBtn.disabled = true;
+      setTranslatedText(executeBtn, 'transferDecryptFirst');
+      updateImportStats(0, 0, 0);
+    }
+
+    async function decryptAndPreviewEncryptedJson() {
+      if (!encryptedJsonPendingData) return;
+      if (encryptedJsonDecryptingGeneration !== 0 && encryptedJsonDecryptingGeneration === encryptedJsonRequestGeneration) {
+        return;
+      }
+
+      const input = document.getElementById('encryptedJsonPassword');
+      const password = input ? input.value : '';
+      if (!password) {
+        showCenterToast('❌', t('transferDecryptPassword'));
+        return;
+      }
+
+      const envelope = encryptedJsonPendingData;
+      const generation = ++encryptedJsonRequestGeneration;
+      encryptedJsonDecryptingGeneration = generation;
+      const decryptButton = document.querySelector('#importPreviewList .dialog-decrypt-controls button');
+      if (input) input.disabled = true;
+      if (decryptButton) decryptButton.disabled = true;
+      setTranslatedText(decryptButton, 'transferDecrypting');
+
+      try {
+        const decrypted = await decryptEncryptedAppExport(envelope, password);
+        if (generation !== encryptedJsonRequestGeneration) return;
+
+        let parsedLines;
+        if (decrypted.jsonPayload) {
+          parsedLines = parseAppJSON(decrypted.jsonPayload);
+        } else {
+          const parsed = parsePlaintextImportText(decrypted.text);
+          if (parsed.errorMessage) {
+            showCenterToast('❌', parsed.errorMessage);
+            return;
+          }
+          parsedLines = parsed.lines;
+        }
+
+        if (!parsedLines || parsedLines.length === 0) {
+          showCenterToast('⚠️', t('transferDecryptedNoKeys'));
+          return;
+        }
+
+        encryptedJsonPendingData = null;
+        if (input) input.value = '';
+        decryptedExportDownloadPayload = {
+          content: decrypted.text,
+          filename: decrypted.payloadFilename,
+          mimeType: decrypted.payloadMimeType,
+          payloadFormat: decrypted.payloadFormat
+        };
+
+        const validCount = renderParsedImportLines(parsedLines, {
+          decryptedFile: decryptedExportDownloadPayload
+        });
+        if (validCount > 0) {
+          showCenterToast('✅', t('transferDecrypted', { count: validCount }));
+        } else {
+          showCenterToast('❌', t('transferDecryptedNoKeys'));
+        }
+      } catch (error) {
+        if (generation !== encryptedJsonRequestGeneration) return;
+        console.error('加密备份解密失败:', error);
+        if (error && error.name === 'OperationError') {
+          showCenterToast('❌', t('transferWrongPassword'));
+        } else {
+          const detail = error && error.message ? error.message : t('transferUnknownError');
+          showCenterToast('❌', t('transferDecryptFailed') + detail);
+        }
+      } finally {
+        if (generation === encryptedJsonRequestGeneration) {
+          encryptedJsonDecryptingGeneration = 0;
+          if (input && input.isConnected) input.disabled = false;
+          if (decryptButton && decryptButton.isConnected) {
+            decryptButton.disabled = false;
+            setTranslatedText(decryptButton, 'transferDecrypt');
+          }
+        }
+      }
+    }
+
+    /**
+     * 渲染 Watt Toolkit .mpo 解密後的金鑰列表
+     * @param {Array<Object>} entries - parseMpoBackup 返回的條目
+     */
+    function renderMpoEntries(entries) {
+      const previewList = document.getElementById('importPreviewList');
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+
+      previewList.innerHTML = '';
+      importPreviewRenderers = [];
+      importPreviewData = [];
+
+      let validCount = 0;
+      let invalidCount = 0;
+
+      entries.forEach((entry, index) => {
+        const cleanedSecret = entry.secret ? String(entry.secret).replace(/[\\s\\-+]/g, '').toUpperCase() : '';
+        const item = document.createElement('div');
+
+        if (cleanedSecret && validateBase32(cleanedSecret)) {
+          item.className = 'import-preview-item valid';
+
+          setImportPreviewRenderer(item, () =>
+            '<div class="service-name">' + dialogIcon('check') + ' ' +
+            escapeHTML(formatImportPreviewName(entry.serviceName, entry.type, entry.digits)) + '</div>' +
+            '<div class="account-name">' + escapeHTML(entry.account || t('transferNoAccount')) + '</div>');
+
+          importPreviewData.push({
+            serviceName: entry.serviceName,
+            account: entry.account || '',
+            secret: cleanedSecret,
+            type: entry.type || 'steam',
+            digits: entry.digits || 5,
+            period: entry.period || 30,
+            algorithm: entry.algorithm || 'SHA1',
+            counter: 0,
+            valid: true,
+            line: index + 1
+          });
+          validCount++;
+        } else {
+          item.className = 'import-preview-item invalid';
+          setImportPreviewRenderer(item, () =>
+            '<div class="service-name">' + dialogIcon('error') + t('transferLinePrefix') + (index + 1) + escapeHTML(t('transferLineSuffix')) + '</div>' +
+            '<div class="error-msg">' + escapeHTML(t('transferInvalidBase32')) + '</div>');
+
+          importPreviewData.push({
+            line: index + 1,
+            error: t('transferInvalidBase32'),
+            valid: false
+          });
+          invalidCount++;
+        }
+
+        previewList.appendChild(item);
+      });
+
+      updateImportStats(validCount, invalidCount, 0);
+      previewDiv.style.display = 'block';
+      executeBtn.disabled = validCount === 0;
+      setTranslatedText(executeBtn, 'transferImport');
+      return validCount;
+    }
+
+    /**
+     * 選中 .mpo 檔案後顯示密碼輸入框
+     * @param {Uint8Array} bytes - 檔案二進位制內容
+     */
+    function showMpoPasswordPrompt() {
+      const previewList = document.getElementById('importPreviewList');
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+
+      previewList.innerHTML = '';
+      importPreviewRenderers = [];
+
+      const statsDiv = document.createElement('div');
+      statsDiv.className = 'dialog-encrypted-import';
+      statsDiv.innerHTML =
+        '<strong>Watt Toolkit (.mpo)</strong>' +
+        '<p>' + escapeHTML(t('transferMpoDetected')) + '</p>' +
+        '<div class="dialog-decrypt-controls">' +
+        '<input type="password" id="mpoPassword" data-i18n-placeholder="transferBackupPasswordPlaceholder" placeholder="' + escapeHTML(t('transferBackupPasswordPlaceholder')) + '" data-i18n-aria-label="transferBackupPassword" aria-label="' + escapeHTML(t('transferBackupPassword')) + '">' +
+        '<button type="button" onclick="decryptAndPreviewMpo()" class="btn btn-primary" data-i18n="transferDecrypt">' + escapeHTML(t('transferDecrypt')) + '</button>' +
+        '</div>';
+
+      previewList.appendChild(statsDiv);
+      previewDiv.style.display = 'block';
+      executeBtn.disabled = true;
+      setTranslatedText(executeBtn, 'transferDecryptFirst');
+      updateImportStats(0, 0, 0);
+    }
+
+    function showMpoError(error) {
+      console.error('解析 .mpo 备份失败:', error);
+      if (error && (error.code === 'MPO_LOCAL_PROTECTED' || error.code === 'MPO_UNPROTECTED')) {
+        showCenterToast('❌', t('transferDecryptFailed') + t('transferMpoLocalProtected'));
+        return;
+      }
+      if (error && error.name === 'OperationError') {
+        showCenterToast('❌', t('transferWrongPassword'));
+        return;
+      }
+      const detail = error && error.message ? error.message : t('transferUnknownError');
+      showCenterToast('❌', t('transferDecryptFailed') + detail);
+    }
+
+    /**
+     * 選中 .mpo 檔案後直接嘗試解析；舊版無密碼匯出可直接預覽，加密匯出再詢問密碼
+     * @param {Uint8Array} bytes - 檔案二進位制內容
+     */
+    async function previewMpoBackup(bytes) {
+      const previewList = document.getElementById('importPreviewList');
+      const previewDiv = document.getElementById('importPreview');
+      const generation = ++mpoRequestGeneration;
+
+      resetImportRetryState();
+      resetImportProgress();
+      resetEncryptedJsonPending();
+      previewList.innerHTML = '';
+      importPreviewRenderers = [];
+      importPreviewData = [];
+      mpoPendingBytes = bytes;
+      document.getElementById('importText').value = '';
+
+      try {
+        const entries = await parseMpoBackup(bytes, '');
+        if (generation !== mpoRequestGeneration) return;
+        if (!entries.length) {
+          previewDiv.style.display = 'block';
+          showCenterToast('❌', t('transferDecryptedNoKeys'));
+          return;
+        }
+        const validCount = renderMpoEntries(entries);
+        if (validCount > 0) {
+          showCenterToast('✅', t('transferDecrypted', { count: validCount }));
+        } else {
+          showCenterToast('❌', t('transferDecryptedNoKeys'));
+        }
+      } catch (error) {
+        if (generation !== mpoRequestGeneration) return;
+        if (error && error.code === 'MPO_PASSWORD_REQUIRED') {
+          showMpoPasswordPrompt();
+          return;
+        }
+        showMpoError(error);
+      }
+    }
+
+    /**
+     * 使用使用者輸入的密碼解密並預覽 .mpo 備份
+     */
+    async function decryptAndPreviewMpo() {
+      if (!mpoPendingBytes) return;
+
+      const input = document.getElementById('mpoPassword');
+      const password = input ? input.value : '';
+      if (!password) {
+        showCenterToast('❌', t('transferDecryptPassword'));
+        return;
+      }
+
+      const bytes = mpoPendingBytes;
+      const generation = ++mpoRequestGeneration;
+      const decryptButton = document.querySelector('#importPreviewList .dialog-decrypt-controls button');
+      if (decryptButton) decryptButton.disabled = true;
+      setTranslatedText(decryptButton, 'transferDecrypting');
+
+      try {
+        const entries = await parseMpoBackup(bytes, password);
+        if (generation !== mpoRequestGeneration) return;
+        if (!entries.length) {
+          showCenterToast('❌', t('transferDecryptedNoKeys'));
+          return;
+        }
+        const validCount = renderMpoEntries(entries);
+        if (validCount > 0) {
+          showCenterToast('✅', t('transferDecrypted', { count: validCount }));
+        } else {
+          showCenterToast('❌', t('transferDecryptedNoKeys'));
+        }
+      } catch (error) {
+        if (generation !== mpoRequestGeneration) return;
+        showMpoError(error);
+      } finally {
+        if (generation === mpoRequestGeneration && decryptButton && decryptButton.isConnected) {
+          decryptButton.disabled = false;
+          setTranslatedText(decryptButton, 'transferDecrypt');
+        }
+      }
+    }
+
     // 預覽匯入
     function previewImport() {
+      resetMpoPending();
+      resetEncryptedJsonPending();
       const text = document.getElementById('importText').value.trim();
       if (!text) {
         showCenterToast('❌', t('transferImportRequired'));
         return;
       }
 
-      let lines = text.split('\\n').filter(line => line.trim());
       const previewList = document.getElementById('importPreviewList');
       const previewDiv = document.getElementById('importPreview');
       const executeBtn = document.getElementById('executeImportBtn');
@@ -35,8 +627,6 @@ export function getPreviewImportCode() {
       resetImportProgress();
 
       let validCount = 0;
-      let invalidCount = 0;
-      let skippedCount = 0;
 
       // 檢測 FreeOTP 加密備份格式
       const freeotpData = parseFreeOTPBackup(text);
@@ -108,176 +698,35 @@ export function getPreviewImportCode() {
         return;
       }
 
-      // 檢測並解析HTML格式
-      const trimmedText = text.trim().toLowerCase();
-      const isHtmlFormat = trimmedText.startsWith('<!doctype html') ||
-                          trimmedText.startsWith('<html') ||
-                          text.includes('class="otp-entry"') ||
-                          text.includes('Ente Auth');
-      if (isHtmlFormat) {
-        const htmlLines = parseHTMLImport(text);
-        if (htmlLines.length === 0) {
-          showCenterToast('❌', t('transferHTMLNoKeys'));
-          return;
-        }
-        lines = htmlLines;
-      }
-      // 檢測並解析JSON格式
-      else if (text.trim().startsWith('{') || text.trim().startsWith('[')) {
-        let jsonData;
-
+      // 優先檢測 2FA 全格式加密匯出信封（先剝離 UTF-8 BOM，無論原副檔名是 .txt/.csv/.html/.json/.2fas/.authpro）
+      const envelopeProbe = text.replace(/^\\uFEFF/, '').trim();
+      if (envelopeProbe.startsWith('{')) {
         try {
-          jsonData = JSON.parse(text);
-        } catch (jsonError) {
-          console.log('JSON解析失败，按OTPAuth URL格式解析:', jsonError.message);
-        }
-
-        if (jsonData) {
-          try {
-          lines = parseJsonImport(jsonData);
-          if (lines.length === 0) {
-            showCenterToast('❌', t('transferNoValidData'));
-            return;
-          }
-          } catch (parseError) {
-            console.error('JSON导入解析失败:', parseError);
-            showCenterToast('❌', parseError.message || t('transferJSONUnknown'));
-            return;
-          }
-        }
-      }
-      // 檢測並解析CSV格式
-      else if (isKnownCSVHeader(text.split('\\n')[0]) ||
-               (text.toLowerCase().includes('service') && text.toLowerCase().includes('secret') && text.includes(','))) {
-        const csvLines = parseCSVImport(text);
-        if (csvLines.length === 0) {
-          showCenterToast('❌', t('transferCSVNoKeys'));
-          return;
-        }
-        lines = csvLines;
-      }
-
-      lines.forEach((line, index) => {
-        const structuredEntry = line !== null && typeof line === 'object';
-        const trimmedLine = structuredEntry ? '' : line.trim();
-        if (!structuredEntry && !trimmedLine) return;
-
-        const item = document.createElement('div');
-        item.className = 'import-preview-item';
-
-        try {
-          let { serviceName, account, secret, type, digits, period, algorithm, counter } = structuredEntry ? line : {};
-          if (!structuredEntry) {
-            if (!trimmedLine.startsWith('otpauth://totp/') && !trimmedLine.startsWith('otpauth://hotp/')) {
-              throw Object.assign(new Error(t('transferInvalidOTPAuth')), { i18nKey: 'transferInvalidOTPAuth' });
-            }
-            const fixedLine = trimmedLine.replace(/&amp%3B/g, '&');
-            const url = new URL(fixedLine);
-            type = url.protocol === 'otpauth:' ? url.hostname : 'totp';
-            secret = url.searchParams.get('secret');
-            const issuer = url.searchParams.get('issuer') || '';
-            digits = parseInt(url.searchParams.get('digits')) || 6;
-            algorithm = (url.searchParams.get('algorithm') || 'SHA1').toUpperCase();
-            period = parseInt(url.searchParams.get('period')) || 30;
-            counter = parseInt(url.searchParams.get('counter')) || 0;
-
-            // 檢查 Ente Auth 格式的已刪除標記
-            const codeDisplayParam = url.searchParams.get('codeDisplay');
-            let isDeleted = false;
-            if (codeDisplayParam) {
-              try {
-                const codeDisplay = JSON.parse(decodeURIComponent(codeDisplayParam));
-                isDeleted = codeDisplay.trashed === true;
-              } catch (e) {
-                console.warn('解析 codeDisplay 失败:', e.message);
-              }
-            }
-
-            if (isDeleted) {
-              item.className += ' skipped';
-              setImportPreviewRenderer(item, () =>
-                '<div class="service-name">' + dialogIcon('info') + ' ' + escapeHTML(issuer || t('transferUnknownService')) + '</div>' +
-                '<div class="account-name" data-i18n="transferDeletedSkip">' + escapeHTML(t('transferDeletedSkip')) + '</div>');
-              previewList.appendChild(item);
-              skippedCount++;
+          const maybeEnvelope = JSON.parse(envelopeProbe);
+          if (isEncryptedAppExport(maybeEnvelope)) {
+            try {
+              validateEncryptedAppExportEnvelope(maybeEnvelope);
+            } catch (envelopeError) {
+              console.error('加密导出头部校验失败:', envelopeError);
+              showCenterToast('❌', envelopeError.message || t('transferEncryptedExportInvalid'));
               return;
             }
-
-            const pathParts = decodeURIComponent(url.pathname.substring(1)).split(':');
-            serviceName = issuer;
-            account = '';
-
-            if (pathParts.length >= 2) {
-              serviceName = pathParts[0] || issuer;
-              account = pathParts.slice(1).join(':');
-            } else if (pathParts.length === 1) {
-              if (issuer) {
-                serviceName = issuer;
-                account = pathParts[0];
-              } else {
-                serviceName = pathParts[0];
-              }
-            }
+            encryptedJsonPendingData = maybeEnvelope;
+            showEncryptedJsonPasswordPrompt(maybeEnvelope);
+            return;
           }
-
-          // Match the server's required-name validation before enabling import.
-          serviceName = serviceName.trim();
-
-          // 清理金鑰中的空格和分隔符
-          const cleanedSecret = secret ? secret.replace(/[\\s\\-+]/g, '') : secret;
-
-          if (cleanedSecret && serviceName) {
-            if (validateBase32(cleanedSecret)) {
-              item.className += ' valid';
-
-              const displayInfo = () => formatImportPreviewName(serviceName, type, digits, period, algorithm);
-
-              setImportPreviewRenderer(item, () =>
-                '<div class="service-name">' + dialogIcon('check') + ' ' + escapeHTML(displayInfo()) + '</div>' +
-                '<div class="account-name">' + escapeHTML(account || t('transferNoAccount')) + '</div>');
-
-              importPreviewData.push({
-                serviceName: serviceName,
-                account: account,
-                secret: cleanedSecret.toUpperCase(),
-                type: type,
-                digits: digits,
-                period: period,
-                algorithm: algorithm,
-                counter: counter,
-                valid: true,
-                line: index + 1
-              });
-
-              validCount++;
-            } else {
-              throw Object.assign(new Error(t('transferInvalidBase32')), { i18nKey: 'transferInvalidBase32' });
-            }
-          } else {
-            throw Object.assign(new Error(t('transferMissingFields')), { i18nKey: 'transferMissingFields' });
-          }
-        } catch (error) {
-          item.className += ' invalid';
-          setImportPreviewRenderer(item, () =>
-            '<div class="service-name">' + dialogIcon('error') + t('transferLinePrefix') + (index + 1) + escapeHTML(t('transferLineSuffix')) + '</div>' +
-            '<div class="error-msg">' + escapeHTML(error.i18nKey ? t(error.i18nKey) : error.message) + '</div>');
-
-          importPreviewData.push({
-            line: index + 1,
-            error: error.message,
-            valid: false
-          });
-
-          invalidCount++;
+        } catch {
+          // 非 JSON，繼續走後續格式識別
         }
+      }
 
-        previewList.appendChild(item);
-      });
+      const parsed = parsePlaintextImportText(text);
+      if (parsed.errorMessage) {
+        showCenterToast('❌', parsed.errorMessage);
+        return;
+      }
 
-      updateImportStats(validCount, invalidCount, skippedCount);
-      previewDiv.style.display = 'block';
-      setTranslatedText(executeBtn, 'transferImport');
-      executeBtn.disabled = validCount === 0;
+      renderParsedImportLines(parsed.lines);
     }
 `;
 }
@@ -295,12 +744,13 @@ export function getExecuteImportCode() {
     const BULK_IMPORT_CHUNK_SIZE = ${LIMITS.BULK_IMPORT_CHUNK_SIZE};
 
     function buildBatchImportPayload(item) {
+      const normalizedType = String(item.type || 'totp').toLowerCase();
       return {
         name: item.serviceName,
         account: item.account || '',
         secret: item.secret,
         type: item.type || 'totp',
-        digits: item.digits || 6,
+        digits: item.digits || (normalizedType === 'steam' ? 5 : 6),
         period: item.period || 30,
         algorithm: item.algorithm || 'SHA1',
         counter: item.counter || 0
@@ -447,6 +897,12 @@ export function getExecuteImportCode() {
         });
       } catch (error) {
         console.error('导入过程出错:', error);
+        if (error && error.authExpired) {
+          executeBtn.disabled = false;
+          setTranslatedText(executeBtn, isRetryingPendingItems ? 'transferContinueImport' : 'transferImport');
+          hideImportModal();
+          return;
+        }
         await loadSecrets();
         const partialSuccessCount = typeof error?.partialSuccessCount === 'number' ? error.partialSuccessCount : 0;
         const partialFailCount = typeof error?.partialFailCount === 'number' ? error.partialFailCount : 0;
@@ -545,11 +1001,28 @@ export function getExecuteImportCode() {
       let processedItems = 0;
       const chunks = splitBatchImportItems(items, BULK_IMPORT_CHUNK_SIZE);
       const chunkCount = chunks.length;
+      const sessionGeneration = typeof secretSessionGeneration === 'number' ? secretSessionGeneration : null;
+      const isSessionStale = function() {
+        return sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration);
+      };
 
       for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
         const chunk = chunks[chunkIndex];
         const startIndex = chunkIndex * BULK_IMPORT_CHUNK_SIZE;
         const currentChunkNumber = chunkIndex + 1;
+
+        if (isSessionStale()) {
+          throw createChunkImportError(t('loginExpired'), {
+            partialSuccessCount: successCount,
+            partialFailCount: failCount,
+            partialQueuedCount: queuedCount,
+            processedItems: processedItems,
+            results: results.slice(),
+            chunkIndex: currentChunkNumber,
+            chunkCount: chunkCount,
+            authExpired: true
+          });
+        }
 
         reportImportProgress(onProgress, {
           titleKey: 'transferBulkImporting',
@@ -579,8 +1052,34 @@ export function getExecuteImportCode() {
             })
           });
 
+          if (isSessionStale()) {
+            throw createChunkImportError(t('loginExpired'), {
+              partialSuccessCount: successCount,
+              partialFailCount: failCount,
+              partialQueuedCount: queuedCount,
+              processedItems: processedItems,
+              results: results.slice(),
+              chunkIndex: currentChunkNumber,
+              chunkCount: chunkCount,
+              authExpired: true
+            });
+          }
+
           if (response.ok) {
             const result = await response.json();
+
+            if (isSessionStale()) {
+              throw createChunkImportError(t('loginExpired'), {
+                partialSuccessCount: successCount,
+                partialFailCount: failCount,
+                partialQueuedCount: queuedCount,
+                processedItems: processedItems,
+                results: results.slice(),
+                chunkIndex: currentChunkNumber,
+                chunkCount: chunkCount,
+                authExpired: true
+              });
+            }
 
             // 離線時 Service Worker 只把這一片放進本機佇列（202），聯網後才真正匯入
             if (result && result.queued && result.offline) {
@@ -621,6 +1120,28 @@ export function getExecuteImportCode() {
 
           // 所有非 2xx 響應和網路異常走同一處錯誤出口，
           // 由 catch 統一附加 partial 進度後設資料，避免在多處重複組裝同樣的 meta
+          if (response.status === 401 || response.status === 403) {
+            if (typeof handleUnauthorized === 'function') {
+              if (sessionGeneration !== null) {
+                handleUnauthorized(sessionGeneration);
+              } else {
+                handleUnauthorized();
+              }
+            }
+            throw createChunkImportError(
+              t('transferBatchFailed', { index: currentChunkNumber, count: chunkCount, error: await readBatchImportErrorMessage(response) }),
+              {
+                partialSuccessCount: successCount,
+                partialFailCount: failCount,
+                partialQueuedCount: queuedCount,
+                processedItems: processedItems,
+                results: results.slice(),
+                chunkIndex: currentChunkNumber,
+                chunkCount: chunkCount,
+                authExpired: true
+              }
+            );
+          }
           let errorMessage;
           if (response.status === 429) {
             errorMessage = t('transferRateLimited');
@@ -632,6 +1153,9 @@ export function getExecuteImportCode() {
           throw new Error(errorMessage);
 
         } catch (error) {
+          if (error && error.authExpired) {
+            throw error;
+          }
           throw createChunkImportError(
             (error && error.message) || (t('transferBatchRequestError', { index: currentChunkNumber, count: chunkCount })),
             {

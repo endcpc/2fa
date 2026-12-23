@@ -17,9 +17,13 @@ export function useBuiltRuntime(configText, relativeMain) {
 export function injectWorkerVersion(configText, version) {
 	// 必須帶 g：頂層 [vars] 和各 [env.X.vars] 都有獨立的 SW_VERSION，
 	// 只替換首個會讓 env 部署的 Service Worker 快取版本停在舊值，使用者拿不到更新
-	const updated = configText.replace(/^(\s*SW_VERSION\s*=\s*)"[^"]*"(\s*)$/gm, `$1"${version}"$2`);
+	let matched = false;
+	const updated = configText.replace(/^(\s*SW_VERSION\s*=\s*)(?:"[^"]*"|'[^']*')([ \t]*(?:#[^\r\n]*)?)$/gm, (_full, prefix, suffix) => {
+		matched = true;
+		return `${prefix}"${version}"${suffix}`;
+	});
 
-	if (updated === configText) {
+	if (!matched) {
 		throw new Error('在 wrangler.toml 中未找到 SW_VERSION 配置');
 	}
 

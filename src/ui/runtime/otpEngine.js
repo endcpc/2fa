@@ -1,5 +1,19 @@
 /** The existing OTP algorithm, shared by browser and no-DOM hosts. */
 export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = () => Date.now(), diagnostics = console }) {
+	const STEAM_ALPHABET = '23456789BCDFGHJKMNPQRTVWXY';
+	const STEAM_DIGITS = 5;
+
+	// Steam Guard 使用 RFC 4226 動態截斷結果，再對映到 5 位字元表
+	function encodeSteamCode(binary) {
+		let value = binary;
+		let code = '';
+		for (let i = 0; i < STEAM_DIGITS; i++) {
+			code += STEAM_ALPHABET[value % STEAM_ALPHABET.length];
+			value = Math.floor(value / STEAM_ALPHABET.length);
+		}
+		return code;
+	}
+
 	class OTPCalculator {
 		constructor() {
 			this.cache = new Map(); // 快取計算結果
@@ -62,17 +76,26 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 		// 檢查快取
 		getCachedResult(cacheKey) {
 			const cached = this.cache.get(cacheKey);
-			if (cached && cacheNow() - cached.timestamp < this.cacheTimeout) {
-				return cached.value;
+			if (cached) {
+				if (cacheNow() - cached.timestamp < this.cacheTimeout) {
+					return cached.value;
+				}
+				this.cache.delete(cacheKey);
 			}
 			return null;
 		}
 
 		// 設定快取
 		setCachedResult(cacheKey, value) {
+			const now = cacheNow();
+			for (const [key, entry] of this.cache) {
+				if (now - entry.timestamp >= this.cacheTimeout) {
+					this.cache.delete(key);
+				}
+			}
 			this.cache.set(cacheKey, {
 				value,
-				timestamp: cacheNow(),
+				timestamp: now,
 			});
 		}
 
@@ -82,9 +105,11 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 
 		// 計算當前OTP
 		async calculateCurrentOTP(secret) {
+			const isSteam = String(secret.type || 'TOTP').toUpperCase() === 'STEAM';
 			const options = {
-				digits: secret.digits || 6,
-				algorithm: secret.algorithm || 'SHA1',
+				digits: isSteam ? STEAM_DIGITS : secret.digits || 6,
+				algorithm: isSteam ? 'SHA1' : secret.algorithm || 'SHA1',
+				type: isSteam ? 'STEAM' : String(secret.type || 'TOTP').toUpperCase(),
 			};
 
 			try {
@@ -107,9 +132,11 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 
 		// 計算下一個OTP
 		async calculateNextOTP(secret) {
+			const isSteam = String(secret.type || 'TOTP').toUpperCase() === 'STEAM';
 			const options = {
-				digits: secret.digits || 6,
-				algorithm: secret.algorithm || 'SHA1',
+				digits: isSteam ? STEAM_DIGITS : secret.digits || 6,
+				algorithm: isSteam ? 'SHA1' : secret.algorithm || 'SHA1',
+				type: isSteam ? 'STEAM' : String(secret.type || 'TOTP').toUpperCase(),
 			};
 
 			try {
@@ -164,6 +191,9 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 							((hmac[offset + 1] & 0xff) << 16) |
 							((hmac[offset + 2] & 0xff) << 8) |
 							(hmac[offset + 3] & 0xff);
+						if (String(options.type || '').toUpperCase() === 'STEAM') {
+							return encodeSteamCode(binary);
+						}
 						const modulus = Math.pow(10, options.digits || 6);
 						const otp = binary % modulus;
 						return otp.toString().padStart(options.digits || 6, '0');
@@ -178,11 +208,17 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 			}
 		}
 
-		// 備用TOTP生成函式（純JavaScript實現）
+		// 備用TOTP產生函式（純JavaScript實現，僅支援SHA1）
 		generateTOTPFallback(secret, counter, options = {}) {
 			try {
 				const digits = options.digits || 6;
-				const algorithm = options.algorithm || 'SHA1';
+				const algorithm = String(options.algorithm || 'SHA1')
+					.toUpperCase()
+					.replace(/-/g, '');
+				if (algorithm !== 'SHA1') {
+					diagnostics.warn('Fallback TOTP only supports SHA1; refusing to compute mismatched algorithm:', algorithm);
+					return '-'.repeat(digits);
+				}
 
 				// 使用純JavaScript的HMAC實現
 				const key = this.base32Decode(secret);
@@ -193,6 +229,9 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 				const offset = hmac[hmac.length - 1] & 0x0f;
 				const binary =
 					((hmac[offset] & 0x7f) << 24) | ((hmac[offset + 1] & 0xff) << 16) | ((hmac[offset + 2] & 0xff) << 8) | (hmac[offset + 3] & 0xff);
+				if (String(options.type || '').toUpperCase() === 'STEAM') {
+					return encodeSteamCode(binary);
+				}
 				const modulus = Math.pow(10, digits);
 				const otp = binary % modulus;
 				return otp.toString().padStart(digits, '0');
@@ -210,8 +249,8 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 			const keyArray = new Uint8Array(blockSize);
 
 			if (keyBytes.length > blockSize) {
-				// 簡化處理：直接截斷
-				keyArray.set(keyBytes.slice(0, blockSize));
+				// RFC 2104: 超過塊長度的金鑰必須先做雜湊，再右側補零
+				keyArray.set(this.simpleSHA1(keyBytes));
 			} else {
 				keyArray.set(keyBytes);
 			}
@@ -396,7 +435,12 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 	const generation = () => clock.getGeneration();
 	const monotonicNow = () => clock.monotonicNow();
 	const windowFor = (period) => Math.floor(clock.now() / (period * 1000));
-	const isToken = (value, digits) => typeof value === 'string' && value.length === digits && /^[0-9]+$/.test(value);
+	const isToken = (value, digits, kind) => {
+		if (typeof value !== 'string' || value.length !== digits) {
+			return false;
+		}
+		return String(kind || '').toUpperCase() === 'STEAM' ? /^[2-9BCDFGHJKMNPQRTVWXY]+$/.test(value) : /^[0-9]+$/.test(value);
+	};
 	function contextFor(id) {
 		const source = accounts.getRecord(id);
 		if (!source || disposed) {
@@ -416,7 +460,7 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 			accountGeneration: accounts.getAccountGeneration(record.id),
 			kind,
 			period,
-			digits: Number(record.digits) || 6,
+			digits: Number(record.digits) || (kind === 'STEAM' ? 5 : 6),
 			counter: kind === 'HOTP' ? (record.counter === undefined ? 0 : record.counter) : null,
 			namespace: kind === 'HOTP' ? record.hotpCounterNamespace || null : null,
 			window: kind === 'HOTP' ? null : windowFor(period),
@@ -550,7 +594,7 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 		}
 		const beforeEntry = committed.get(key(id));
 		const before = beforeEntry?.record || null;
-		if (!isToken(candidate.current, context.digits) || !isToken(candidate.next, context.digits)) {
+		if (!isToken(candidate.current, context.digits, context.kind) || !isToken(candidate.next, context.digits, context.kind)) {
 			committed.delete(key(id));
 			changes.push({ id, before, after: null, digits: context.digits, error: 'calculation-failed' });
 			return result('failed', id, 'calculation-failed');
@@ -728,6 +772,9 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 				cancel(request, 'account-changed');
 			}
 		}
+		if (changes.length > 0 || accounts.getState().blocked) {
+			calculator.clearCache();
+		}
 		notify(changes, change.reason || 'accounts-changed');
 		if (!demandedIds().length) {
 			if (timer !== null) {
@@ -875,6 +922,7 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 		requests.clear();
 		committed.clear();
 		retries.clear();
+		calculator.clearCache();
 		listeners.clear();
 	}
 	return Object.freeze({

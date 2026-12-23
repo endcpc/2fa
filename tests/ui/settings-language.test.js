@@ -241,6 +241,41 @@ describe('settings and installation language behavior', () => {
 		expect(document.getElementById('appReleaseNotice').hidden).toBe(true);
 	});
 
+	it('links to the project from About and the footer in the active language', () => {
+		const h = harness();
+		const links = [...document.querySelectorAll('[data-i18n="pageGitHubStar"]')].map((label) => label.closest('a'));
+		expect(links).toHaveLength(2);
+		expect(links[0].closest('.settings-about-links')).toBeTruthy();
+		expect(links[1].closest('.footer-links')).toBeTruthy();
+		for (const link of links) {
+			expect(link.getAttribute('href')).toBe('https://github.com/wuzf/2fa');
+			expect(link.getAttribute('rel')).toContain('noopener');
+			expect(link.getAttribute('rel')).toContain('noreferrer');
+		}
+		for (const [language, labels] of Object.entries(LOCALES)) {
+			h.api.setLanguage(language);
+			expect(labels.pageGitHubStar).toContain('GitHub');
+			expect(links.map((link) => link.textContent.trim())).toEqual([labels.pageGitHubStar, labels.pageGitHubStar]);
+		}
+	});
+
+	it('opens the README of the active language (正體中文 is the root README)', () => {
+		const h = harness();
+		const links = () => [...document.querySelectorAll('a[data-i18n="pageDocumentation"]')].map((link) => link.getAttribute('href'));
+		h.api.setLanguage('zh-TW');
+		const root = 'https://github.com/endcpc/2fa/blob/main/README.md';
+		expect(links()).toEqual([root, root]);
+		expect(h.api.getAppAboutState().links.documentation).toBe(root);
+		h.api.setLanguage('en');
+		const english = 'https://github.com/endcpc/2fa/blob/main/docs/en/README.md';
+		expect(links()).toEqual([english, english]);
+		expect(h.api.getAppAboutState().links.documentation).toBe(english);
+		h.api.setLanguage('ja');
+		const readme = 'https://github.com/endcpc/2fa/blob/main/docs/ja/README.md';
+		expect(links()).toEqual([readme, readme]);
+		expect(h.api.getAppAboutState().links.documentation).toBe(readme);
+	});
+
 	it('reports an up-to-date version once the check has run', async () => {
 		const h = harness();
 		h.storage.set('2fa-version-check', JSON.stringify({ latest: 'v0.0.1', checkedAt: Date.now() }));

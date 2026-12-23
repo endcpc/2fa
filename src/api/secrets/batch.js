@@ -6,6 +6,8 @@
  */
 
 import { saveSecretsToKV, getAllSecrets } from './shared.js';
+import { triggerBackup } from '../../utils/backup.js';
+import { getPendingDataHash } from '../../utils/data-hash.js';
 import { getLogger } from '../../utils/logger.js';
 import { validateRequest, batchImportSchema, addSecretSchema, checkDuplicateSecret } from '../../utils/validation.js';
 import { createJsonResponse, createErrorResponse } from '../../utils/response.js';
@@ -143,7 +145,26 @@ export async function handleBatchAddSecrets(request, env, ctx) {
 		//   - 中間片 (isIntermediateChunk)：skipBackup 生效，event 備份被跳過，靠末片或 cron 兜底
 		//   - 非中間片：始終同步備份（immediate: true），保持歷史契約——批次匯入返回前備份已落盤
 		//     immediateBackup 客戶端標誌目前僅用於驅動前端分片的最後一片判定，服務端不單獨使用
-		await saveSecretsToKV(env, existingSecrets, 'batch-import', { immediate: !isIntermediateChunk, skipBackup: isIntermediateChunk }, ctx);
+		if (successCount > 0) {
+			await saveSecretsToKV(
+				env,
+				existingSecrets,
+				'batch-import',
+				{ immediate: !isIntermediateChunk, skipBackup: isIntermediateChunk },
+				ctx,
+			);
+		} else if (!isIntermediateChunk && Number.isInteger(chunkIndex) && chunkIndex > 1 && existingSecrets.length > 0) {
+			// Earlier intermediate chunks skipped backup and staged pending_backup_hash;
+			// flush the event-driven backup now even though this final chunk added nothing.
+			const pendingHash = await getPendingDataHash(env);
+			if (pendingHash !== null) {
+				try {
+					await triggerBackup(existingSecrets, env, { reason: 'batch-import', immediate: true, ctx });
+				} catch (backupError) {
+					logger.warn('批量导入末片补触发备份失败（不影响导入结果）', { errorMessage: backupError.message }, backupError);
+				}
+			}
+		}
 
 		logger.info('✅ 批量导入完成', {
 			successCount,

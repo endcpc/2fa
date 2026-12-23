@@ -457,7 +457,13 @@ function appearanceEditorClient(createAppearanceDraft, themeGuideUrl) {
 		section.setAttribute('aria-labelledby', 'appearanceCatalogTitle');
 		const title = node('h3', 'appearance-section-title', tr('appearanceCommunityThemes'));
 		title.id = 'appearanceCatalogTitle';
-		section.append(title);
+		const head = node('div', 'appearance-section-head');
+		const gallery = node('a', 'appearance-link', tr('appearanceGallery'));
+		gallery.href = 'https://2fa-themes.pages.dev/';
+		gallery.target = '_blank';
+		gallery.rel = 'noopener noreferrer';
+		head.append(title, gallery);
+		section.append(head);
 		const available = [];
 		for (const theme of state.catalog) {
 			if (
@@ -488,7 +494,8 @@ function appearanceEditorClient(createAppearanceDraft, themeGuideUrl) {
 				);
 			}
 			if (!available.length && !failed.length) {
-				section.append(node('p', 'appearance-note', tr('appearanceCatalogEmpty')));
+				// Installed entries are hidden here, so a listed catalog can leave nothing to show.
+				section.append(node('p', 'appearance-note', tr(state.catalog.length ? 'appearanceCatalogAllInstalled' : 'appearanceCatalogEmpty')));
 			}
 		}
 		const cards = node('div', 'appearance-theme-grid');
@@ -966,6 +973,10 @@ function appearanceEditorClient(createAppearanceDraft, themeGuideUrl) {
 				}
 			} else if (name === 'delete') {
 				const id = target.dataset.package;
+				if (state.appPreviewPackage === id) {
+					stopAppPreview();
+				}
+				await state.appPreview?.flushRevocations?.();
 				await api('/api/themes/' + encodeURIComponent(id), { method: 'DELETE' });
 				state.library = state.library.filter((theme) => theme.packageId !== id);
 				const selected = state.draft?.packageId === id;

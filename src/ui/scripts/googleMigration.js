@@ -39,8 +39,8 @@ export function getGoogleMigrationCode() {
           return;
         }
 
-        // URL 解碼然後 Base64 解碼
-        const base64Data = decodeURIComponent(dataParam);
+        // URLSearchParams.get 已完成 URL 解碼；將未編碼的 '+' 被還原出的空格恢復為 '+'
+        const base64Data = dataParam.replace(/ /g, '+');
         const binaryData = atob(base64Data);
         const bytes = new Uint8Array(binaryData.length);
         for (let i = 0; i < binaryData.length; i++) {
@@ -79,26 +79,48 @@ export function getGoogleMigrationCode() {
      */
     function parseGoogleMigrationPayload(bytes) {
       const secrets = [];
-      let pos = 0;
 
-      // 讀取 varint
-      function readVarint() {
-        let result = 0;
-        let shift = 0;
-        while (pos < bytes.length) {
-          const byte = bytes[pos++];
-          result |= (byte & 0x7F) << shift;
-          if ((byte & 0x80) === 0) break;
-          shift += 7;
+      // 使用 BigInt 讀取無符號 varint（最多 10 位元組，避免 32 位位運算溢位與負數長度死迴圈）
+      function readVarintFrom(buf, state) {
+        let result = 0n;
+        let shift = 0n;
+        for (let i = 0; i < 10; i++) {
+          if (state.pos >= buf.length) {
+            throw new Error('Unexpected end of protobuf varint');
+          }
+          const byte = buf[state.pos++];
+          result |= BigInt(byte & 0x7F) << shift;
+          if ((byte & 0x80) === 0) {
+            return result;
+          }
+          shift += 7n;
         }
-        return result;
+        throw new Error('Protobuf varint exceeds 64-bit limit');
       }
 
-      // 讀取指定長度的位元組
-      function readBytes(length) {
-        const result = bytes.slice(pos, pos + length);
-        pos += length;
-        return result;
+      function readLengthFrom(buf, state) {
+        const lenBig = readVarintFrom(buf, state);
+        if (lenBig < 0n || lenBig > BigInt(buf.length - state.pos)) {
+          throw new Error('Invalid protobuf field length');
+        }
+        return Number(lenBig);
+      }
+
+      function skipUnknownWireType(buf, state, wireType) {
+        if (wireType === 0) {
+          readVarintFrom(buf, state);
+        } else if (wireType === 1) {
+          if (state.pos + 8 > buf.length) throw new Error('Truncated 64-bit field');
+          state.pos += 8;
+        } else if (wireType === 2) {
+          const length = readLengthFrom(buf, state);
+          state.pos += length;
+        } else if (wireType === 5) {
+          if (state.pos + 4 > buf.length) throw new Error('Truncated 32-bit field');
+          state.pos += 4;
+        } else {
+          throw new Error('Unsupported protobuf wire type: ' + wireType);
+        }
       }
 
       // 解析單個 OTP 引數
@@ -113,23 +135,16 @@ export function getGoogleMigrationCode() {
           counter: 0
         };
 
-        let p = 0;
+        const state = { pos: 0 };
 
-        while (p < data.length) {
-          const tag = data[p++];
-          const fieldNumber = tag >> 3;
-          const wireType = tag & 0x07;
+        while (state.pos < data.length) {
+          const tag = readVarintFrom(data, state);
+          const fieldNumber = Number(tag >> 3n);
+          const wireType = Number(tag & 0x07n);
 
           if (wireType === 0) {
-            // Varint
-            let value = 0;
-            let shift = 0;
-            while (p < data.length) {
-              const byte = data[p++];
-              value |= (byte & 0x7F) << shift;
-              if ((byte & 0x80) === 0) break;
-              shift += 7;
-            }
+            const valueBig = readVarintFrom(data, state);
+            const value = Number(valueBig);
 
             switch (fieldNumber) {
               case 4: // algorithm
@@ -141,27 +156,17 @@ export function getGoogleMigrationCode() {
               case 6: // type
                 otp.type = value === 1 ? 'HOTP' : 'TOTP';
                 break;
-              case 7: // counter
-                otp.counter = value;
+              case 7: // counter (int64)
+                otp.counter = valueBig <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(valueBig) : Number.MAX_SAFE_INTEGER;
                 break;
             }
           } else if (wireType === 2) {
-            // Length-delimited (string/bytes)
-            let length = 0;
-            let shift = 0;
-            while (p < data.length) {
-              const byte = data[p++];
-              length |= (byte & 0x7F) << shift;
-              if ((byte & 0x80) === 0) break;
-              shift += 7;
-            }
-
-            const fieldData = data.slice(p, p + length);
-            p += length;
+            const length = readLengthFrom(data, state);
+            const fieldData = data.slice(state.pos, state.pos + length);
+            state.pos += length;
 
             switch (fieldNumber) {
               case 1: // secret (bytes)
-                // 將位元組轉換為 Base32
                 otp.secret = bytesToBase32(fieldData);
                 break;
               case 2: // name (string)
@@ -171,6 +176,8 @@ export function getGoogleMigrationCode() {
                 otp.issuer = new TextDecoder().decode(fieldData);
                 break;
             }
+          } else {
+            skipUnknownWireType(data, state, wireType);
           }
         }
 
@@ -178,29 +185,22 @@ export function getGoogleMigrationCode() {
       }
 
       // 解析主 payload
-      while (pos < bytes.length) {
-        const tag = bytes[pos++];
-        const fieldNumber = tag >> 3;
-        const wireType = tag & 0x07;
+      const rootState = { pos: 0 };
+      while (rootState.pos < bytes.length) {
+        const tag = readVarintFrom(bytes, rootState);
+        const fieldNumber = Number(tag >> 3n);
+        const wireType = Number(tag & 0x07n);
 
-        if (wireType === 0) {
-          // Varint - 跳過 version, batch_size 等欄位
-          readVarint();
-        } else if (wireType === 2) {
-          // Length-delimited
-          const length = readVarint();
-
-          if (fieldNumber === 1) {
-            // otp_parameters
-            const otpData = readBytes(length);
-            const otp = parseOtpParameters(otpData);
-            if (otp.secret) {
-              secrets.push(otp);
-            }
-          } else {
-            // 跳過其他欄位
-            pos += length;
+        if (wireType === 2 && fieldNumber === 1) {
+          const length = readLengthFrom(bytes, rootState);
+          const otpData = bytes.slice(rootState.pos, rootState.pos + length);
+          rootState.pos += length;
+          const otp = parseOtpParameters(otpData);
+          if (otp.secret) {
+            secrets.push(otp);
           }
+        } else {
+          skipUnknownWireType(bytes, rootState, wireType);
         }
       }
 
@@ -266,12 +266,13 @@ export function getGoogleMigrationCode() {
      * 編碼 Protobuf Varint
      */
     function encodeVarint(value) {
+      let v = typeof value === 'bigint' ? value : BigInt(Math.max(0, Math.trunc(Number(value) || 0)));
       const bytes = [];
-      while (value > 0x7F) {
-        bytes.push((value & 0x7F) | 0x80);
-        value >>>= 7;
+      while (v > 0x7Fn) {
+        bytes.push(Number((v & 0x7Fn) | 0x80n));
+        v >>= 7n;
       }
-      bytes.push(value & 0x7F);
+      bytes.push(Number(v & 0x7Fn));
       return bytes;
     }
 
@@ -504,11 +505,12 @@ export function getGoogleMigrationCode() {
           '</div>' +
           '<div class="export-secret-list dialog-transfer-list">' +
             secrets.map(function(s, i) {
-              return '<div class="export-secret-item" style="padding: 12px; border-bottom: 1px solid var(--border-primary); display: flex; align-items: center; gap: 10px;">' +
-                '<input type="checkbox" id="export-' + i + '" checked style="width: 18px; height: 18px;">' +
+              const isSteam = String(s.type || 'TOTP').toUpperCase() === 'STEAM';
+              return '<div class="export-secret-item" style="padding: 12px; border-bottom: 1px solid var(--border-primary); display: flex; align-items: center; gap: 10px;' + (isSteam ? ' opacity: 0.65;' : '') + '">' +
+                '<input type="checkbox" id="export-' + i + '" ' + (isSteam ? 'disabled' : 'checked') + ' style="width: 18px; height: 18px;">' +
                 '<div style="flex: 1; min-width: 0;">' +
                   '<div style="font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHTML(googleExportDisplayName(s)) + '</div>' +
-                  '<div style="font-size: var(--dialog-caption-size); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHTML(s.account || '') + '</div>' +
+                  '<div style="font-size: var(--dialog-caption-size); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHTML(isSteam ? t('hiddenSecretUnsupported') : (s.account || '')) + '</div>' +
                 '</div>' +
                 '<span class="dialog-token-chip">' + escapeHTML(s.type || 'TOTP') + '</span>' +
               '</div>';
@@ -540,7 +542,9 @@ export function getGoogleMigrationCode() {
     function selectAllExportSecrets(selectAll) {
       const checkboxes = document.querySelectorAll('[id^="export-"]');
       checkboxes.forEach(function(cb) {
-        cb.checked = selectAll;
+        if (!cb.disabled) {
+          cb.checked = selectAll;
+        }
       });
     }
 
@@ -548,10 +552,11 @@ export function getGoogleMigrationCode() {
      * 生成匯出QR 碼
      */
     async function generateExportQRCodes() {
-      // 取得選中的金鑰
+      // 取得選中的金鑰（Google 遷移協議不支援 Steam Guard）
       const selectedSecrets = secrets.filter(function(s, i) {
+        if (String(s.type || 'TOTP').toUpperCase() === 'STEAM') return false;
         const checkbox = document.getElementById('export-' + i);
-        return checkbox && checkbox.checked;
+        return checkbox && !checkbox.disabled && checkbox.checked;
       });
 
       if (selectedSecrets.length === 0) {
@@ -921,7 +926,24 @@ export function getGoogleMigrationCode() {
       const results = [];
       const chunks = splitGoogleMigrationImportItems(items, GOOGLE_MIGRATION_IMPORT_CHUNK_SIZE);
 
+      const sessionGeneration = typeof secretSessionGeneration === 'number' ? secretSessionGeneration : null;
+      const isSessionStale = function() {
+        return sessionGeneration !== null && typeof isSecretSessionCurrent === 'function' && !isSecretSessionCurrent(sessionGeneration);
+      };
+
       for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+        if (isSessionStale()) {
+          throw createGoogleMigrationImportError(t('loginExpired'), {
+            partialSuccessCount: successCount,
+            partialFailCount: failCount,
+            partialQueuedCount: queuedCount,
+            processedItems: successCount + failCount + queuedCount,
+            results: results.slice(),
+            chunkIndex: chunkIndex + 1,
+            chunkCount: chunks.length,
+            authExpired: true
+          });
+        }
         const chunk = chunks[chunkIndex];
         const startIndex = chunkIndex * GOOGLE_MIGRATION_IMPORT_CHUNK_SIZE;
         // Covers the response body too. The server may still save a batch whose
@@ -942,8 +964,34 @@ export function getGoogleMigrationCode() {
             signal: controller.signal
           });
 
+          if (isSessionStale()) {
+            throw createGoogleMigrationImportError(t('loginExpired'), {
+              partialSuccessCount: successCount,
+              partialFailCount: failCount,
+              partialQueuedCount: queuedCount,
+              processedItems: successCount + failCount + queuedCount,
+              results: results.slice(),
+              chunkIndex: chunkIndex + 1,
+              chunkCount: chunks.length,
+              authExpired: true
+            });
+          }
+
           if (response.ok) {
             const result = await response.json();
+
+            if (isSessionStale()) {
+              throw createGoogleMigrationImportError(t('loginExpired'), {
+                partialSuccessCount: successCount,
+                partialFailCount: failCount,
+                partialQueuedCount: queuedCount,
+                processedItems: successCount + failCount + queuedCount,
+                results: results.slice(),
+                chunkIndex: chunkIndex + 1,
+                chunkCount: chunks.length,
+                authExpired: true
+              });
+            }
 
             // 離線時 Service Worker 只把這一片放進本機佇列（202），聯網後才真正匯入
             if (result && result.queued && result.offline) {
@@ -966,6 +1014,26 @@ export function getGoogleMigrationCode() {
             }
 
             continue;
+          }
+
+          if (response.status === 401 || response.status === 403) {
+            if (typeof handleUnauthorized === 'function') {
+              if (sessionGeneration !== null) {
+                handleUnauthorized(sessionGeneration);
+              } else {
+                handleUnauthorized();
+              }
+            }
+            throw createGoogleMigrationImportError(t('transferBatchFailed', { index: (chunkIndex + 1), count: chunks.length, error: await readGoogleMigrationImportErrorMessage(response) }), {
+              partialSuccessCount: successCount,
+              partialFailCount: failCount,
+              partialQueuedCount: queuedCount,
+              processedItems: successCount + failCount + queuedCount,
+              results: results.slice(),
+              chunkIndex: chunkIndex + 1,
+              chunkCount: chunks.length,
+              authExpired: true
+            });
           }
 
           if (response.status === 429) {
@@ -1001,6 +1069,9 @@ export function getGoogleMigrationCode() {
           });
 
         } catch (error) {
+          if (error && error.authExpired) {
+            throw error;
+          }
           throw createGoogleMigrationImportError(
             error instanceof Error && !controller.signal.aborted
               ? error.message
@@ -1119,6 +1190,9 @@ export function getGoogleMigrationCode() {
         }
       } catch (error) {
         console.error('Google 迁移批量导入出错:', error);
+        if (error && error.authExpired) {
+          return;
+        }
         const partialSuccessCount = typeof error?.partialSuccessCount === 'number' ? error.partialSuccessCount : 0;
         const partialFailCount = typeof error?.partialFailCount === 'number' ? error.partialFailCount : 0;
         const processedItems = Math.min(
@@ -1159,7 +1233,7 @@ export function getGoogleMigrationCode() {
           } else {
             showCenterToast('❌', t('transferMigrationInterrupted', { remaining: remainingSecrets.length, error: error.message }));
           }
-          if (canContinue) showGoogleMigrationPreview(remainingSecrets);
+          if (canContinue && !error?.authExpired) showGoogleMigrationPreview(remainingSecrets);
         } else if (aggregateSuccess > 0 || aggregateFail > 0) {
           // 沒有剩餘可續傳、但本輪或之前已有實際處理結果：彙總展示，清空續傳狀態
           if (ownsPendingState()) {
@@ -1179,7 +1253,7 @@ export function getGoogleMigrationCode() {
           // 首輪未產生任何結果就失敗：重新開啟預覽，讓使用者整批重試
           // （showGoogleMigrationPreview 會把 selectedSecrets 寫回 window.pendingMigrationSecrets）
           showCenterToast('❌', t('transferImportFailed') + error.message);
-          if (ownsPendingState()) showGoogleMigrationPreview(selectedSecrets);
+          if (ownsPendingState() && !error?.authExpired) showGoogleMigrationPreview(selectedSecrets);
         }
       } finally {
         googleMigrationImportInProgress = false;

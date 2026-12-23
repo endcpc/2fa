@@ -74,7 +74,7 @@ async function requireSite(target, instanceOrigin) {
 
 function assertFlow(flow) {
 	assertCurrentGeneration(flow);
-	if (flows.get(keyFor(flow)) !== flow || Date.now() - flow.createdAt > LIMITS.PENDING_TTL_MS) {
+	if (flows.get(keyFor(flow)) !== flow || Date.now() < flow.createdAt || Date.now() - flow.createdAt > LIMITS.PENDING_TTL_MS) {
 		throw new ExtensionError('REQUEST_EXPIRED');
 	}
 	if (
@@ -120,7 +120,8 @@ function relevantAccounts(flow) {
 		return matchingLoginAccounts(flow);
 	}
 	if (flow.retainedBindingIds.length) {
-		return flow.accounts.filter((a) => flow.boundAccountIds.includes(a.id));
+		// Autofill heuristics only handle the 6/8-digit time-based fields.
+		return flow.accounts.filter((a) => flow.boundAccountIds.includes(a.id) && a.type === 'TOTP');
 	}
 	return matchingSiteAccounts(flow);
 }

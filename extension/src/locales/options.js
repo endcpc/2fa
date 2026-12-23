@@ -34,6 +34,7 @@ export const OPTIONS_LOCALES = {
 		optionsViewGuide: '查看部署指南',
 		optionsGithub: 'GitHub 專案',
 		optionsGuide: '部署指南',
+		optionsRate: '商店評分',
 		optionsPrivacy: '資料與隱私',
 		optionsPrivacyOffline:
 			'允許離線使用後，帳戶金鑰會儲存在此瀏覽器。網頁登出不會立即刪除本機副本；連線確認登入失效時會清除，離線時無法得知伺服器撤銷。',
@@ -134,6 +135,7 @@ export const OPTIONS_LOCALES = {
 		optionsViewGuide: 'View deployment guide',
 		optionsGithub: 'GitHub project',
 		optionsGuide: 'Deployment guide',
+		optionsRate: 'Rate in store',
 		optionsPrivacy: 'Data and privacy',
 		optionsPrivacyOffline:
 			'When offline use is enabled, account secrets are stored in this browser. Signing out on the website does not immediately remove local copies. They are cleared when an online check confirms the session has expired. Server revocation cannot be detected while offline.',

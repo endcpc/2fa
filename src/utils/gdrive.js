@@ -8,7 +8,9 @@ import { getLogger } from './logger.js';
 import { getBackupContentType } from './backup-format.js';
 import {
 	extractOAuthProviderError,
+	fetchWithTimeout,
 	parseOAuthJsonResponse as parseJsonResponse,
+	runOAuthConfigMutation,
 	saveOAuthConfigsToKv as saveConfigsToKv,
 } from './oauth.js';
 
@@ -71,7 +73,7 @@ export async function refreshGoogleDriveToken(env, refreshToken) {
 }
 
 export async function fetchGoogleDriveProfile(accessToken) {
-	const response = await fetch(GOOGLE_USERINFO_URL, {
+	const response = await fetchWithTimeout(GOOGLE_USERINFO_URL, {
 		headers: {
 			Authorization: `Bearer ${accessToken}`,
 		},
@@ -113,45 +115,49 @@ export async function saveGoogleDriveConfigs(env, configs) {
 }
 
 export async function saveGoogleDriveSingleConfig(env, config) {
-	const configs = await getGoogleDriveConfigs(env);
+	return runOAuthConfigMutation(env, GDRIVE_CONFIGS_KEY, async () => {
+		const configs = await getGoogleDriveConfigs(env);
 
-	if (config.id) {
-		const index = configs.findIndex((item) => item.id === config.id);
+		if (config.id) {
+			const index = configs.findIndex((item) => item.id === config.id);
+			if (index === -1) {
+				return { success: false, error: '未找到指定的 Google Drive 目标' };
+			}
+
+			configs[index] = {
+				...configs[index],
+				...config,
+				updatedAt: new Date().toISOString(),
+			};
+		} else {
+			config.id = crypto.randomUUID();
+			config.enabled = config.enabled !== undefined ? config.enabled : false;
+			config.authorized = config.authorized !== undefined ? config.authorized : false;
+			config.folderPath = config.folderPath || getGoogleDriveDefaultFolderPath();
+			config.createdAt = new Date().toISOString();
+			config.updatedAt = config.createdAt;
+			configs.push(config);
+		}
+
+		const result = await saveConfigsToKv(env, GDRIVE_CONFIGS_KEY, configs, 'Google Drive');
+		return { ...result, id: config.id };
+	});
+}
+
+export async function deleteGoogleDriveSingleConfig(env, id) {
+	return runOAuthConfigMutation(env, GDRIVE_CONFIGS_KEY, async () => {
+		const configs = await getGoogleDriveConfigs(env);
+		const index = configs.findIndex((item) => item.id === id);
+
 		if (index === -1) {
 			return { success: false, error: '未找到指定的 Google Drive 目标' };
 		}
 
-		configs[index] = {
-			...configs[index],
-			...config,
-			updatedAt: new Date().toISOString(),
-		};
-	} else {
-		config.id = crypto.randomUUID();
-		config.enabled = config.enabled !== undefined ? config.enabled : false;
-		config.authorized = config.authorized !== undefined ? config.authorized : false;
-		config.folderPath = config.folderPath || getGoogleDriveDefaultFolderPath();
-		config.createdAt = new Date().toISOString();
-		config.updatedAt = config.createdAt;
-		configs.push(config);
-	}
-
-	const result = await saveConfigsToKv(env, GDRIVE_CONFIGS_KEY, configs, 'Google Drive');
-	return { ...result, id: config.id };
-}
-
-export async function deleteGoogleDriveSingleConfig(env, id) {
-	const configs = await getGoogleDriveConfigs(env);
-	const index = configs.findIndex((item) => item.id === id);
-
-	if (index === -1) {
-		return { success: false, error: '未找到指定的 Google Drive 目标' };
-	}
-
-	configs.splice(index, 1);
-	await saveConfigsToKv(env, GDRIVE_CONFIGS_KEY, configs, 'Google Drive');
-	await env.SECRETS_KV.delete(`${GDRIVE_STATUS_PREFIX}${id}`).catch(() => {});
-	return { success: true };
+		configs.splice(index, 1);
+		await saveConfigsToKv(env, GDRIVE_CONFIGS_KEY, configs, 'Google Drive');
+		await env.SECRETS_KV.delete(`${GDRIVE_STATUS_PREFIX}${id}`).catch(() => {});
+		return { success: true };
+	});
 }
 
 export async function getGoogleDriveStatus(env, id) {
@@ -299,7 +305,7 @@ async function uploadGoogleDriveFile(fileName, fileContent, config, env, options
 		const existingFile = await findGoogleDriveFile(accessToken, folderId, fileName);
 
 		if (existingFile) {
-			const updateResponse = await fetch(
+			const updateResponse = await fetchWithTimeout(
 				`${GDRIVE_UPLOAD_URL}/${existingFile.id}?${new URLSearchParams({ uploadType: 'media', fields: 'id,name' }).toString()}`,
 				{
 					method: 'PATCH',
@@ -331,7 +337,7 @@ async function uploadGoogleDriveFile(fileName, fileContent, config, env, options
 				`${fileContent}\r\n` +
 				`--${boundary}--`;
 
-			const createResponse = await fetch(
+			const createResponse = await fetchWithTimeout(
 				`${GDRIVE_UPLOAD_URL}?${new URLSearchParams({ uploadType: 'multipart', fields: 'id,name' }).toString()}`,
 				{
 					method: 'POST',
@@ -379,6 +385,8 @@ async function uploadGoogleDriveFile(fileName, fileContent, config, env, options
 	}
 }
 
+const inflightGoogleTokenRefreshes = new Map();
+
 async function ensureGoogleDriveAccessToken(env, config) {
 	const expiresAt = Date.parse(config.accessTokenExpiresAt || '');
 	if (config.accessToken && Number.isFinite(expiresAt) && expiresAt - Date.now() > ACCESS_TOKEN_REFRESH_BUFFER_MS) {
@@ -393,20 +401,50 @@ async function ensureGoogleDriveAccessToken(env, config) {
 		throw new Error('Google Drive refresh token 不存在，请重新授权');
 	}
 
-	const refreshed = await refreshGoogleDriveToken(env, config.refreshToken);
-	await saveGoogleDriveSingleConfig(env, {
-		id: config.id,
-		authorized: true,
-		accessToken: refreshed.accessToken,
-		accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
-		refreshToken: refreshed.refreshToken || config.refreshToken,
-	});
+	const cacheKey = config.id || config.refreshToken;
+	const existingRefresh = inflightGoogleTokenRefreshes.get(cacheKey);
+	if (existingRefresh) {
+		return existingRefresh;
+	}
 
-	return {
-		accessToken: refreshed.accessToken,
-		refreshToken: refreshed.refreshToken || config.refreshToken,
-		accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
-	};
+	const refreshPromise = (async () => {
+		// Re-read latest config in case another concurrent refresh just completed.
+		const latestConfigs = await getGoogleDriveConfigs(env);
+		const latest = latestConfigs.find((item) => item.id === config.id) || config;
+		const latestExpiresAt = Date.parse(latest.accessTokenExpiresAt || '');
+		if (latest.accessToken && Number.isFinite(latestExpiresAt) && latestExpiresAt - Date.now() > ACCESS_TOKEN_REFRESH_BUFFER_MS) {
+			return {
+				accessToken: latest.accessToken,
+				refreshToken: latest.refreshToken,
+				accessTokenExpiresAt: latest.accessTokenExpiresAt,
+			};
+		}
+
+		const refreshToken = latest.refreshToken || config.refreshToken;
+		const refreshed = await refreshGoogleDriveToken(env, refreshToken);
+		await saveGoogleDriveSingleConfig(env, {
+			id: config.id,
+			authorized: true,
+			accessToken: refreshed.accessToken,
+			accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
+			refreshToken: refreshed.refreshToken || refreshToken,
+		});
+
+		return {
+			accessToken: refreshed.accessToken,
+			refreshToken: refreshed.refreshToken || refreshToken,
+			accessTokenExpiresAt: refreshed.accessTokenExpiresAt,
+		};
+	})();
+
+	inflightGoogleTokenRefreshes.set(cacheKey, refreshPromise);
+	try {
+		return await refreshPromise;
+	} finally {
+		if (inflightGoogleTokenRefreshes.get(cacheKey) === refreshPromise) {
+			inflightGoogleTokenRefreshes.delete(cacheKey);
+		}
+	}
 }
 
 async function ensureGoogleDriveFolder(accessToken, folderPath) {
@@ -420,7 +458,7 @@ async function ensureGoogleDriveFolder(accessToken, folderPath) {
 			continue;
 		}
 
-		const createResponse = await fetch(`${GDRIVE_FILES_URL}?${new URLSearchParams({ fields: 'id,name' }).toString()}`, {
+		const createResponse = await fetchWithTimeout(`${GDRIVE_FILES_URL}?${new URLSearchParams({ fields: 'id,name' }).toString()}`, {
 			method: 'POST',
 			headers: {
 				Authorization: `Bearer ${accessToken}`,
@@ -438,6 +476,9 @@ async function ensureGoogleDriveFolder(accessToken, folderPath) {
 			throw new Error(extractProviderError(createData, `创建 Google Drive 目录失败: ${segment}`));
 		}
 
+		if (typeof createData?.id !== 'string' || !createData.id) {
+			throw new Error(`创建 Google Drive 目录失败: ${segment}`);
+		}
 		parentId = createData.id;
 	}
 
@@ -446,7 +487,7 @@ async function ensureGoogleDriveFolder(accessToken, folderPath) {
 
 async function findGoogleDriveFolder(accessToken, parentId, folderName) {
 	const q = `name = '${escapeDriveQueryValue(folderName)}' and mimeType = '${GOOGLE_DRIVE_FOLDER_MIME}' and '${escapeDriveQueryValue(parentId)}' in parents and trashed = false`;
-	const response = await fetch(
+	const response = await fetchWithTimeout(
 		`${GDRIVE_FILES_URL}?${new URLSearchParams({
 			q,
 			fields: 'files(id,name)',
@@ -469,7 +510,7 @@ async function findGoogleDriveFolder(accessToken, parentId, folderName) {
 
 async function findGoogleDriveFile(accessToken, parentId, fileName) {
 	const q = `name = '${escapeDriveQueryValue(fileName)}' and '${escapeDriveQueryValue(parentId)}' in parents and trashed = false`;
-	const response = await fetch(
+	const response = await fetchWithTimeout(
 		`${GDRIVE_FILES_URL}?${new URLSearchParams({
 			q,
 			fields: 'files(id,name)',
@@ -501,7 +542,7 @@ async function exchangeGoogleDriveToken(env, params) {
 		...params,
 	});
 
-	const response = await fetch(GDRIVE_TOKEN_URL, {
+	const response = await fetchWithTimeout(GDRIVE_TOKEN_URL, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/x-www-form-urlencoded',
@@ -518,7 +559,11 @@ async function exchangeGoogleDriveToken(env, params) {
 }
 
 function normalizeGoogleTokenData(data) {
-	const expiresIn = Number(data.expires_in || 0);
+	if (typeof data?.access_token !== 'string' || !data.access_token.trim()) {
+		throw new Error('Google Drive token 交换失败');
+	}
+	const parsedExpiresIn = Number(data.expires_in);
+	const expiresIn = Number.isFinite(parsedExpiresIn) && parsedExpiresIn > 0 ? parsedExpiresIn : 0;
 	const expiresAt = new Date(Date.now() + Math.max(0, expiresIn - 60) * 1000).toISOString();
 
 	return {
@@ -554,7 +599,8 @@ function extractProviderError(data, fallbackMessage) {
 
 function translateGoogleDriveError(data) {
 	const errorObject = typeof data.error === 'object' && data.error ? data.error : null;
-	const message = String(errorObject?.message || data.message || '');
+	const errorString = typeof data.error === 'string' ? data.error : '';
+	const message = [errorString, errorObject?.message, data.error_description, data.message].filter(Boolean).join(': ');
 	const status = String(errorObject?.status || data.status || '').toUpperCase();
 	const errorList = Array.isArray(errorObject?.errors) ? errorObject.errors : [];
 	const details = Array.isArray(errorObject?.details) ? errorObject.details : [];

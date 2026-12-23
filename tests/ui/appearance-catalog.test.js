@@ -53,6 +53,21 @@ function setup(h, { catalog, installed = [], install } = {}) {
 }
 
 describe('community theme catalog', () => {
+	it('opens a separate public preview without sending instance data, even if the catalog fails', async () => {
+		const h = harness({ theme: getBuiltinTheme('fluent') });
+		setup(h, { catalog: () => json({}, 503) });
+		await h.window.showAppearanceEditor();
+		await flush();
+		const preview = h.document.querySelector('#appearanceCatalog a.appearance-link');
+		expect(preview.getAttribute('href')).toBe('https://2fa-themes.pages.dev/');
+		expect(preview.target).toBe('_blank');
+		expect(preview.rel).toBe('noopener noreferrer');
+		expect(preview.textContent).toBe(zh.appearanceGallery);
+		for (const locale of Object.values(LOCALES)) {
+			expect(locale.appearanceGallery).toBeTruthy();
+		}
+	});
+
 	it('loads independently of local themes and renders entries when the catalog arrives', async () => {
 		const pending = deferred();
 		const pkg = await theme();
@@ -95,15 +110,26 @@ describe('community theme catalog', () => {
 		expect(h.document.querySelector('[data-appearance-action=catalog-retry]')).not.toBeNull();
 	});
 
-	it('hides catalog entries that are already installed and shows the empty state', async () => {
+	it('hides catalog entries that are already installed and says every listed theme is installed', async () => {
 		const pkg = await theme();
 		const h = harness({ theme: getBuiltinTheme('fluent') });
 		setup(h, { catalog: [entry(pkg)], installed: [pkg] });
 		await h.window.showAppearanceEditor();
 		await flush();
 		expect(cards(h)).toHaveLength(0);
-		expect(catalogText(h)).toContain(zh.appearanceCatalogEmpty);
+		expect(catalogText(h)).toContain(zh.appearanceCatalogAllInstalled);
+		expect(catalogText(h)).not.toContain(zh.appearanceCatalogEmpty);
 		expect(themeCard(h, pkg.packageId)).not.toBeNull();
+	});
+
+	it('shows the empty state when the catalog lists no themes', async () => {
+		const h = harness({ theme: getBuiltinTheme('fluent') });
+		setup(h, { catalog: [] });
+		await h.window.showAppearanceEditor();
+		await flush();
+		expect(cards(h)).toHaveLength(0);
+		expect(catalogText(h)).toContain(zh.appearanceCatalogEmpty);
+		expect(catalogText(h)).not.toContain(zh.appearanceCatalogAllInstalled);
 	});
 
 	it('installs the selected package identity, selects it without applying and keeps the trust confirmation', async () => {

@@ -73,30 +73,48 @@ function isOriginAllowed(origin, request) {
 		return false;
 	}
 
-	// 取得當前請求的 Host
-	const host = request.headers.get('Host');
+	let requestUrl = null;
+	if (request.url) {
+		try {
+			requestUrl = new URL(request.url);
+		} catch {
+			requestUrl = null;
+		}
+	}
+
+	// 取得當前請求的 Host（優先 Host 頭，回退 request.url.host）
+	const host = request.headers.get('Host') || requestUrl?.host;
 	if (!host) {
 		return false;
 	}
 
-	// 構建允許的來源列表（同源策略）
-	const allowedOrigins = [
-		`https://${host}`, // HTTPS（生产环境）
-		`http://${host}`, // HTTP（本地开发）
-	];
+	const isLocalHost = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
+
+	// 構建允許的來源列表（嚴格匹配協議，HTTPS 部署不接受明文 HTTP 來源）
+	const allowedOrigins = [`https://${host}`];
+	if (requestUrl?.protocol === 'http:' || isLocalHost) {
+		allowedOrigins.push(`http://${host}`);
+	}
 
 	// 檢查 Origin 是否與當前 Host 同源
 	if (allowedOrigins.includes(origin)) {
 		return true;
 	}
 
-	// 額外相容：localhost 的不同埠
-	// 例如：http://localhost:8787、http://localhost:3000
-	if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) {
-		const originUrl = new URL(origin);
-		const hostWithoutPort = host.split(':')[0];
-		if (originUrl.hostname === hostWithoutPort || originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1') {
-			return true;
+	// 額外相容：localhost / 127.0.0.1 / [::1] 的不同埠
+	// 例如：http://localhost:8787、http://localhost:3000、http://[::1]:3000
+	if (isLocalHost) {
+		try {
+			const originUrl = new URL(origin);
+			if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') {
+				return false;
+			}
+			const originHostname = originUrl.hostname.toLowerCase();
+			if (originHostname === 'localhost' || originHostname === '127.0.0.1' || originHostname === '[::1]') {
+				return true;
+			}
+		} catch {
+			return false;
 		}
 	}
 

@@ -46,25 +46,42 @@ export function getImportUICode() {
     // 自動預覽防抖計時器
     let autoPreviewTimer = null;
 
-    // 自動預覽匯入（帶防抖）
+    // 同步清理匯入預覽 DOM、在途解密狀態與敏感密碼輸入值
+    function clearImportPreviewAndSensitiveInputs() {
+      ['encryptedJsonPassword', 'mpoPassword', 'freeotpPassword', 'totpAuthPassword'].forEach(id => {
+        const input = document.getElementById(id);
+        if (input) input.value = '';
+      });
+      const previewList = document.getElementById('importPreviewList');
+      if (previewList) {
+        previewList.innerHTML = '';
+      }
+      importPreviewRenderers = [];
+      importPreviewData = [];
+      if (typeof resetMpoPending === 'function') resetMpoPending();
+      if (typeof resetEncryptedJsonPending === 'function') resetEncryptedJsonPending();
+    }
+
+    // 自動預覽匯入（帶防抖；入口處立即作廢舊解密載荷，消除防抖視窗內的舊明文操作）
     function autoPreviewImport() {
       // 清除之前的計時器
       if (autoPreviewTimer) {
         clearTimeout(autoPreviewTimer);
       }
 
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+      if (previewDiv) previewDiv.style.display = 'none';
+      if (executeBtn) executeBtn.disabled = true;
+      clearImportPreviewAndSensitiveInputs();
+      resetImportRetryState();
+      resetImportProgress();
+
       // 設定新的計時器，500ms 後觸發預覽
       autoPreviewTimer = setTimeout(() => {
         const text = document.getElementById('importText').value.trim();
         if (text) {
           previewImport();
-        } else {
-          // 如果文本為空，隱藏預覽區域並重置按鈕
-          document.getElementById('importPreview').style.display = 'none';
-          document.getElementById('executeImportBtn').disabled = true;
-          importPreviewData = [];
-          resetImportRetryState();
-          resetImportProgress();
         }
       }, 500);
     }
@@ -126,10 +143,10 @@ export function getImportUICode() {
         textarea.classList.remove('has-content');
       }
 
-      // 隱藏預覽並停用匯入按鈕
+      // 隱藏預覽並停用匯入按鈕，同時同步清零密碼框與在途解密狀態
       document.getElementById('importPreview').style.display = 'none';
       document.getElementById('executeImportBtn').disabled = true;
-      importPreviewData = [];
+      clearImportPreviewAndSensitiveInputs();
       resetImportRetryState();
       resetImportProgress();
     }
@@ -151,9 +168,22 @@ export function getImportUICode() {
     function processImportFile(file) {
       if (!file) return;
 
+      // 切換新檔案時立即同步作廢舊的解密載荷與預覽，防止檔案讀取期間誤操作舊明文
+      if (autoPreviewTimer) {
+        clearTimeout(autoPreviewTimer);
+        autoPreviewTimer = null;
+      }
+      const previewDiv = document.getElementById('importPreview');
+      const executeBtn = document.getElementById('executeImportBtn');
+      if (previewDiv) previewDiv.style.display = 'none';
+      if (executeBtn) executeBtn.disabled = true;
+      clearImportPreviewAndSensitiveInputs();
+      resetImportRetryState();
+      resetImportProgress();
+
       // 檢查檔案型別
-      // 支援 .html.txt (Ente Auth 匯出格式)
-      const validExtensions = ['.txt', '.csv', '.json', '.html', '.htm', '.2fas', '.xml', '.html.txt', '.authpro', '.encrypt'];
+      // 支援 .html.txt (Ente Auth 匯出格式)、.mafile/.mafiles/.mpo (Watt Toolkit / Steam++)
+      const validExtensions = ['.txt', '.csv', '.json', '.html', '.htm', '.2fas', '.xml', '.html.txt', '.authpro', '.encrypt', '.mafile', '.mafiles', '.mpo'];
       const fileName = file.name.toLowerCase();
       const isValidType = validExtensions.some(ext => fileName.endsWith(ext));
 
@@ -164,6 +194,18 @@ export function getImportUICode() {
 
       // 更新文件信息徽章
       updateFileInfo(file);
+
+      if (fileName.endsWith('.mpo')) {
+        const mpoReader = new FileReader();
+        mpoReader.onload = function(e) {
+          previewMpoBackup(new Uint8Array(e.target.result));
+        };
+        mpoReader.onerror = function() {
+          showCenterToast('❌', t('transferReadFileFailed'));
+        };
+        mpoReader.readAsArrayBuffer(file);
+        return;
+      }
 
       const reader = new FileReader();
       reader.onload = function(e) {
@@ -308,8 +350,8 @@ export function getImportUICode() {
         // 重置統計資訊
         updateImportStats(0, 0, 0);
         resetImportProgress();
-        // 清空預覽資料
-        importPreviewData = [];
+        // 清空預覽資料、預覽 DOM 及敏感密碼輸入
+        clearImportPreviewAndSensitiveInputs();
         resetImportRetryState();
       });
     }
@@ -322,6 +364,9 @@ export function getImportUICode() {
         autoPreviewTimer = null;
       }
 
+      // 立即同步作廢在途解密並清零敏感密碼輸入框，避免等待 300ms 動畫回撥
+      clearImportPreviewAndSensitiveInputs();
+
       hideModal('importModal', () => {
         // 清空文本輸入框並重置狀態
         const textarea = document.getElementById('importText');
@@ -331,17 +376,11 @@ export function getImportUICode() {
         }
         // 隱藏預覽區域
         document.getElementById('importPreview').style.display = 'none';
-        // 清空預覽列表內容
-        const previewList = document.getElementById('importPreviewList');
-        if (previewList) {
-          previewList.innerHTML = '';
-        }
         // 重置匯入按鈕
         const executeBtn = document.getElementById('executeImportBtn');
         executeBtn.disabled = true;
         setTranslatedText(executeBtn, 'transferImport');
-        // 清空預覽資料陣列
-        importPreviewData = [];
+        clearImportPreviewAndSensitiveInputs();
         resetImportRetryState();
         // 重置檔案輸入框，確保下次可以選擇同一個檔案
         const fileInput = document.getElementById('importFileInput');

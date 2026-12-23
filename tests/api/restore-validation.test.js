@@ -222,7 +222,25 @@ describe('restore validation of account parameters', () => {
 		const short = { ...VALID_SECRET, id: 'short', name: 'Short', secret: 'A=======' };
 		const blank = { ...VALID_SECRET, id: 'blank', name: 'Blank', secret: '   ' };
 		// One backup with an entry rejected while decoding, one with an entry skipped while it was created.
-		const rejected = await createBackupEntry([VALID_SECRET, short], env, { format: 'json', reason: 'scheduled' });
+		const rejectedTimestamp = new Date().toISOString();
+		const rejected = {
+			backupKey: 'backup_2026-01-01_00-00-00-000_0001.json',
+			backupContent: JSON.stringify({
+				version: 1,
+				timestamp: rejectedTimestamp,
+				reason: 'scheduled',
+				count: 2,
+				secrets: [VALID_SECRET, short],
+			}),
+			metadata: {
+				timestamp: rejectedTimestamp,
+				reason: 'scheduled',
+				format: 'json',
+				count: 2,
+				encrypted: false,
+				skippedInvalidCount: 0,
+			},
+		};
 		const skipped = await createBackupEntry([VALID_SECRET, blank], env, { format: 'csv', reason: 'scheduled', strict: false });
 		for (const entry of [rejected, skipped]) {
 			await env.SECRETS_KV.put(entry.backupKey, entry.backupContent, { metadata: entry.metadata });
@@ -574,7 +592,7 @@ describe('restore validation of account parameters', () => {
 		const unsupported = [
 			{ ...VALID_SECRET, id: 'five', name: 'Five digits', digits: 5 },
 			{ ...VALID_SECRET, id: 'md5', name: 'MD5', algorithm: 'MD5' },
-			{ ...VALID_SECRET, id: 'steam', name: 'Steam', type: 'STEAM' },
+			{ ...VALID_SECRET, id: 'custom', name: 'Custom', type: 'CUSTOM' },
 			{ ...VALID_SECRET, id: 'period', name: 'Text period', period: 'abc' },
 			{ ...VALID_SECRET, id: 'counter', name: 'Negative counter', type: 'HOTP', counter: -1 },
 		];
@@ -592,10 +610,10 @@ describe('restore validation of account parameters', () => {
 			const backupFileName = `backup_2026-04-17_00-00-00-000-export.${format}`;
 			const backupContent = await exportResponse.text();
 			const preview = await (await handleRestoreBackup(createMockRequest({ backupFileName, backupContent, preview: true }), env)).json();
-			const steam = preview.data.secrets.find((secret) => secret.name === 'Steam');
+			const custom = preview.data.secrets.find((secret) => secret.name === 'Custom');
 
-			// otpauth URIs only have totp and hotp hosts, so a TXT export writes other types as totp.
-			expect(steam.type, format).toBe(format === 'txt' ? 'TOTP' : 'STEAM');
+			// otpauth URIs only have totp, hotp and steam hosts, so a TXT export writes other types as totp.
+			expect(custom.type, format).toBe(format === 'txt' ? 'TOTP' : 'CUSTOM');
 			expect(preview.data, format).toMatchObject({ partial: false, count: 6, unsupportedCount: format === 'txt' ? 4 : 5 });
 		}
 	});

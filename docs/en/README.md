@@ -1,10 +1,6 @@
 # 🔐 2FA
 
-A two-factor authentication key management system built on Cloudflare Workers. Free to deploy, globally accelerated, with PWA offline support.
-
-![Version](https://img.shields.io/badge/version-2.0.0-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
+Self-host a TOTP and HOTP authenticator on Cloudflare Workers without managing a server. Autofill codes in your browser, use them offline on your phone, and back up accounts to your own storage. [MIT licensed](../../LICENSE).
 
 <!-- README_LANGUAGE_NAV_START -->
 
@@ -14,17 +10,50 @@ A two-factor authentication key management system built on Cloudflare Workers. F
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**Key Features:** TOTP/HOTP code auto-generation · QR code scanning/image recognition/paste screenshot/drag & drop image to add keys · AES-GCM 256-bit encrypted storage · Bulk import from Google Authenticator, Aegis, 2FAS, Bitwarden, etc. · Multi-format export (TXT/JSON/CSV/HTML/Google migration QR codes) · Auto backup & restore · WebDAV/S3/OneDrive/Google Drive remote backup sync · Security/sync/preference settings · 14 languages across the project (auto-detection / manual selection) · Light/dark/follow-system themes · Fluent 2-inspired responsive UI
+**[Deploy in one click](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Live demo](https://2fa-dev.wzf.workers.dev) · [Explore themes](https://2fa-themes.pages.dev/) · [User guide](#guide)**
 
-The web app, browser extensions, initial setup, public OTP pages, API messages and backup documents support Traditional Chinese (正體中文), English, Japanese, Korean, German, French, Spanish, Portuguese (Brazil), Italian, Russian, Turkish, Indonesian, Vietnamese and Thai. Interfaces follow the browser or a manual selection, with English as the fallback for unsupported browser languages. CSV/HTML backups can be imported across interface languages.
+Demo password `2fa-Demo.` · Never enter real secrets on the demo site.
+
+![Default desktop view and the dark Cupertino theme on mobile](../images/overview.webp)
+
+![Version](https://img.shields.io/badge/version-2.1.1-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
+
+<a name="community-themes"></a>
+
+## Theme gallery
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Explore the [full community catalog](https://github.com/wuzf/2fa-theme-mytheme). Install themes from **Settings → Appearance and themes → Themes → Community themes**.
+
+## Key features
+
+- **Add accounts** by scanning a QR code, pasting a screenshot or dropping an image.
+- **Steam Guard** tokens (5 characters, 30-second period, SHA1) can be added directly or imported in bulk from Watt Toolkit (Steam++) `.mpo` files (password-protected or older unprotected exports) and `.mafile` files.
+- **Autofill TOTP codes** in Chrome, Edge or Firefox on sites you approve.
+- **Use codes offline** on your phone after opening the installed web app once while online.
+- **Move your accounts** between 2FA and other authenticators, including Google Authenticator, Aegis, Ente Auth and Bitwarden. You can also import from 2FAS and export to TXT, JSON, CSV or HTML.
+- **Back up automatically** to WebDAV, S3, OneDrive or Google Drive. Set `ENCRYPTION_KEY` to encrypt new backups with AES-256-GCM.
+
+The web app and extensions support 14 languages. CSV and HTML backups work across languages.
 
 ## 🧩 Browser Extension
 
-Install 2FA Verification Assistant: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
+Install **2FA Authenticator Assistant** from the **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
 
-Open the installation link in the corresponding browser. After installation, enter your self-hosted 2FA instance URL in the extension settings and sign in to that instance in the same browser to view, copy, and fill TOTP codes. Automatic filling requires permission for each website, which you can grant the first time you fill a code there. The extension requires a deployed instance of this project, and its interface supports the 14 languages listed above. Firefox desktop and Android require version 153 or later and normal tabs; desktop container tabs and private tabs on either platform are not supported. Firefox for Android is supported from version 1.2.0 in the add-on store, but has not yet been tested on a physical device. Firefox for Android does not provide extension keyboard shortcuts. A user has confirmed that the extension works in Edge for Android.
+Open the installation link in the corresponding browser. After installation, enter your self-hosted 2FA instance URL in the extension settings and sign in to that instance in the same browser to view, copy, and fill TOTP codes. Automatic filling requires permission for each website, which you can grant the first time you fill a code there. Steam accounts appear under "All accounts", where their 5-character Steam Guard codes can be viewed and copied. The extension requires a deployed instance of this project, and its interface supports the 14 languages listed above. Firefox desktop and Android require version 153 or later and normal tabs; desktop container tabs and private tabs on either platform are not supported. Firefox for Android is supported from version 1.2.0 in the add-on store, but has not yet been tested on a physical device. Firefox for Android does not provide extension keyboard shortcuts. A user has confirmed that the extension works in Edge for Android.
 
-[Installation and usage guide](../BROWSER_EXTENSION.md) · [Chrome / Edge privacy policy](../../extension/PRIVACY.md) · [Firefox privacy policy](../../extension/PRIVACY_FIREFOX.md) (Chinese)
+Read the [installation guide](../BROWSER_EXTENSION.md) and privacy policies for [Chrome and Edge](../../extension/PRIVACY.md) and [Firefox](../../extension/PRIVACY_FIREFOX.md) in Traditional Chinese (正體中文).
+
+If the extension saves you time, a short rating or review on the [Chrome Web Store](https://chromewebstore.google.com/detail/lifeiloiefdlbohelpjajdbopeocalhl/reviews), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/reviews/) helps others find it.
 
 ## 📸 Screenshots
 
@@ -32,28 +61,26 @@ Open the installation link in the corresponding browser. After installation, ent
 | :------------------------------------------: | :----------------------------------------: | :----------------------------------------: |
 | ![Desktop](../images/screenshot-desktop.png) | ![Tablet](../images/screenshot-tablet.png) | ![Mobile](../images/screenshot-mobile.png) |
 
+<a name="quick-deployment"></a>
+
 ## 🚀 Quick Deployment
-
-### Live Demo
-
-Visit the demo site (password `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### One-Click Deploy (Recommended)
 
 [![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa)
 
-> One-click deploy is recommended. All users should upgrade in-place via the **Sync Upstream** workflow. Do not upgrade by deleting the Worker, deleting the repository, or reinstalling.
+> Already deployed? [Update your existing Worker](#version-updates) in place using **Sync Upstream**. Keep your Worker and repository.
 
-1. Click the button above, log in with GitHub and authorize
-2. Log in to your Cloudflare account, click **Deploy** and wait for deployment to complete (KV storage is created automatically)
-3. Open the Workers URL provided by Cloudflare, **set your admin password** and start using
+1. Click **Deploy to Cloudflare** above, sign in to GitHub and authorize Cloudflare.
+2. Sign in to Cloudflare and click **Deploy**. Cloudflare creates the KV namespace automatically.
+3. Open the Worker URL and **set your admin password**. Configure encryption before adding accounts.
 
 > Git auto-build uses the `wrangler.toml` from the repository directly. The current config explicitly declares `SECRETS_KV`, and Wrangler will automatically create the required KV on first deploy and continue reusing the resource bound to the current Worker on subsequent deploys.
-> If you manually configure Git build commands in the Cloudflare Dashboard, **use `npm run deploy` as the deploy command, not `npx wrangler deploy` directly**, to preserve the version injection flow and stay consistent with the repository's default deploy entry.
+> If you connect the repository to Workers Builds yourself, change the deploy command from `npx wrangler deploy` to **`npm run deploy`** so the build includes the app version.
 
 #### Recommended: Enable Data Encryption
 
-After deployment, add a Secret `ENCRYPTION_KEY` in **Cloudflare Dashboard → Worker → Settings → Variables**:
+Generate a key locally with either command below. **Save the key in a password manager** before adding it to Cloudflare.
 
 ```bash
 # Generate encryption key (choose one)
@@ -61,19 +88,17 @@ openssl rand -base64 32
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-> `ENCRYPTION_KEY` is the master key for decrypting existing data. **Recommended to set up**, provided you immediately save the original value to a password manager, offline backup, or other secure location.
->
-> If you cannot ensure the original value is saved, **it's better to not set it at all than to set it and lose it**:
->
-> - Once set: Secret list, auto backups, and WebDAV/S3/OneDrive/Google Drive credentials are all encrypted
-> - If lost: Cloudflare will not show the original value again; existing encrypted data and encrypted backups cannot be read or restored
-> - Current behavior: When encrypted data is detected but `ENCRYPTION_KEY` is missing, the system locks reads and writes to prevent accidental overwriting of old data
+In the Cloudflare dashboard, open your Worker and go to **Settings → Variables and Secrets**. Add `ENCRYPTION_KEY` as a **Secret** and deploy the change.
+
+The Worker encrypts stored account secrets, remote backup credentials and new backups. Ordinary exports and existing plaintext files remain unencrypted.
+
+> Cloudflare hides the key after you save it. If you lose the key, you cannot recover encrypted data. When the Worker detects encrypted data but the key is missing, it blocks reads and writes to prevent accidental overwrites.
 
 #### Version Updates
 
-One-click deploy creates an independent repository (not a Fork). Upgrades are done in-place using the **Sync Upstream** workflow.
+One-click deployment creates a separate GitHub repository. Use its **Sync Upstream** workflow to upgrade your existing Worker in place.
 
-> ⚠️ **Always back up your data before upgrading**: Before performing a version update, export your current data via **Bulk Export** or **Restore Config → Export Backup** to prevent data loss in case of failure.
+> **Back up your data before upgrading.** Use **Batch Export** or **Backup & Restore → Export Backup** and store the file securely.
 
 1. Open the 2fa repository generated on your GitHub account during one-click deploy
 2. Go to **Actions** → **Sync Upstream**
@@ -90,13 +115,11 @@ The workflow automatically preserves your repository's Worker name, KV bindings,
 >
 > You can also create `.github/workflows/sync-upstream.yml` yourself and copy its contents from <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml>. The entry is only a few lines; the upgrade steps come from upstream, so it never needs updating. Then follow the upgrade steps above.
 
-> **If an earlier upgrade failed with `without workflows permission`**: Once the fix is published to upstream `main`, existing **Sync Upstream** workflows with the automatic deployment config merge step can upgrade using the steps above, without editing YAML or configuring a PAT. Start a new run with `main`; older release tags do not include the fix. For other cases, see [upgrade troubleshooting](../DEPLOYMENT.md#升级故障排查) (Chinese).
+> If a previous upgrade failed with `without workflows permission`, start a new **Sync Upstream** run using `main`. Older release tags lack the fix. See [upgrade troubleshooting](../DEPLOYMENT.md#升級故障排查) (Traditional Chinese, 正體中文).
 
-This approach does not affect existing Workers, KV bindings, or Secrets. **If you've already set `ENCRYPTION_KEY`, you don't need to re-enter it during upgrades; if you haven't set it, you can still use this upgrade process.**
+Upgrading in place preserves Worker secrets, including `ENCRYPTION_KEY`. Keep your original key safe.
 
-> ⚠️ `ENCRYPTION_KEY` is the master key for decrypting existing data. Please make sure to save it to a password manager when first created. Cloudflare Secrets cannot be viewed after saving; normal upgrades don't require re-entry, but if you delete it without saving the original value, existing encrypted data cannot be recovered.
-
-> ⚠️ **Rolling back to a version before 1.8.0**: Since 1.8.0, HOTP counter increments are stored separately from the main data. Before rolling back, call the compaction endpoint once to write the counters back; otherwise HOTP counters revert to their values at upgrade time. See [rollback steps](../DEPLOYMENT.md#回滚到-180-之前的版本) (Chinese). Deployments that only use TOTP are not affected.
+> **Rolling back** to a version before 1.11.0 requires a [command-line deployment](../DEPLOYMENT.md#回滾到-1110-之前的版本) because of a Durable Object migration. If you use HOTP and need a version before 1.8.0, [save your current counters](../DEPLOYMENT.md#回滾到-180-之前的版本) first. Both guides are in Traditional Chinese (正體中文).
 
 #### Checking the Merge Result
 
@@ -109,55 +132,57 @@ The `Sync Upstream` workflow is designed to always complete upgrades on **the sa
 
 > If Cloudflare doesn't automatically start redeployment, go to the **Deployments** page and redeploy the latest commit of your current repository — do not delete and reinstall.
 
+<a name="guide"></a>
+
 ## 📖 User Guide
 
 ### Adding Keys
 
-Click the **➕** floating button in the bottom right:
+Click the **+** button in the bottom right to add an account.
 
-- **Scan QR Code** — Camera scan of 2FA QR codes, auto-fill
-- **Select Image** — Upload a QR code screenshot, auto-recognize
-- **Paste Screenshot** — Ctrl+V to paste QR code screenshots from clipboard (great for PC users without cameras)
-- **Drag & Drop Image** — Drag QR code images directly into the dialog, auto-recognize
-- **Manual Add** — Enter service name and Base32 secret (expand advanced settings to adjust digits/period/algorithm)
+- **Scan QR Code** — Use your camera, upload a QR code image, paste a screenshot or drag an image into the dialog.
+- **Add Manually** — Enter the service name and Base32 secret. Open the advanced settings to choose TOTP, HOTP, or Steam Guard and adjust the number of digits, period or algorithm.
 
 ### Daily Use
 
-- **Copy Code**: Click the code digits directly
-- **Manage Keys**: Click **⋯** on the top right of a card → View QR Code / Copy URI / Copy page link / Edit / Delete
-- **Search**: Real-time search by service name or account name in the top search bar
-- **Smart grouping**: Automatically group related services and multiple accounts, with an option to switch back to a flat list; the view used after a refresh can be pinned in Preferences
-- **Sort**: Sort by add time or name
-- **Theme**: Floating action button → **Settings → Preferences → Theme Mode**, then choose light, dark, or follow system
+- Click a code to copy it.
+- Open the **⋮** menu on a card to choose **QR Code**, **Copy URI**, **Copy Link**, **Edit** or **Delete**.
+- Search by service or account name.
+- Use **View & Sort** to group related accounts, switch to a flat list or sort by date or name. You can save the default view in **Preferences**.
+- Choose light, dark or system mode under **Settings → Preferences → Theme**.
 
-### Bulk Import
+<a name="bulk-import"></a>
 
-Click the floating button → **📥 Bulk Import**, supports file import or text paste.
+### Batch Import
+
+Choose **+ → Batch Import** and upload a file or paste the exported text.
 
 **Compatible Formats:**
 
-| Source                 | Format                                     |
-| ---------------------- | ------------------------------------------ |
-| Universal              | `otpauth://` URI text (TXT), CSV, HTML     |
-| Google Authenticator   | Migration QR code (`otpauth-migration://`) |
-| Aegis                  | JSON export file                           |
-| 2FAS                   | `.2fas` export file                        |
-| Bitwarden              | JSON or Authenticator CSV export           |
-| LastPass Authenticator | JSON export file                           |
-| andOTP                 | JSON export file                           |
-| Ente Auth              | Export file                                |
+| Source                 | Format                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| Universal              | `otpauth://` URI text (TXT), JSON, CSV, HTML (plaintext or password-encrypted) |
+| Google Authenticator   | Migration QR code (`otpauth-migration://`)                                     |
+| Aegis                  | JSON export file                                                               |
+| 2FAS                   | `.2fas` export file                                                            |
+| Bitwarden              | JSON or Authenticator CSV export                                               |
+| LastPass Authenticator | JSON export file                                                               |
+| andOTP                 | JSON export file                                                               |
+| Ente Auth              | Export file                                                                    |
+| Watt Toolkit (Steam++) | `.mpo` (password-protected or older unprotected), `.mafile`                    |
 
-### Bulk Export
+<a name="bulk-export"></a>
 
-Click the floating button → **📤 Bulk Export**, supports TXT, JSON, CSV, HTML formats, as well as generating **Google Authenticator migration QR codes** (can be scanned to import directly).
+### Batch Export
+
+Choose **+ → Batch Export** to save a TXT, JSON, CSV, HTML or third-party authenticator file, or generate a migration QR code that Google Authenticator can scan. Exports stay plaintext by default for easy migration; enable the optional password encryption checkbox (`AES-256-GCM + PBKDF2-SHA256`) to protect any exported file (including backup exports) and decrypt or download the original file on import.
 Standard TXT / JSON / CSV / HTML exports prefer the unified backend format while online, and automatically fall back to a compatible local export when offline or when the request body is too large.
 
 ### Backup & Restore
 
-The system backs up automatically (triggered on data changes + daily scheduled check), keeping the latest 100 backups (adjustable in settings).
-New backup files follow **Settings → Default Export Format**. Remote auto-backups use the same extension (`txt`, `json`, `csv`, or `html`).
+The app backs up your accounts when data changes and checks daily for updates. It keeps the latest 100 backups by default. **Default Export & Backup Format** determines the file extension for new local and remote backups.
 
-Click the floating button → **🔄 Restore Config** to view backup list, preview content, restore, or export; you can also upload a `backup_*.(txt|json|csv|html)` file downloaded from WebDAV/S3/OneDrive/Google Drive to preview and restore it.
+Open **+ → Backup & Restore** to preview, restore or export a backup. You can also upload a backup file downloaded from WebDAV, S3, OneDrive or Google Drive.
 
 #### Remote Backup
 
@@ -168,24 +193,24 @@ Supports syncing backups to remote storage, automatically pushing on data change
 - **OneDrive** — After Microsoft OAuth authorization, backups are written into a subfolder inside the app-specific OneDrive folder
 - **Google Drive** — After Google OAuth authorization, backups are written into the configured Google Drive folder
 
-Add and manage remote backup targets in **Settings → Sync Settings**.
+Add and manage remote backup targets in **Settings → Sync**.
 
 Remote backups store the same backup content generated by the app. If `ENCRYPTION_KEY` was configured when the backup was created, the remote file is encrypted ciphertext too; restoring it requires keeping the same `ENCRYPTION_KEY` in the Worker.
 
-Detailed setup steps: [Cloud Drive Setup](../CLOUD_DRIVE_SETUP.md) (currently Chinese).
+See the [Cloud Drive Setup guide](../CLOUD_DRIVE_SETUP.md) (Traditional Chinese, 正體中文).
 
 ### Settings
 
-Click the floating button → **⚙️ Settings**:
+Open **+ → Settings** to manage your account and preferences.
 
-- **Change Password** — Change the admin password
-- **Theme Mode** — Choose light, dark, or follow system
-- **Code Transition Animation** — Disable animations or choose flow, flip, or spotlight
-- **Login Validity** — Customize JWT expiration time
-- **Default Export Format** — Controls the default export choice and the extension used for newly created backups and remote auto-backups
-- **Backup Retention Count** — Adjust auto backup retention count
-- **Remote Backup** — Configure WebDAV/S3/OneDrive/Google Drive backup targets
-- **Sign Out** — One-click clear of the current session cookie and local cache; still works locally when the server is unreachable
+- **Change Password** — Update the admin password.
+- **Theme** — Choose light, dark or system mode.
+- **OTP Transition Animation** — Choose a transition or disable animation.
+- **Session Expiry** — Choose how long you stay signed in.
+- **Default Export & Backup Format** — Set the default format for exports and new backups.
+- **Max Backup Retention** — Set how many backups to keep.
+- **Sync** — Configure remote backup destinations.
+- **Log Out** — Clear the local cache and end your session. If the server is unreachable, the app signs you out locally.
 
 ### Themes
 
@@ -193,7 +218,7 @@ Click the floating button → **⚙️ Settings → Appearance and themes**:
 
 - **Change theme** — Choose the official default theme or a community theme, preview it on the right, and click **Apply appearance** to use it
 - **Import theme** — Install a theme ZIP you built, or add your own theme catalog
-- **Make a theme** — Use v1 to change only colors and layout (no JavaScript); use v2 to design the whole interface, starting from the [theme template](https://github.com/wuzf/2fa-theme-template). See [Custom Themes](../THEMES.md) (currently Chinese)
+- **Make a theme** — Use v1 to change only colors and layout without JavaScript. Use v2 to design the whole interface, starting from the [theme template](https://github.com/wuzf/2fa-theme-template). See [Custom Themes](../THEMES.md) (Traditional Chinese, 正體中文)
 
 If a theme makes the page unusable, open `https://your-domain/?safeMode=1` to turn themes off temporarily.
 
@@ -202,27 +227,33 @@ If a theme makes the page unusable, open `https://your-domain/?safeMode=1` to tu
 - **iOS**: Open in Safari → Share button → Add to Home Screen
 - **Android**: Open in Chrome → Menu (⋮) → Add to Home Screen
 
-After installation, use it like a native app in full screen with offline access support.
+Open the installed app once while online so it can prepare your offline data.
 
 ### Chrome / Edge / Firefox TOTP Filling
 
-Click the extension to select an account, or press `Ctrl+Shift+U` to fill the current TOTP for a previously bound account. Once a website is authorized, the extension can detect and fill its verification fields automatically; multiple matches show an account picker. It supports a single field or 6/8 separate digit fields and does not submit the form.
+Click the extension to select an account. For a previously bound account, press `Ctrl+Shift+U` (`Command+Shift+U` on macOS). On sites you approve, the extension can fill a single field or six or eight separate digit fields. If several accounts match, you can choose one. The form stays open for you to submit. Steam Guard codes are 5 characters and can be viewed and copied in the extension, but are not autofilled.
 
 After signing in to the 2FA instance in the same browser profile and granting instance access, you can close the instance tab. By default, the extension reads secrets through the valid session and computes codes in background memory for each task; sign in again when the session expires. Explicitly enabling offline use saves an independent local secret cache so codes remain available without a network connection or an open instance tab. The cache has no additional password encryption. Authorized extension code can read the entire secret list, but seeds are never sent to the popup or target site. Open Shadow DOM and same-origin iframe fields are supported; HOTP, cross-origin iframes, closed Shadow DOM, and private browsing are not supported.
 
-See the [installation and usage guide](../BROWSER_EXTENSION.md), [Chrome / Edge privacy notice](../../extension/PRIVACY.md), and [Firefox privacy notice](../../extension/PRIVACY_FIREFOX.md) (currently Chinese).
+The [installation guide](../BROWSER_EXTENSION.md) and privacy policies for [Chrome and Edge](../../extension/PRIVACY.md) and [Firefox](../../extension/PRIVACY_FIREFOX.md) are available in Traditional Chinese (正體中文).
+
+<a name="security"></a>
 
 ## 🔒 Security
 
-- **Password**: PBKDF2-SHA256 (100,000 iterations) salted hash, JWT stored in HttpOnly + Secure + SameSite=Strict cookies
-- **Data Encryption**: With `ENCRYPTION_KEY` configured, all secrets, backups, and WebDAV/S3/OneDrive/Google Drive credentials are encrypted with AES-GCM 256-bit; make sure to save the original key — encrypted data cannot be decrypted if lost
-- **Transport**: HTTPS throughout, TLS 1.2+
-- **Privacy**: OTP generated client-side, no usage data collected, fully open source
-- **Login Validity**: Default 30 days, customizable in settings, auto-renewed on active use (auto-extended when < 7 days remaining)
+[**Data storage and recovery**](../../.github/SECURITY.md#storage-en)
+
+- **Password** — The Worker stores a salted PBKDF2-SHA256 hash with 100,000 iterations. Session tokens use HttpOnly, Secure, SameSite=Strict cookies.
+- **Encryption at rest** — With `ENCRYPTION_KEY` set, the Worker encrypts stored account secrets, remote backup credentials and new backups with AES-256-GCM. Ordinary exports and existing plaintext files remain unencrypted. Without a key, account secrets are stored in plaintext.
+- **Transport** — Use HTTPS for your deployment.
+- **Privacy** — The web app generates codes on your device. The public OTP API receives the secret in the request URL.
+- **Session Expiry** — Sessions last 30 days by default. You can change this in settings. Active sessions renew automatically when fewer than seven days remain.
 
 ## 🔗 Public OTP API
 
-Generate verification codes directly via URL without logging in:
+Anyone with an OTP URL can generate codes from its secret. Use sample data when testing and keep real URLs out of logs, screenshots and public posts.
+
+These URLs work without signing in.
 
 ```
 https://your-worker.workers.dev/otp/YOUR_SECRET_KEY
@@ -230,27 +261,29 @@ https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?digits=8&period=60
 https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?type=hotp&counter=5
 ```
 
-Parameters: `type` (totp/hotp), `digits` (6/8), `period` (30/60/120), `algorithm` (sha1/sha256/sha512), `counter` (for HOTP)
+Parameters: `type` (totp/hotp/steam), `digits` (6/8; fixed at 5 for Steam), `period` (30/60/120; fixed at 30 for Steam), `algorithm` (sha1/sha256/sha512; fixed at sha1 for Steam), `counter` (for HOTP)
 
 TOTP pages show both the current and next codes, each available to copy, and update in place when the period ends. HOTP pages use the counter specified in the link; copying does not advance it.
 
 ## 📚 More Documentation
 
-| Document                                     | Description                                                            |
-| -------------------------------------------- | ---------------------------------------------------------------------- |
-| [Deployment Guide](../DEPLOYMENT.md)         | Manual deployment, KV config, Secrets                                  |
-| [Cloud Drive Setup](../CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive setup steps (Chinese)                          |
-| [API Reference](../API_REFERENCE.md)         | Complete API endpoint documentation                                    |
-| [Architecture](../ARCHITECTURE.md)           | System architecture & technical design                                 |
-| [Development Guide](../DEVELOPMENT.md)       | Local development, testing, code style                                 |
-| [PWA Guide](../PWA_GUIDE.md)                 | PWA installation & offline features                                    |
-| [Browser Extension](../BROWSER_EXTENSION.md) | Chrome / Edge / Firefox installation, usage, and permissions (Chinese) |
-| [Custom Themes](../THEMES.md)                | Installing, switching and making themes (Chinese)                      |
-| [Theme SDK](../THEME_APP_SDK.md)             | Interfaces, packaging and checks for full frontend themes (Chinese)    |
+The detailed guides below are in Traditional Chinese (正體中文). For instructions in English, see [Quick Deployment](#quick-deployment), the [User Guide](#guide) and [Data storage and recovery](../../.github/SECURITY.md#storage-en).
+
+| Document                                     | Description                                                  |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| [Deployment Guide](../DEPLOYMENT.md)         | Manual deployment, KV config, Secrets                        |
+| [Cloud Drive Setup](../CLOUD_DRIVE_SETUP.md) | OneDrive / Google Drive setup steps                          |
+| [API Reference](../API_REFERENCE.md)         | Complete API endpoint documentation                          |
+| [Architecture](../ARCHITECTURE.md)           | System architecture & technical design                       |
+| [Development Guide](../DEVELOPMENT.md)       | Local development, testing, code style                       |
+| [PWA Guide](../PWA_GUIDE.md)                 | PWA installation & offline features                          |
+| [Browser Extension](../BROWSER_EXTENSION.md) | Chrome / Edge / Firefox installation, usage, and permissions |
+| [Custom Themes](../THEMES.md)                | Installing, switching and making themes                      |
+| [Theme SDK](../THEME_APP_SDK.md)             | Interfaces, packaging and checks for full frontend themes    |
 
 ## 🤝 Contributing
 
-Welcome to submit [Issues](https://github.com/wuzf/2fa/issues) and [Pull Requests](https://github.com/wuzf/2fa/pulls). For development details, see the [Development Guide](../DEVELOPMENT.md).
+[Report an issue](https://github.com/wuzf/2fa/issues) or [open a pull request](https://github.com/wuzf/2fa/pulls). The [development guide](../DEVELOPMENT.md) covers local setup and testing.
 
 ## 📄 License
 
@@ -268,7 +301,7 @@ Welcome to submit [Issues](https://github.com/wuzf/2fa/issues) and [Pull Request
 
 <div align="center">
 
-**If this project helps you, please give it a ⭐**
+**If 2FA helps you, give the project a star on [GitHub](https://github.com/wuzf/2fa).**
 
 Made with ❤️ by [wuzf](https://github.com/wuzf)
 

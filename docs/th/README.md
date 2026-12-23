@@ -1,6 +1,12 @@
 # 🔐 2FA
 
-ระบบจัดการคีย์การยืนยันตัวตนสองขั้นตอนที่สร้างบน Cloudflare Workers ใช้งานได้ฟรี พร้อมเครือข่ายที่ช่วยให้เข้าถึงได้รวดเร็วทั่วโลก และรองรับการใช้งานออฟไลน์ผ่าน PWA
+ติดตั้งแอปยืนยันตัวตนของคุณเองบน Cloudflare Workers กรอกรหัสอัตโนมัติในเบราว์เซอร์และดูรหัสบนมือถือได้แม้ออฟไลน์
+
+**[ติดตั้งในคลิกเดียว](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [ทดลองใช้](https://2fa-dev.wzf.workers.dev) · [คู่มือ](#guide) · [ลองใช้ธีมออนไลน์](https://2fa-themes.pages.dev/)**
+
+รหัสผ่านสำหรับทดลองใช้ `2fa-Demo.` · อย่าป้อนคีย์ลับจริงในเว็บไซต์ทดลองใช้
+
+![ธีมเริ่มต้นบนเดสก์ท็อปและธีม Cupertino สีเข้มบนมือถือ](../images/overview.webp)
 
 ![Version](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -14,13 +20,31 @@
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**คุณสมบัติหลัก:** สร้างรหัส TOTP/HOTP อัตโนมัติ · เพิ่มคีย์ด้วยการสแกน QR Code/อ่านจากรูปภาพ/วางภาพหน้าจอ/ลากและวางรูปภาพ · จัดเก็บข้อมูลด้วยการเข้ารหัส AES-GCM 256 บิต · นำเข้าหลายรายการจาก Google Authenticator, Aegis, 2FAS, Bitwarden และแอปอื่น ๆ · ส่งออกได้หลายรูปแบบ (TXT/JSON/CSV/HTML/QR Code สำหรับย้ายข้อมูล Google) · สำรองและกู้คืนข้อมูลอัตโนมัติ · ซิงค์ข้อมูลสำรองระยะไกลผ่าน WebDAV/S3/OneDrive/Google Drive · ตั้งค่าความปลอดภัย/การซิงค์/การใช้งาน · รองรับ 15 ภาษาทั่วทั้งโครงการ (ตรวจหาอัตโนมัติ/เลือกเอง) · ธีมสว่าง/มืด/ตามระบบ · UI ที่ปรับตามขนาดหน้าจอและได้รับแรงบันดาลใจจาก Fluent 2
+<a name="community-themes"></a>
+
+## ธีม
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+ด้านบนเป็นเพียงธีมจากชุมชนบางส่วน ดูธีมทั้งหมดได้ที่ [แคตตาล็อกธีมจากชุมชน](https://github.com/wuzf/2fa-theme-mytheme)
+
+## คุณสมบัติหลัก
+
+- สร้างรหัส TOTP/HOTP อัตโนมัติ · เพิ่มคีย์ด้วยการสแกน QR Code/อ่านจากรูปภาพ/วางภาพหน้าจอ/ลากและวางรูปภาพ
+- นำเข้าหลายรายการจาก Google Authenticator, Aegis, 2FAS, Bitwarden และแอปอื่น ๆ · ส่งออกได้หลายรูปแบบ (TXT/JSON/CSV/HTML/QR Code สำหรับย้ายข้อมูล Google)
+- สำรองและกู้คืนข้อมูลอัตโนมัติ · ซิงค์ข้อมูลสำรองระยะไกลผ่าน WebDAV/S3/OneDrive/Google Drive
 
 เว็บแอป ส่วนขยายเบราว์เซอร์ การตั้งค่าเริ่มต้น หน้า OTP สาธารณะ ข้อความ API และเอกสารสำรองข้อมูล รองรับภาษาจีนตัวย่อ จีนตัวเต็ม อังกฤษ ญี่ปุ่น เกาหลี เยอรมัน ฝรั่งเศส สเปน โปรตุเกส (บราซิล) อิตาลี รัสเซีย ตุรกี อินโดนีเซีย เวียดนาม และไทย อินเทอร์เฟซจะใช้ภาษาตามเบราว์เซอร์หรือภาษาที่เลือกเอง และใช้ภาษาอังกฤษหากไม่รองรับภาษาของเบราว์เซอร์ สามารถนำเข้าไฟล์สำรอง CSV/HTML ได้แม้อินเทอร์เฟซจะใช้ภาษาต่างจากตอนสร้างไฟล์
 
 ## 🧩 ส่วนขยายเบราว์เซอร์
 
-ติดตั้ง 2FA Verification Assistant: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**
+ติดตั้ง 2FA Verification Assistant: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**
 
 เปิดลิงก์ติดตั้งในเบราว์เซอร์ที่ตรงกัน หลังติดตั้ง ให้ป้อน URL ของอินสแตนซ์ 2FA ที่คุณโฮสต์เองในการตั้งค่าส่วนขยาย แล้วลงชื่อเข้าใช้อินสแตนซ์นั้นในเบราว์เซอร์เดียวกัน เพื่อดู คัดลอก และกรอกรหัส TOTP การกรอกอัตโนมัติต้องได้รับสิทธิ์สำหรับแต่ละเว็บไซต์ ซึ่งให้ได้ตั้งแต่ครั้งแรกที่กรอกรหัสบนเว็บไซต์นั้น ส่วนขยายต้องใช้อินสแตนซ์ที่ติดตั้งใช้งานจากโครงการนี้ และรองรับอินเทอร์เฟซทั้ง 15 ภาษาที่ระบุข้างต้น Firefox บนเดสก์ท็อปและ Android ต้องเป็นเวอร์ชัน 153 ขึ้นไปและใช้แท็บปกติ ไม่รองรับแท็บคอนเทนเนอร์บนเดสก์ท็อปและแท็บส่วนตัวบนทั้งสองแพลตฟอร์ม ร้านค้าส่วนขยายรองรับ Firefox บน Android ตั้งแต่เวอร์ชัน 1.2.0 แต่ยังไม่ได้ทดสอบด้วยอุปกรณ์จริง Firefox บน Android ไม่มีแป้นพิมพ์ลัดสำหรับส่วนขยาย
 
@@ -33,10 +57,6 @@
 | ![เดสก์ท็อป](../images/screenshot-desktop.png) | ![แท็บเล็ต](../images/screenshot-tablet.png) | ![มือถือ](../images/screenshot-mobile.png) |
 
 ## 🚀 ติดตั้งใช้งานอย่างรวดเร็ว
-
-### เว็บไซต์สาธิต
-
-เข้าใช้งานเว็บไซต์สาธิต (รหัสผ่าน `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### ติดตั้งด้วยคลิกเดียว (แนะนำ)
 
@@ -90,13 +110,13 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 >
 > หรือจะสร้าง `.github/workflows/sync-upstream.yml` เองแล้วคัดลอกเนื้อหาจาก <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml> ก็ได้ จุดเริ่มต้นนี้มีเพียงไม่กี่บรรทัด ขั้นตอนอัปเกรดดึงมาจากที่เก็บโค้ดต้นทาง จึงไม่ต้องแก้ไขอีก จากนั้นทำตามขั้นตอนอัปเกรดด้านบน
 
-> **หากการอัปเกรดก่อนหน้านี้ล้มเหลวด้วยข้อความ `without workflows permission`**: หลังจากเผยแพร่การแก้ไขไปยัง `main` ของต้นทางแล้ว เวิร์กโฟลว์ **Sync Upstream** เดิมที่มีขั้นตอนรวมการตั้งค่าการติดตั้งอัตโนมัติจะอัปเกรดตามขั้นตอนด้านบนได้ โดยไม่ต้องแก้ YAML หรือตั้งค่า PAT ให้เริ่มการรันใหม่ด้วย `main` เพราะแท็กรีลีสเก่ายังไม่มีการแก้ไขนี้ สำหรับกรณีอื่น ดู[การแก้ปัญหาการอัปเกรด](../DEPLOYMENT.md#升级故障排查) (ภาษาจีน)
+> **หากการอัปเกรดก่อนหน้านี้ล้มเหลวด้วยข้อความ `without workflows permission`**: หลังจากเผยแพร่การแก้ไขไปยัง `main` ของต้นทางแล้ว เวิร์กโฟลว์ **Sync Upstream** เดิมที่มีขั้นตอนรวมการตั้งค่าการติดตั้งอัตโนมัติจะอัปเกรดตามขั้นตอนด้านบนได้ โดยไม่ต้องแก้ YAML หรือตั้งค่า PAT ให้เริ่มการรันใหม่ด้วย `main` เพราะแท็กรีลีสเก่ายังไม่มีการแก้ไขนี้ สำหรับกรณีอื่น ดู[การแก้ปัญหาการอัปเกรด](../DEPLOYMENT.md#升級故障排查) (ภาษาจีน)
 
 วิธีนี้ไม่กระทบ Worker การผูก KV หรือ Secrets ที่มีอยู่ **หากตั้งค่า `ENCRYPTION_KEY` แล้ว ไม่ต้องป้อนใหม่ระหว่างอัปเกรด และหากยังไม่ได้ตั้งค่า ก็ยังใช้ขั้นตอนอัปเกรดนี้ได้**
 
 > ⚠️ `ENCRYPTION_KEY` คือคีย์หลักสำหรับถอดรหัสข้อมูลที่มีอยู่ โปรดบันทึกไว้ในโปรแกรมจัดการรหัสผ่านเมื่อสร้างครั้งแรก Cloudflare Secrets ไม่สามารถแสดงค่าได้หลังบันทึก การอัปเกรดตามปกติไม่ต้องป้อนคีย์ใหม่ แต่หากลบคีย์โดยไม่ได้เก็บค่าต้นฉบับไว้ จะไม่สามารถกู้คืนข้อมูลที่เข้ารหัสอยู่ได้
 
-> ⚠️ **การย้อนกลับไปใช้เวอร์ชันก่อน 1.8.0**: ตั้งแต่ 1.8.0 เป็นต้นมา การเพิ่มค่าตัวนับ HOTP จะถูกเก็บแยกจากข้อมูลหลัก ก่อนย้อนเวอร์ชัน ให้เรียกเอนด์พอยต์ compaction หนึ่งครั้งเพื่อเขียนค่าตัวนับกลับเข้าไป มิฉะนั้นตัวนับ HOTP จะกลับไปเป็นค่า ณ ตอนอัปเกรด ดู[ขั้นตอนย้อนเวอร์ชัน](../DEPLOYMENT.md#回滚到-180-之前的版本) (ภาษาจีน) ระบบที่ใช้เฉพาะ TOTP จะไม่ได้รับผลกระทบ
+> ⚠️ **การย้อนกลับไปใช้เวอร์ชันก่อน 1.8.0**: ตั้งแต่ 1.8.0 เป็นต้นมา การเพิ่มค่าตัวนับ HOTP จะถูกเก็บแยกจากข้อมูลหลัก ก่อนย้อนเวอร์ชัน ให้เรียกเอนด์พอยต์ compaction หนึ่งครั้งเพื่อเขียนค่าตัวนับกลับเข้าไป มิฉะนั้นตัวนับ HOTP จะกลับไปเป็นค่า ณ ตอนอัปเกรด ดู[ขั้นตอนย้อนเวอร์ชัน](../DEPLOYMENT.md#回滾到-180-之前的版本) (ภาษาจีน) ระบบที่ใช้เฉพาะ TOTP จะไม่ได้รับผลกระทบ
 
 #### ตรวจสอบผลการรวมการเปลี่ยนแปลง
 
@@ -108,6 +128,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 4. หากคุณมีการตั้งค่า `wrangler.toml` เฉพาะทาง ให้คอมมิตเพิ่มเติมตามความจำเป็น
 
 > หาก Cloudflare ไม่เริ่มติดตั้งใหม่โดยอัตโนมัติ ให้ไปที่หน้า **Deployments** แล้วติดตั้งจากคอมมิตล่าสุดของที่เก็บโค้ดปัจจุบันอีกครั้ง อย่าลบแล้วติดตั้งใหม่
+
+<a name="guide"></a>
 
 ## 📖 คู่มือการใช้งาน
 
@@ -214,6 +236,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 ## 🔒 ความปลอดภัย
 
+[**การจัดเก็บและกู้คืนข้อมูล**](../../.github/SECURITY.md#storage-en)
+
 - **รหัสผ่าน**: ใช้แฮช PBKDF2-SHA256 พร้อม salt (100,000 รอบ) และเก็บ JWT ในคุกกี้แบบ HttpOnly + Secure + SameSite=Strict
 - **การเข้ารหัสข้อมูล**: เมื่อตั้งค่า `ENCRYPTION_KEY` คีย์ลับ ข้อมูลสำรอง และข้อมูลรับรอง WebDAV/S3/OneDrive/Google Drive ทั้งหมดจะเข้ารหัสด้วย AES-GCM 256 บิต โปรดเก็บคีย์ต้นฉบับให้ดี เพราะหากสูญหายจะถอดรหัสข้อมูลที่เข้ารหัสไว้ไม่ได้
 - **การรับส่งข้อมูล**: ใช้ HTTPS ตลอดเส้นทาง และ TLS 1.2+
@@ -268,7 +292,7 @@ https://your-worker.workers.dev/otp/YOUR_SECRET_KEY?type=hotp&counter=5
 
 <div align="center">
 
-**หากโครงการนี้มีประโยชน์กับคุณ โปรดให้ดาว ⭐**
+**หาก 2FA มีประโยชน์กับคุณ ฝากให้ดาวบน [GitHub](https://github.com/wuzf/2fa) ด้วยนะครับ**
 
 สร้างด้วย ❤️ โดย [wuzf](https://github.com/wuzf)
 

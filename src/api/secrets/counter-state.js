@@ -21,12 +21,16 @@ function isSafeCounter(counter) {
 }
 
 export function normalizeGenerationParts(secret) {
+	const parsedDigits = typeof secret?.digits === 'number' ? secret.digits : Number.parseInt(secret?.digits, 10);
+	const digits = Number.isInteger(parsedDigits) && parsedDigits > 0 ? parsedDigits : 6;
 	return {
 		secret: String(secret?.secret || '')
 			.replace(/\s+/g, '')
 			.toUpperCase(),
-		digits: secret?.digits ?? 6,
-		algorithm: String(secret?.algorithm || 'SHA1').toUpperCase(),
+		digits,
+		algorithm: String(secret?.algorithm || 'SHA1')
+			.replace(/-/g, '')
+			.toUpperCase(),
 	};
 }
 
@@ -158,7 +162,7 @@ export async function overlayHOTPCounterStates(env, secrets) {
 }
 
 export async function saveHOTPCounterState(env, secret, counter, knownEpoch = null) {
-	if (!secret?.id) {
+	if (secret?.id === undefined || secret?.id === null || secret?.id === '') {
 		throw new Error('HOTP计数器sidecar缺少密钥ID');
 	}
 	if (!isSafeCounter(counter)) {

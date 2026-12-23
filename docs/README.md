@@ -6,6 +6,7 @@
 
 ### 新使用者
 
+- **[線上體驗主題](https://2fa-themes.pages.dev/)** - 用模擬帳號體驗社群主題，支援切換桌面、平板與手機查看
 - **[部署指南](DEPLOYMENT.md)** - 一鍵部署到 Cloudflare Workers
 - **[PWA 安裝指南](PWA_GUIDE.md)** - 安裝 PWA 到手機和桌面
 - **[瀏覽器擴充功能指南](BROWSER_EXTENSION.md)** - Chrome / Edge / Firefox 商店安裝、驗證碼輔助填充與故障排查
@@ -13,6 +14,7 @@
 
 ### 開發者
 
+- **[主題展示頁構建與釋出](../tools/theme-gallery/README.md)** - 產生離線預覽頁和配置 Cloudflare Pages 自動釋出
 - **[開發文件](DEVELOPMENT.md)** - 本地開發、測試、部署流程
 - **[架構文件](ARCHITECTURE.md)** - 系統設計和技術架構
 - **[API 參考](API_REFERENCE.md)** - API 端點和整合文件
@@ -45,7 +47,7 @@
 
 ## 🔗 其他資源
 
-- [專案主 README](../README.md) - 專案介紹和特性
+- [正體中文使用指南](../README.md) · [中文 Wiki](https://github.com/wuzf/2fa/wiki) · [English README](en/README.md)
 - [GitHub Issues](https://github.com/wuzf/2fa/issues) - 問題反饋
 
 ---

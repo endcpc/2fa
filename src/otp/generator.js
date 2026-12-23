@@ -5,8 +5,28 @@
 
 import { getLogger } from '../utils/logger.js';
 
+/** Steam Guard 驗證碼使用的 5 位字元表（不含易混淆字元） */
+export const STEAM_CODE_ALPHABET = '23456789BCDFGHJKMNPQRTVWXY';
+/** Steam Guard 驗證碼長度 */
+export const STEAM_CODE_DIGITS = 5;
+
 /**
- * 生成 OTP 驗證碼（支援 TOTP、HOTP）
+ * 將動態截斷後的 32 位整數轉換為 Steam Guard 驗證碼
+ * @param {number} binary - RFC 4226 動態截斷結果（31 位非負整數）
+ * @returns {string} 5 位 Steam 驗證碼
+ */
+export function generateSteamCode(binary) {
+	let value = binary;
+	let code = '';
+	for (let i = 0; i < STEAM_CODE_DIGITS; i++) {
+		code += STEAM_CODE_ALPHABET[value % STEAM_CODE_ALPHABET.length];
+		value = Math.floor(value / STEAM_CODE_ALPHABET.length);
+	}
+	return code;
+}
+
+/**
+ * 產生 OTP 驗證碼（支援 TOTP、HOTP、STEAM）
  * @param {string} secret - Base32編碼的金鑰
  * @param {number} loadTime - 頁面載入時間戳
  * @param {Object} options - 可選引數
@@ -22,23 +42,41 @@ export async function generateOTP(secret, loadTime, options = {}) {
 	const logger = options.env ? getLogger(options.env) : null;
 
 	try {
-		const digits = options.digits || 6;
-		const period = options.period || 30;
-		const algorithm = options.algorithm || 'SHA1';
 		const type = options.type || 'TOTP';
+		const normalizedType = String(type).toUpperCase();
+		const isSteam = normalizedType === 'STEAM';
+		const digits = options.digits ?? (isSteam ? STEAM_CODE_DIGITS : 6);
+		const period = options.period ?? 30;
+		const algorithm = options.algorithm || 'SHA1';
+
+		if (!Number.isInteger(digits) || digits <= 0 || digits > 10) {
+			throw new Error('Invalid OTP digits');
+		}
 
 		let counter;
 
-		// 根據型別計算 counter
-		switch (type.toUpperCase()) {
-			case 'HOTP':
-				counter = options.counter || 0;
+		// 根據型別計算 counter（STEAM 與 TOTP 一樣按時間視窗計數）
+		switch (normalizedType) {
+			case 'HOTP': {
+				const rawCounter = options.counter ?? 0;
+				if (!Number.isSafeInteger(rawCounter) || rawCounter < 0) {
+					throw new Error('Invalid HOTP counter');
+				}
+				counter = rawCounter;
 				break;
+			}
 			case 'TOTP':
+			case 'STEAM':
 			default: {
-				// 如果提供了 loadTime，直接使用它（用於測試和客戶端預覽）
+				if (!Number.isFinite(period) || period <= 0) {
+					throw new Error('Invalid TOTP period');
+				}
+				// 如果提供了 loadTime（包含 0），直接使用它（用於測試和客戶端預覽）
 				// 否則使用當前時間
-				const timeForCalculation = loadTime || Math.floor(Date.now() / 1000);
+				const timeForCalculation = loadTime !== undefined && loadTime !== null ? loadTime : Math.floor(Date.now() / 1000);
+				if (!Number.isFinite(timeForCalculation) || timeForCalculation < 0) {
+					throw new Error('Invalid TOTP timestamp');
+				}
 				counter = Math.floor(timeForCalculation / period);
 				break;
 			}
@@ -59,8 +97,8 @@ export async function generateOTP(secret, loadTime, options = {}) {
 
 		const secretBytes = base32toByteArray(secret);
 
-		// 支援多種雜湊演算法
-		const hashAlgorithm = getHashAlgorithm(algorithm);
+		// Steam Guard 固定使用 SHA1 與 5 位字元碼
+		const hashAlgorithm = getHashAlgorithm(isSteam ? 'SHA1' : algorithm);
 
 		const key = await crypto.subtle.importKey('raw', secretBytes, { name: 'HMAC', hash: { name: hashAlgorithm } }, false, ['sign']);
 
@@ -71,7 +109,11 @@ export async function generateOTP(secret, loadTime, options = {}) {
 		const truncatedHash = hmacArray.slice(offset, offset + 4);
 		const otpValue = new DataView(new Uint8Array(truncatedHash).buffer).getUint32(0) & 0x7fffffff;
 
-		// 生成標準數字 OTP
+		if (isSteam) {
+			return generateSteamCode(otpValue);
+		}
+
+		// 產生標準數字 OTP
 		const modulus = Math.pow(10, digits);
 		const otp = (otpValue % modulus).toString().padStart(digits, '0');
 		return otp;
@@ -115,8 +157,11 @@ export function getHashAlgorithm(algorithm) {
  * @throws {Error} 當Base32格式無效時丟擲錯誤
  */
 export function base32toByteArray(base32) {
+	if (typeof base32 !== 'string') {
+		throw new Error('Invalid Base32 secret');
+	}
 	const charTable = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-	const cleanBase32 = base32.toUpperCase().replace(/=/g, '');
+	const cleanBase32 = base32.toUpperCase().replace(/[\s=]/g, '');
 
 	for (const c of cleanBase32) {
 		if (charTable.indexOf(c) === -1) {
@@ -143,6 +188,10 @@ export function base32toByteArray(base32) {
 		}
 	}
 
+	if (bytes.length === 0) {
+		throw new Error('Base32 secret decodes to empty key');
+	}
+
 	return new Uint8Array(bytes);
 }
 
@@ -157,10 +206,16 @@ export function base32toByteArray(base32) {
  * @returns {Promise<string>} OTP驗證碼
  */
 export async function generateTOTP(secret, counter, options = {}) {
+	const _type = options.type || 'TOTP';
+	const isSteam = String(_type).toUpperCase() === 'STEAM';
+	const fallbackDigits = isSteam ? STEAM_CODE_DIGITS : Number.isInteger(options.digits) && options.digits > 0 ? options.digits : 6;
 	try {
-		const digits = options.digits || 6;
+		const digits = options.digits ?? (isSteam ? STEAM_CODE_DIGITS : 6);
 		const algorithm = options.algorithm || 'SHA1';
-		const _type = options.type || 'TOTP';
+
+		if (!Number.isInteger(digits) || digits <= 0 || digits > 10 || !Number.isSafeInteger(counter) || counter < 0) {
+			return '-'.repeat(fallbackDigits);
+		}
 
 		// Base32解碼
 		const key = base32toByteArray(secret);
@@ -173,8 +228,8 @@ export async function generateTOTP(secret, counter, options = {}) {
 		counterView.setUint32(0, highBits, false);
 		counterView.setUint32(4, lowBits, false);
 
-		// 支援多種雜湊演算法
-		const hashAlgorithm = getHashAlgorithm(algorithm);
+		// 支援多種雜湊演算法（Steam 固定 SHA1）
+		const hashAlgorithm = getHashAlgorithm(isSteam ? 'SHA1' : algorithm);
 
 		// 使用Web Crypto API進行HMAC
 		const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: hashAlgorithm }, false, ['sign']);
@@ -187,13 +242,17 @@ export async function generateTOTP(secret, counter, options = {}) {
 		const binary =
 			((hmac[offset] & 0x7f) << 24) | ((hmac[offset + 1] & 0xff) << 16) | ((hmac[offset + 2] & 0xff) << 8) | (hmac[offset + 3] & 0xff);
 
-		// 生成標準數字 OTP (TOTP/HOTP)
+		if (isSteam) {
+			return generateSteamCode(binary);
+		}
+
+		// 產生標準數字 OTP (TOTP/HOTP)
 		const modulus = Math.pow(10, digits);
 		const otp = binary % modulus;
 		return otp.toString().padStart(digits, '0');
 	} catch {
 		// 客戶端預覽失敗時返回佔位符（不記錄日誌，避免汙染客戶端控制台）
-		return '-'.repeat(options.digits || 6);
+		return '-'.repeat(fallbackDigits);
 	}
 }
 
@@ -211,19 +270,21 @@ export async function generateTOTP(secret, counter, options = {}) {
  * @returns {string} otpauth:// URL
  */
 export function generateOTPAuthURL(serviceName, accountName, secret, options = {}) {
-	const digits = options.digits || 6;
-	const period = options.period || 30;
-	const algorithm = options.algorithm || 'SHA1';
 	const type = options.type || 'TOTP';
+	const normalizedType = String(type).toUpperCase();
+	const isSteam = normalizedType === 'STEAM';
+	const digits = isSteam ? STEAM_CODE_DIGITS : options.digits || 6;
+	const period = isSteam ? 30 : options.period || 30;
+	const algorithm = isSteam ? 'SHA1' : options.algorithm || 'SHA1';
 	const counter = options.counter || 0;
 
-	// 構建標籤，格式：服務名:帳戶名
-	const label = serviceName + (accountName ? ':' + encodeURIComponent(accountName) : '');
+	// 構建標籤，格式：服務名:帳戶名（分別編碼，避免二次編碼 accountName）
+	const label = accountName ? `${encodeURIComponent(serviceName)}:${encodeURIComponent(accountName)}` : encodeURIComponent(serviceName);
 
 	// 根據型別構建不同的 URL
 	let scheme, params;
 
-	switch (type.toUpperCase()) {
+	switch (normalizedType) {
 		case 'HOTP':
 			scheme = 'hotp';
 			params = new URLSearchParams({
@@ -232,6 +293,16 @@ export function generateOTPAuthURL(serviceName, accountName, secret, options = {
 				algorithm: algorithm.toUpperCase(),
 				digits: digits.toString(),
 				counter: counter.toString(),
+			});
+			break;
+		case 'STEAM':
+			scheme = 'steam';
+			params = new URLSearchParams({
+				secret: secret.toUpperCase(),
+				issuer: serviceName,
+				algorithm: 'SHA1',
+				digits: String(STEAM_CODE_DIGITS),
+				period: '30',
 			});
 			break;
 		case 'TOTP':
@@ -247,5 +318,5 @@ export function generateOTPAuthURL(serviceName, accountName, secret, options = {
 			break;
 	}
 
-	return `otpauth://${scheme}/${encodeURIComponent(label)}?${params.toString()}`;
+	return `otpauth://${scheme}/${label}?${params.toString()}`;
 }

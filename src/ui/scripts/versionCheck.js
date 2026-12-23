@@ -4,14 +4,28 @@
  */
 
 import { APP_VERSION } from '../../utils/version.js';
+import { SUPPORTED_LANGUAGES } from '../../shared/languages.js';
 
 const GITHUB_REPO = 'wuzf/2fa';
 // 檢查結果快取 24 小時，避免頻繁請求 GitHub API（匿名限額 60 次/小時/IP）
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-/** 官方底部、設定「關於」頁和主題共用的連結 */
+// 本 fork 的說明文件：根目錄 README 是正體中文，其他語言（含 English）位於 docs/<語言>/README.md。
+const DOCS_REPO = 'endcpc/2fa';
+
+/** 正體中文開啟根目錄 README，其他語言使用 docs 下的譯本。 */
+export const DOCUMENTATION_LINKS = Object.freeze(
+	Object.fromEntries(
+		SUPPORTED_LANGUAGES.map((language) => [
+			language,
+			`https://github.com/${DOCS_REPO}/blob/main/${language === 'zh-TW' ? '' : `docs/${language}/`}README.md`,
+		]),
+	),
+);
+
+/** 官方底部、設定「關於」頁和主題共用的連結；頁面預設是正體中文 */
 export const APP_LINKS = Object.freeze({
-	documentation: `https://github.com/${GITHUB_REPO}/blob/main/README.md`,
+	documentation: DOCUMENTATION_LINKS['zh-TW'],
 	feedback: `https://github.com/${GITHUB_REPO}/issues`,
 	source: `https://github.com/${GITHUB_REPO}`,
 	releases: `https://github.com/${GITHUB_REPO}/releases/latest`,
@@ -30,7 +44,17 @@ export function getVersionCheckCode() {
     let availableVersion = null;
     let latestVersionKnown = false;
     const APP_LINKS = ${JSON.stringify(APP_LINKS)};
+    const DOCUMENTATION_LINKS = ${JSON.stringify(DOCUMENTATION_LINKS)};
     const RELEASE_NOTICE_KEY = '2fa-release-notice-dismissed';
+
+    function getDocumentationLink() {
+      return DOCUMENTATION_LINKS[typeof getLanguage === 'function' ? getLanguage() : 'en'] || DOCUMENTATION_LINKS.en;
+    }
+
+    // applyTranslations 在啟動和切換語言時呼叫
+    function refreshDocumentationLinks() {
+      document.querySelectorAll('a[data-documentation-link]').forEach(link => link.setAttribute('href', getDocumentationLink()));
+    }
 
     // 主題通過 SDK 的 host.about 讀取；版本號不帶 v 字首
     function getAppAboutState() {
@@ -40,7 +64,7 @@ export function getVersionCheckCode() {
         upToDate: latestVersionKnown && !availableVersion,
         author: 'wuzf',
         license: 'MIT',
-        links: { ...APP_LINKS }
+        links: { ...APP_LINKS, documentation: getDocumentationLink() }
       };
     }
 

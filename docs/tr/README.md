@@ -1,6 +1,12 @@
 # 🔐 2FA
 
-Cloudflare Workers üzerinde çalışan bir iki faktörlü kimlik doğrulama anahtarı yönetim sistemi. Ücretsiz dağıtım, dünya genelinde hızlandırılmış erişim ve PWA ile çevrimdışı kullanım desteği sunar.
+Kimlik doğrulama uygulamanızı kendi Cloudflare Workers hesabınızda barındırın. Kodları tarayıcıda otomatik doldurun ve telefonunuzda çevrimdışıyken de görüntüleyin.
+
+**[Tek tıkla dağıt](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Canlı demo](https://2fa-dev.wzf.workers.dev) · [Kılavuz](#guide) · [Temaları çevrimiçi dene](https://2fa-themes.pages.dev/)**
+
+Demo parolası `2fa-Demo.` · Demo sitesine gerçek gizli anahtarlarınızı girmeyin.
+
+![Masaüstünde varsayılan görünüm ve telefonda koyu Cupertino teması](../images/overview.webp)
 
 ![Sürüm](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![Lisans](https://img.shields.io/badge/license-MIT-green)
@@ -14,13 +20,31 @@ Cloudflare Workers üzerinde çalışan bir iki faktörlü kimlik doğrulama ana
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**Temel özellikler:** Otomatik TOTP/HOTP kodu üretimi · QR kod tarama, görsel tanıma, ekran görüntüsü yapıştırma ve görsel sürükleyip bırakarak anahtar ekleme · AES-GCM 256 bit şifreli depolama · Google Authenticator, Aegis, 2FAS, Bitwarden ve diğer uygulamalardan toplu içe aktarma · Birden fazla biçimde dışa aktarma (TXT/JSON/CSV/HTML/Google taşıma QR kodları) · Otomatik yedekleme ve geri yükleme · WebDAV/S3/OneDrive/Google Drive ile uzak yedek senkronizasyonu · Güvenlik, senkronizasyon ve tercih ayarları · Proje genelinde 15 dil (otomatik algılama / elle seçim) · Açık, koyu ve sistem temasını izleyen modlar · Fluent 2'den esinlenen, farklı ekranlara uyumlu arayüz
+<a name="community-themes"></a>
+
+## Temalar
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Bunlar topluluk temalarından yalnızca birkaçı; tümünü [topluluk tema kataloğunda](https://github.com/wuzf/2fa-theme-mytheme) bulabilirsiniz.
+
+## Temel özellikler
+
+- Otomatik TOTP/HOTP kodu üretimi · QR kod tarama, görsel tanıma, ekran görüntüsü yapıştırma ve görsel sürükleyip bırakarak anahtar ekleme
+- Google Authenticator, Aegis, 2FAS, Bitwarden ve diğer uygulamalardan toplu içe aktarma · Birden fazla biçimde dışa aktarma (TXT/JSON/CSV/HTML/Google taşıma QR kodları)
+- Otomatik yedekleme ve geri yükleme · WebDAV/S3/OneDrive/Google Drive ile uzak yedek senkronizasyonu
 
 Web uygulaması, tarayıcı eklentileri, ilk kurulum, herkese açık OTP sayfaları, API iletileri ve yedek belgeleri; Basitleştirilmiş Çince, Geleneksel Çince, İngilizce, Japonca, Korece, Almanca, Fransızca, İspanyolca, Portekizce (Brezilya), İtalyanca, Rusça, Türkçe, Endonezce, Vietnamca ve Taycayı destekler. Arayüzler tarayıcının dilini veya elle yapılan seçimi izler; desteklenmeyen tarayıcı dillerinde İngilizce kullanılır. CSV/HTML yedekleri farklı arayüz dilleri arasında içe aktarılabilir.
 
 ## 🧩 Tarayıcı eklentisi
 
-2FA Verification Assistant'ı yükleyin: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
+2FA Verification Assistant'ı yükleyin: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
 
 Yükleme bağlantısını ilgili tarayıcıda açın. Yükledikten sonra eklenti ayarlarına kendi barındırdığınız 2FA kurulumunun URL'sini girin ve TOTP kodlarını görüntülemek, kopyalamak ve doldurmak için aynı tarayıcıda bu kuruluma giriş yapın. Otomatik doldurma her web sitesi için izin gerektirir; bu izni o sitede ilk kez kod doldururken verebilirsiniz. Eklenti, bu projenin dağıtılmış bir kurulumunu gerektirir ve arayüzü yukarıda listelenen 15 dili destekler. Firefox masaüstü ve Android sürümleri için 153 veya üzeri ve normal sekmeler gerekir; masaüstündeki kapsayıcı sekmeleri ve her iki platformdaki özel sekmeler desteklenmez. Android için Firefox, mağazadaki 1.2.0 sürümünden itibaren desteklenir ancak henüz fiziksel bir cihazda test edilmemiştir. Android için Firefox, eklenti klavye kısayolları sunmaz.
 
@@ -33,10 +57,6 @@ Yükleme bağlantısını ilgili tarayıcıda açın. Yükledikten sonra eklenti
 | ![Masaüstü](../images/screenshot-desktop.png) | ![Tablet](../images/screenshot-tablet.png) | ![Mobil](../images/screenshot-mobile.png) |
 
 ## 🚀 Hızlı dağıtım
-
-### Canlı demo
-
-Demo sitesini ziyaret edin (parola: `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### Tek tıkla dağıtım (önerilen)
 
@@ -90,13 +110,13 @@ Tek tıkla dağıtım bağımsız bir depo oluşturur (Fork değildir). Yükselt
 >
 > `.github/workflows/sync-upstream.yml` dosyasını kendiniz oluşturup içeriğini <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml> adresinden de kopyalayabilirsiniz. Giriş dosyası yalnızca birkaç satırdır; yükseltme adımları üst depodan gelir, bu yüzden hiç güncellenmesi gerekmez. Ardından yukarıdaki yükseltme adımlarını izleyin.
 
-> **Önceki bir yükseltme `without workflows permission` hatasıyla başarısız olduysa**: Düzeltme kaynak deponun `main` dalında yayımlandığında, otomatik dağıtım yapılandırması birleştirme adımına sahip mevcut **Sync Upstream** iş akışları, YAML düzenlemeden veya PAT yapılandırmadan yukarıdaki adımlarla yükseltme yapabilir. `main` ile yeni bir çalıştırma başlatın; eski sürüm etiketleri düzeltmeyi içermez. Diğer durumlar için [yükseltme sorunlarını giderme](../DEPLOYMENT.md#升级故障排查) bölümüne bakın (Çince).
+> **Önceki bir yükseltme `without workflows permission` hatasıyla başarısız olduysa**: Düzeltme kaynak deponun `main` dalında yayımlandığında, otomatik dağıtım yapılandırması birleştirme adımına sahip mevcut **Sync Upstream** iş akışları, YAML düzenlemeden veya PAT yapılandırmadan yukarıdaki adımlarla yükseltme yapabilir. `main` ile yeni bir çalıştırma başlatın; eski sürüm etiketleri düzeltmeyi içermez. Diğer durumlar için [yükseltme sorunlarını giderme](../DEPLOYMENT.md#升級故障排查) bölümüne bakın (Çince).
 
 Bu yöntem mevcut Workers, KV bağlamaları veya Secrets üzerinde değişiklik yapmaz. **`ENCRYPTION_KEY` daha önce ayarlandıysa yükseltme sırasında yeniden girmeniz gerekmez; ayarlamadıysanız da bu yükseltme yöntemini kullanabilirsiniz.**
 
 > ⚠️ `ENCRYPTION_KEY`, mevcut verilerin şifresini çözmek için kullanılan ana anahtardır. İlk oluşturulduğunda bir parola yöneticisine kaydettiğinizden emin olun. Cloudflare Secrets kaydedildikten sonra görüntülenemez; normal yükseltmelerde tekrar girilmeleri gerekmez, ancak özgün değeri kaydetmeden anahtarı silerseniz mevcut şifreli veriler kurtarılamaz.
 
-> ⚠️ **1.8.0 öncesi bir sürüme geri dönme**: 1.8.0'dan itibaren HOTP sayaç artışları ana veriden ayrı saklanır. Geri dönmeden önce sayaçları ana veriye geri yazmak için sıkıştırma uç noktasını bir kez çağırın; aksi halde HOTP sayaçları yükseltme anındaki değerlerine döner. [Geri dönüş adımları](../DEPLOYMENT.md#回滚到-180-之前的版本) bölümüne bakın (Çince). Yalnızca TOTP kullanan kurulumlar etkilenmez.
+> ⚠️ **1.8.0 öncesi bir sürüme geri dönme**: 1.8.0'dan itibaren HOTP sayaç artışları ana veriden ayrı saklanır. Geri dönmeden önce sayaçları ana veriye geri yazmak için sıkıştırma uç noktasını bir kez çağırın; aksi halde HOTP sayaçları yükseltme anındaki değerlerine döner. [Geri dönüş adımları](../DEPLOYMENT.md#回滾到-180-之前的版本) bölümüne bakın (Çince). Yalnızca TOTP kullanan kurulumlar etkilenmez.
 
 #### Birleştirme sonucunu kontrol etme
 
@@ -108,6 +128,8 @@ Bu yöntem mevcut Workers, KV bağlamaları veya Secrets üzerinde değişiklik 
 4. `wrangler.toml` içinde çok özel yapılandırmalar kullanıyorsanız gereken ek commit'leri yapın
 
 > Cloudflare yeniden dağıtımı otomatik başlatmazsa **Deployments** sayfasına gidin ve mevcut deponuzun en son commit'ini yeniden dağıtın; silip yeniden kurmayın.
+
+<a name="guide"></a>
 
 ## 📖 Kullanım kılavuzu
 
@@ -214,6 +236,8 @@ Aynı tarayıcı profilinde 2FA kurulumuna giriş yaptıktan ve kurulum erişimi
 
 ## 🔒 Güvenlik
 
+[**Veri depolama ve kurtarma**](../../.github/SECURITY.md#storage-en)
+
 - **Parola**: PBKDF2-SHA256 (100.000 yineleme) ile tuzlanmış özet; JWT, HttpOnly + Secure + SameSite=Strict çerezlerinde saklanır
 - **Veri şifreleme**: `ENCRYPTION_KEY` yapılandırıldığında tüm gizli anahtarlar, yedekler ve WebDAV/S3/OneDrive/Google Drive kimlik bilgileri AES-GCM 256 bit ile şifrelenir; özgün anahtarı mutlaka saklayın — kaybedilirse şifreli veriler çözülemez
 - **İletim**: Baştan sona HTTPS, TLS 1.2+
@@ -268,7 +292,7 @@ TOTP sayfaları hem geçerli hem de sonraki kodu gösterir; her ikisi de kopyala
 
 <div align="center">
 
-**Bu proje işinize yaradıysa lütfen bir ⭐ verin**
+**2FA işinize yarıyorsa projeye [GitHub](https://github.com/wuzf/2fa) üzerinden yıldız verebilirsiniz.**
 
 [wuzf](https://github.com/wuzf) tarafından ❤️ ile geliştirildi
 

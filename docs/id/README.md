@@ -1,6 +1,12 @@
 # 🔐 2FA
 
-Sistem pengelolaan kunci autentikasi dua faktor yang dibangun di atas Cloudflare Workers. Gratis untuk diterapkan, dengan akselerasi global dan dukungan PWA untuk penggunaan offline.
+Jalankan autentikator sendiri di Cloudflare Workers. Isi kode secara otomatis di browser dan lihat kode di ponsel saat offline.
+
+**[Terapkan sekali klik](https://deploy.workers.cloudflare.com/?url=https://github.com/wuzf/2fa) · [Demo](https://2fa-dev.wzf.workers.dev) · [Panduan](#guide) · [Coba tema secara online](https://2fa-themes.pages.dev/)**
+
+Kata sandi demo `2fa-Demo.` · Jangan masukkan kunci asli di situs demo.
+
+![Tampilan bawaan di desktop dan tema Cupertino gelap di ponsel](../images/overview.webp)
 
 ![Versi](https://img.shields.io/github/package-json/v/wuzf/2fa?label=version)
 ![Lisensi](https://img.shields.io/badge/license-MIT-green)
@@ -14,13 +20,31 @@ Sistem pengelolaan kunci autentikasi dua faktor yang dibangun di atas Cloudflare
 
 <!-- README_LANGUAGE_NAV_END -->
 
-**Fitur utama:** Pembuatan kode TOTP/HOTP otomatis · Tambahkan kunci dengan memindai kode QR, mengenali gambar, menempel tangkapan layar, atau menyeret dan melepas gambar · Penyimpanan terenkripsi AES-GCM 256-bit · Impor massal dari Google Authenticator, Aegis, 2FAS, Bitwarden, dan lainnya · Ekspor berbagai format (TXT/JSON/CSV/HTML/kode QR migrasi Google) · Pencadangan dan pemulihan otomatis · Sinkronisasi cadangan jarak jauh melalui WebDAV/S3/OneDrive/Google Drive · Pengaturan keamanan, sinkronisasi, dan preferensi · 15 bahasa di seluruh proyek (deteksi otomatis / pilihan manual) · Tema terang, gelap, atau mengikuti sistem · Antarmuka responsif yang terinspirasi Fluent 2
+<a name="community-themes"></a>
+
+## Tema
+
+|                                           [Cupertino](https://github.com/wuzf/2fa-theme-cupertino)                                            |                                          [Linear Slate](https://github.com/wuzf/2fa-theme-linear)                                          |                                             [Glassmorphism](https://github.com/wuzf/2fa-theme-glassmorphism)                                              |
+| :-------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [![Cupertino](https://raw.githubusercontent.com/wuzf/2fa-theme-cupertino/main/preview.webp)](https://2fa-themes.pages.dev/#cupertino-for-2fa) | [![Linear Slate](https://raw.githubusercontent.com/wuzf/2fa-theme-linear/main/preview.webp)](https://2fa-themes.pages.dev/#linear-for-2fa) | [![Glassmorphism](https://raw.githubusercontent.com/wuzf/2fa-theme-glassmorphism/main/preview.webp)](https://2fa-themes.pages.dev/#glassmorphism-for-2fa) |
+
+|                                         [Pixel](https://github.com/wuzf/2fa-theme-pixel)                                          |                                           [Neon Vault](https://github.com/wuzf/2fa-theme-cyberpunk)                                            |                                          [Sketch](https://github.com/wuzf/2fa-theme-sketch)                                          |
+| :-------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------: |
+| [![Pixel](https://raw.githubusercontent.com/wuzf/2fa-theme-pixel/main/preview.webp)](https://2fa-themes.pages.dev/#pixel-for-2fa) | [![Neon Vault](https://raw.githubusercontent.com/wuzf/2fa-theme-cyberpunk/main/preview.webp)](https://2fa-themes.pages.dev/#cyberpunk-for-2fa) | [![Sketch](https://raw.githubusercontent.com/wuzf/2fa-theme-sketch/main/preview.webp)](https://2fa-themes.pages.dev/#sketch-for-2fa) |
+
+Ini hanya sebagian tema komunitas; semua tema ada di [katalog tema komunitas](https://github.com/wuzf/2fa-theme-mytheme).
+
+## Fitur utama
+
+- Pembuatan kode TOTP/HOTP otomatis · Tambahkan kunci dengan memindai kode QR, mengenali gambar, menempel tangkapan layar, atau menyeret dan melepas gambar
+- Impor massal dari Google Authenticator, Aegis, 2FAS, Bitwarden, dan lainnya · Ekspor berbagai format (TXT/JSON/CSV/HTML/kode QR migrasi Google)
+- Pencadangan dan pemulihan otomatis · Sinkronisasi cadangan jarak jauh melalui WebDAV/S3/OneDrive/Google Drive
 
 Aplikasi web, ekstensi browser, penyiapan awal, halaman OTP publik, pesan API, dan dokumen cadangan mendukung bahasa Tionghoa Sederhana, Tionghoa Tradisional, Inggris, Jepang, Korea, Jerman, Prancis, Spanyol, Portugis (Brasil), Italia, Rusia, Turki, Indonesia, Vietnam, dan Thai. Antarmuka mengikuti bahasa browser atau pilihan manual, dengan bahasa Inggris sebagai bahasa pengganti jika bahasa browser tidak didukung. Cadangan CSV/HTML dapat diimpor lintas bahasa antarmuka.
 
 ## 🧩 Ekstensi browser
 
-Pasang 2FA Verification Assistant: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
+Pasang 2FA Verification Assistant: **[Chrome Web Store](https://chromewebstore.google.com/detail/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/lifeiloiefdlbohelpjajdbopeocalhl)** · **[Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)** · **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)**.
 
 Buka tautan pemasangan di browser yang sesuai. Setelah terpasang, masukkan URL instans 2FA yang Anda kelola sendiri di pengaturan ekstensi, lalu masuk ke instans tersebut di browser yang sama untuk melihat, menyalin, dan mengisi kode TOTP. Pengisian otomatis memerlukan izin untuk setiap situs web, yang dapat Anda berikan saat pertama kali mengisi kode di situs tersebut. Ekstensi ini memerlukan instans proyek yang sudah diterapkan, dan antarmukanya mendukung 15 bahasa di atas. Firefox desktop dan Android memerlukan versi 153 atau lebih baru serta tab normal; tab kontainer di desktop dan tab privat di kedua platform tidak didukung. Firefox untuk Android didukung mulai versi 1.2.0 di toko ekstensi, tetapi belum diuji pada perangkat fisik. Firefox untuk Android tidak menyediakan pintasan keyboard ekstensi.
 
@@ -33,10 +57,6 @@ Buka tautan pemasangan di browser yang sesuai. Setelah terpasang, masukkan URL i
 | ![Desktop](../images/screenshot-desktop.png) | ![Tablet](../images/screenshot-tablet.png) | ![Ponsel](../images/screenshot-mobile.png) |
 
 ## 🚀 Penerapan cepat
-
-### Demo langsung
-
-Kunjungi situs demo (kata sandi `2fa-Demo.`): **[https://2fa-dev.wzf.workers.dev](https://2fa-dev.wzf.workers.dev)**
 
 ### Penerapan sekali klik (disarankan)
 
@@ -90,13 +110,13 @@ Alur kerja ini otomatis mempertahankan nama Worker, binding KV, serta pengaturan
 >
 > Anda juga dapat membuat `.github/workflows/sync-upstream.yml` sendiri dan menyalin isinya dari <https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml>. Entri ini hanya beberapa baris; langkah pembaruannya berasal dari repositori upstream, jadi tidak perlu diperbarui lagi. Setelah itu, ikuti langkah pembaruan di atas.
 
-> **Jika pembaruan sebelumnya gagal dengan `without workflows permission`**: Setelah perbaikan dipublikasikan ke `main` upstream, alur kerja **Sync Upstream** yang sudah memiliki langkah penggabungan konfigurasi penerapan otomatis dapat memperbarui dengan langkah di atas tanpa mengedit YAML atau mengonfigurasi PAT. Mulai eksekusi baru dengan `main`; tag rilis lama tidak menyertakan perbaikan ini. Untuk kasus lainnya, lihat [pemecahan masalah pembaruan](../DEPLOYMENT.md#升级故障排查) (bahasa Tionghoa).
+> **Jika pembaruan sebelumnya gagal dengan `without workflows permission`**: Setelah perbaikan dipublikasikan ke `main` upstream, alur kerja **Sync Upstream** yang sudah memiliki langkah penggabungan konfigurasi penerapan otomatis dapat memperbarui dengan langkah di atas tanpa mengedit YAML atau mengonfigurasi PAT. Mulai eksekusi baru dengan `main`; tag rilis lama tidak menyertakan perbaikan ini. Untuk kasus lainnya, lihat [pemecahan masalah pembaruan](../DEPLOYMENT.md#升級故障排查) (bahasa Tionghoa).
 
 Cara ini tidak memengaruhi Workers, binding KV, atau Secrets yang sudah ada. **Jika `ENCRYPTION_KEY` sudah diatur, Anda tidak perlu memasukkannya lagi saat memperbarui; jika belum diatur, Anda tetap dapat menggunakan proses pembaruan ini.**
 
 > ⚠️ `ENCRYPTION_KEY` adalah kunci utama untuk mendekripsi data yang sudah ada. Pastikan Anda menyimpannya ke pengelola kata sandi saat pertama kali dibuat. Cloudflare Secrets tidak dapat dilihat setelah disimpan; pembaruan normal tidak memerlukan input ulang, tetapi jika Anda menghapusnya tanpa menyimpan nilai aslinya, data terenkripsi yang ada tidak dapat dipulihkan.
 
-> ⚠️ **Kembali ke versi sebelum 1.8.0**: Sejak 1.8.0, kenaikan penghitung HOTP disimpan terpisah dari data utama. Sebelum kembali ke versi lama, panggil endpoint pemadatan sekali untuk menulis penghitung kembali ke data utama; jika tidak, penghitung HOTP akan kembali ke nilai saat pembaruan dilakukan. Lihat [langkah kembali ke versi lama](../DEPLOYMENT.md#回滚到-180-之前的版本) (bahasa Tionghoa). Instalasi yang hanya menggunakan TOTP tidak terpengaruh.
+> ⚠️ **Kembali ke versi sebelum 1.8.0**: Sejak 1.8.0, kenaikan penghitung HOTP disimpan terpisah dari data utama. Sebelum kembali ke versi lama, panggil endpoint pemadatan sekali untuk menulis penghitung kembali ke data utama; jika tidak, penghitung HOTP akan kembali ke nilai saat pembaruan dilakukan. Lihat [langkah kembali ke versi lama](../DEPLOYMENT.md#回滾到-180-之前的版本) (bahasa Tionghoa). Instalasi yang hanya menggunakan TOTP tidak terpengaruh.
 
 #### Memeriksa hasil penggabungan
 
@@ -108,6 +128,8 @@ Alur kerja `Sync Upstream` dirancang agar selalu menyelesaikan pembaruan pada **
 4. Jika Anda menggunakan konfigurasi `wrangler.toml` yang sangat khusus, tambahkan commit sesuai kebutuhan
 
 > Jika Cloudflare tidak otomatis memulai penerapan ulang, buka halaman **Deployments** dan terapkan ulang commit terbaru dari repositori Anda saat ini — jangan menghapus dan memasang ulang.
+
+<a name="guide"></a>
 
 ## 📖 Panduan pengguna
 
@@ -214,6 +236,8 @@ Lihat [panduan pemasangan dan penggunaan](../BROWSER_EXTENSION.md), [pemberitahu
 
 ## 🔒 Keamanan
 
+[**Penyimpanan dan pemulihan data**](../../.github/SECURITY.md#storage-en)
+
 - **Kata sandi**: Hash dengan salt menggunakan PBKDF2-SHA256 (100.000 iterasi); JWT disimpan dalam cookie HttpOnly + Secure + SameSite=Strict
 - **Enkripsi data**: Jika `ENCRYPTION_KEY` dikonfigurasi, semua kunci rahasia, cadangan, dan kredensial WebDAV/S3/OneDrive/Google Drive dienkripsi dengan AES-GCM 256-bit; pastikan nilai kunci asli disimpan — data terenkripsi tidak dapat didekripsi jika kunci hilang
 - **Transmisi**: HTTPS menyeluruh, TLS 1.2+
@@ -268,7 +292,7 @@ Silakan kirim [Issue](https://github.com/wuzf/2fa/issues) dan [Pull Request](htt
 
 <div align="center">
 
-**Jika proyek ini membantu Anda, berikan ⭐**
+**Jika 2FA bermanfaat, beri proyek ini bintang di [GitHub](https://github.com/wuzf/2fa).**
 
 Dibuat dengan ❤️ oleh [wuzf](https://github.com/wuzf)
 

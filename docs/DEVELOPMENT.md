@@ -1107,6 +1107,8 @@ npx wrangler secret list
 
 **釋出流程**:
 
+根目錄 [README.md](../README.md) 是正體中文首頁，[English README](en/README.md) 位於 `docs/en/`。發版指令碼同步這兩份檔案的版本徽章。新版本的釋出說明建議同時提供英文和正體中文摘要，方便兩種語言的讀者查看更新與升級注意事項。
+
 1. 在 `docs/releases/v<版本号>.md` 編寫本次釋出說明，包括功能、修復、升級方法和完整變更連結。GitHub Release 標題統一使用標籤名（如 `v1.9.0`），功能摘要放在說明正文；手動補發也遵循此規則。
 2. 確認功能修改已提交，再執行 `npm run release:patch`、`npm run release:minor`、`npm run release:major` 或 `node scripts/release.js <版本号>`。除本次釋出說明與未暫存的本地 `wrangler.toml` 配置外，工作區須保持乾淨。指令碼先依次執行 `npm run lint`、全量測試、Worker 構建和擴充功能打包（`npm run package:extension`），與 **Publish release** 工作流的檢查相同，任一失敗即中止且不改動版本號；隨後同步版本檔案，把釋出說明一併提交併建立對應標籤；此時僅完成本地準備。`--skip-tests` 只跳過測試，lint 與構建照常執行。
 3. 確認正式釋出後，按指令碼輸出執行 `git push --atomic origin HEAD v<版本号>`，只推送本次標籤。已單獨完成版本提交時，可先在該提交上建立對應標籤，再執行同樣的推送步驟。

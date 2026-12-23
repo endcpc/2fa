@@ -4,7 +4,7 @@
  * 發版時與 package.json、git tag 一起更新
  */
 
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.1.1';
 
 /**
  * 比較兩個語義化版本號（支援 "v" 字首）

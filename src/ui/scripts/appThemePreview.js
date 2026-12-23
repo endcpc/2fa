@@ -137,7 +137,11 @@ export function createAppPreviewMockSdk({ config, call, report, now = Date.now, 
 					author: 'wuzf',
 					license: 'MIT',
 					links: {
-						documentation: 'https://github.com/wuzf/2fa/blob/main/README.md',
+						// This mock is serialized into an isolated frame. Keep it aligned with DOCUMENTATION_LINKS.
+						documentation:
+							config.language === 'zh-TW'
+								? 'https://github.com/endcpc/2fa/blob/main/README.md'
+								: `https://github.com/endcpc/2fa/blob/main/docs/${config.language || 'en'}/README.md`,
 						feedback: 'https://github.com/wuzf/2fa/issues',
 						source: 'https://github.com/wuzf/2fa',
 						releases: 'https://github.com/wuzf/2fa/releases/latest',
@@ -575,6 +579,7 @@ export function createAppThemePreview(ports) {
 	let current = null,
 		generation = 0,
 		disposed = false;
+	const pendingRevocations = new Set();
 	let state = Object.freeze({ status: 'closed' });
 	function publish(status, reason, token = current) {
 		state = Object.freeze({ status, ...(reason ? { reason } : {}), ...(token?.cap ? { expiresAt: token.cap.expiresAt } : {}) });
@@ -610,12 +615,19 @@ export function createAppThemePreview(ports) {
 	}
 	function revoke(cap) {
 		if (!/^[a-f0-9]{64}$/.test(cap?.capabilityId || '')) {
-			return;
+			return Promise.resolve();
 		}
 		try {
-			Promise.resolve(request('/api/themes/preview-capabilities/' + cap.capabilityId, { method: 'DELETE' })).catch(() => {});
+			const promise = Promise.resolve(request('/api/themes/preview-capabilities/' + cap.capabilityId, { method: 'DELETE' }))
+				.catch(() => {})
+				.finally(() => {
+					pendingRevocations.delete(promise);
+				});
+			pendingRevocations.add(promise);
+			return promise;
 		} catch {
 			/* fixed server TTL bounds failed revocation */
+			return Promise.resolve();
 		}
 	}
 	function destroy(token) {
@@ -966,6 +978,7 @@ export function createAppThemePreview(ports) {
 		open,
 		update,
 		close,
+		flushRevocations: () => Promise.allSettled([...pendingRevocations]),
 		getState: () => state,
 		dispose() {
 			if (disposed) {

@@ -53,7 +53,7 @@ export function getHTMLParserCode() {
                 return;
               }
 
-              let issuer = '', account = '', secret = '', algo = 'SHA1', digits = 6, period = 30, type = 'totp';
+              let issuer = '', account = '', secret = '', algo = 'SHA1', digits = 6, period = 30, type = 'totp', counter = 0;
 
               paragraphs.forEach((p, idx) => {
                 const boldText = p.querySelector('b');
@@ -76,6 +76,9 @@ export function getHTMLParserCode() {
                   secret = value;
                 } else if (text.startsWith('Period:')) {
                   period = parseInt(value) || 30;
+                } else if (text.startsWith('Counter:')) {
+                  const parsedCounter = parseInt(value, 10);
+                  counter = Number.isSafeInteger(parsedCounter) && parsedCounter >= 0 ? parsedCounter : 0;
                 }
               });
 
@@ -107,7 +110,10 @@ export function getHTMLParserCode() {
               if (period !== 30) params.set('period', period);
               if (algo !== 'SHA1') params.set('algorithm', algo);
 
-              const protocol = type === 'hotp' ? 'hotp' : 'totp';
+              const protocol = type === 'hotp' ? 'hotp' : type === 'steam' ? 'steam' : 'totp';
+              if (protocol === 'hotp') {
+                params.set('counter', String(counter));
+              }
               const otpauthUrl = 'otpauth://' + protocol + '/' + label + '?' + params.toString();
               otpauthUrls.push(otpauthUrl);
 
@@ -154,6 +160,8 @@ export function getHTMLParserCode() {
                 label = encodeURIComponent(issuer) + ':' + encodeURIComponent(account);
               } else if (issuer) {
                 label = encodeURIComponent(issuer);
+              } else if (account) {
+                label = encodeURIComponent(account);
               } else {
                 label = 'Unknown';
               }
@@ -162,9 +170,10 @@ export function getHTMLParserCode() {
               params.set('secret', secret);
               if (issuer) params.set('issuer', issuer);
 
-              const type = cells.length >= 8 && cells[3].textContent.trim().toUpperCase() === 'HOTP' ? 'hotp' : 'totp';
+              const rawType = cells.length >= 8 ? cells[3].textContent.trim().toUpperCase() : 'TOTP';
+              const type = rawType === 'HOTP' ? 'hotp' : rawType === 'STEAM' ? 'steam' : 'totp';
               if (cells.length >= 8) {
-                params.set('digits', cells[4].textContent.trim() || '6');
+                params.set('digits', cells[4].textContent.trim() || (type === 'steam' ? '5' : '6'));
                 params.set('algorithm', cells[6].textContent.trim() || 'SHA1');
                 if (type === 'hotp') params.set('counter', cells[7].textContent.trim() || '0');
                 else params.set('period', cells[5].textContent.trim() || '30');
