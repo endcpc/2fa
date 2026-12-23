@@ -375,7 +375,7 @@ async function clickClosedAutofillRetry(context, page) {
 		await expect
 			.poll(async () => {
 				const { nodes } = await session.send('Accessibility.getFullAXTree');
-				retry = nodes.find((node) => node.role?.value === 'button' && node.name?.value === '重试');
+				retry = nodes.find((node) => node.role?.value === 'button' && node.name?.value === '重試');
 				return Boolean(retry?.backendDOMNodeId);
 			})
 			.toBe(true);
@@ -397,7 +397,7 @@ function fillChoiceState(fillSelector) {
 		return {
 			fillable: Boolean(button && !button.disabled),
 			hidden: input.closest('label').hidden,
-			automatic: input.closest('label').textContent.includes('以后在此网站自动填入'),
+			automatic: input.closest('label').textContent.includes('以後在此網站自動填入'),
 			checked: input.checked,
 			autofill: document.querySelector('#autofill-site').checked,
 		};
@@ -440,7 +440,7 @@ async function authorizeJumpserverThroughPopup({ context, options, extensionId, 
 				})()`),
 			)
 			.toBe(true);
-		expect(await popup.evaluate(`document.querySelector('#autofill-site').closest('label').textContent`)).toContain('在此网站自动填充');
+		expect(await popup.evaluate(`document.querySelector('#autofill-site').closest('label').textContent`)).toContain('在此網站自動填入');
 		beforeClick = await target.evaluate(() => ({ value: document.querySelector('input[name="code"]').value, ...window.fixtureState }));
 		await popup.click('#autofill-site');
 		await expect
@@ -1167,7 +1167,7 @@ for (const brand of ['chrome', 'edge']) {
 					// The popup closes itself shortly after reporting both results.
 					await expect
 						.poll(() => popup.evaluate(`document.querySelector('#status').textContent`), { intervals: [100] })
-						.toContain('验证码已填入，以后此网站会自动填入');
+						.toContain('驗證碼已填入，以後此網站會自動填入');
 				} finally {
 					await popup.close();
 				}
@@ -1310,7 +1310,7 @@ for (const brand of ['chrome', 'edge']) {
 				// automation must remain disabled until separately authorized again.
 				await options.locator('#instance-origin').fill(instanceOrigin);
 				await options.locator('#connect-instance').click();
-				await expect(options.locator('#status')).toContainText('1 个账户');
+				await expect(options.locator('#status')).toContainText('1 個帳戶');
 				const revisit = await openTarget(GITHUB);
 				await expectUnfilled(revisit);
 				const sites = await options.evaluate(() => chrome.storage.local.get('autofillSites'));

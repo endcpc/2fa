@@ -164,7 +164,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 					await expect(popup.locator('.preview-code').first()).toHaveText(/^\d{6}$/);
 					await expect(target.locator('#totpPin')).toHaveValue('');
 				} else {
-					await expect(popup.locator('#status')).toContainText('账号已变化');
+					await expect(popup.locator('#status')).toContainText('帳號已變更');
 					await expect(target.locator('#totpPin')).toHaveValue('');
 					expect(fillStartedAtTimeRead).not.toBeNull();
 					expect(accountChangedAtTimeRead).toBe(fillStartedAtTimeRead + 1);

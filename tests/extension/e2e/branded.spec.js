@@ -225,7 +225,7 @@ for (const brand of ['chrome', 'edge']) {
 			await expect.poll(() => context.pages().some((page) => page.url() === optionsUrl)).toBe(true);
 			const optionsPage = context.pages().find((page) => page.url() === optionsUrl);
 			const optionsFocus = await trackRealTabFocus(context, optionsPage);
-			await expect(optionsPage.getByLabel('2FA 地址', { exact: true })).toBeVisible();
+			await expect(optionsPage.getByLabel('2FA 網址', { exact: true })).toBeVisible();
 			expect((await serviceWorker.evaluate(() => chrome.permissions.getAll())).origins).toEqual([]);
 			await expect(optionsPage.getByRole('link', { name: '查看部署指南' })).toHaveAttribute(
 				'href',
@@ -236,13 +236,13 @@ for (const brand of ['chrome', 'edge']) {
 			await setupPopup.goto(`chrome-extension://${extensionId}/popup.html`);
 			await expect(setupPopup.locator('#setup-guide')).toBeVisible();
 			await expect(setupPopup.locator('#actions')).toBeHidden();
-			await expect(setupPopup.getByRole('link', { name: 'GitHub 项目 · wuzf/2fa' })).toHaveAttribute('href', 'https://github.com/wuzf/2fa');
+			await expect(setupPopup.getByRole('link', { name: 'GitHub 專案 · wuzf/2fa' })).toHaveAttribute('href', 'https://github.com/wuzf/2fa');
 			await setupPopup.screenshot({ path: testInfo.outputPath('first-run-popup.png') });
 			await setupPopup.emulateMedia({ colorScheme: 'dark' });
 			await setupPopup.screenshot({ path: testInfo.outputPath('first-run-popup-dark.png') });
 			await setupPopup.setViewportSize({ width: 380, height: 280 });
 			expect(await setupPopup.locator('#setup-guide').evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-			await setupPopup.getByRole('button', { name: '已有实例，前往设置' }).click();
+			await setupPopup.getByRole('button', { name: '已有執行個體，前往設定' }).click();
 			await expect.poll(() => context.pages().filter((page) => page.url() === optionsUrl).length).toBe(1);
 			expect(context.pages().every((page) => !page.url().startsWith('https://github.com'))).toBe(true);
 			await setupPopup.close();
@@ -257,10 +257,10 @@ for (const brand of ['chrome', 'edge']) {
 				host: SOURCE_PERMISSION,
 			});
 			await managerPage.close();
-			await optionsPage.getByLabel('2FA 地址', { exact: true }).fill(fixture.sourceOrigin);
+			await optionsPage.getByLabel('2FA 網址', { exact: true }).fill(fixture.sourceOrigin);
 			await optionsPage.locator('#connect-instance').click();
 			await expect(optionsPage.locator('#status')).toHaveAttribute('data-tone', 'error');
-			await expect(optionsPage.locator('#status')).toContainText('登录');
+			await expect(optionsPage.locator('#status')).toContainText('登入');
 			await expect(optionsPage.locator('#check-instance')).toBeVisible();
 			expect(fixture.requests.secrets).toHaveLength(1);
 			expect(fixture.requests.secrets[0]).toEqual({ cookie: '', authorization: '' });
@@ -281,7 +281,7 @@ for (const brand of ['chrome', 'edge']) {
 			await sourcePage.close();
 			await optionsPage.bringToFront();
 			await expect.poll(optionsFocus).toMatchObject({ visibility: 'visible', focused: true });
-			await expect(optionsPage.locator('#status')).toHaveText('已连接 · 13 个账户');
+			await expect(optionsPage.locator('#status')).toHaveText('已連線 · 13 個帳戶');
 			expect((await optionsFocus()).events).toEqual(
 				expect.arrayContaining([
 					expect.objectContaining({ type: 'blur', focused: false, trusted: true }),
@@ -403,7 +403,7 @@ for (const brand of ['chrome', 'edge']) {
 				await expect(targetPage.locator('#otp')).toHaveValue('');
 				await expect.poll(async () => (await readPopup()).nextCode).toBe(expectedCode(fixture.serverTimeMs + 30000));
 				await clickPopup('.preview-next-code');
-				await expect.poll(async () => (await readPopup()).toastText?.trim()).toBe('下一组验证码已复制');
+				await expect.poll(async () => (await readPopup()).toastText?.trim()).toBe('下一組驗證碼已複製');
 				await expect.poll(async () => (await readPopup()).toastOpacity).toBe('1');
 				const toastLayout = await popup.send('Runtime.evaluate', {
 					expression: `(() => {
@@ -429,8 +429,8 @@ for (const brand of ['chrome', 'edge']) {
 				await clickPopup('.preview-code');
 				await expect.poll(async () => (await readPopup()).toastHidden).toBe(false);
 				await expect.poll(async () => (await readPopup()).toastOpacity).toBe('1');
-				expect((await readPopup()).toastText.trim()).toBe('验证码已复制');
-				expect((await readPopup()).status).not.toBe('验证码已复制');
+				expect((await readPopup()).toastText.trim()).toBe('驗證碼已複製');
+				expect((await readPopup()).status).not.toBe('驗證碼已複製');
 				const screenshot = await popup.send('Page.captureScreenshot', { format: 'png' });
 				const screenshotPath = testInfo.outputPath('real-toolbar-popup.png');
 				writeFileSync(screenshotPath, Buffer.from(screenshot.data, 'base64'));

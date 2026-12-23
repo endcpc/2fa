@@ -156,7 +156,7 @@ document.querySelector('form').addEventListener('submit', event => {
 		await expect(options.locator('#connect-instance')).toBeEnabled();
 		await options.locator('#offline-enabled').check();
 		await options.locator('#connect-instance').click();
-		await expect(options.locator('#status')).toContainText(`可离线使用 · ${records.length} 个账户`);
+		await expect(options.locator('#status')).toContainText(`可離線使用 · ${records.length} 個帳戶`);
 		await expect(options.locator('#offline-enabled')).toBeChecked();
 		await expect(options.locator('#connection-editor')).toBeVisible();
 		await expect(options.locator('#import-offline')).toBeHidden();
@@ -304,14 +304,14 @@ for (const brand of ['chrome', 'edge']) {
 				const otherOrigin = instanceOrigin.replace('127.0.0.1', 'localhost');
 				const draft = 'https://draft.example';
 				await options.locator('#instance-origin').fill(draft);
-				await expect(options.locator('#connect-instance')).toHaveText('保存并连接');
+				await expect(options.locator('#connect-instance')).toHaveText('儲存並連線');
 				await second.locator('#instance-origin').fill(otherOrigin);
 				await expect(second.locator('#connect-instance')).toBeEnabled();
-				await expect(second.locator('#connect-instance')).toHaveText('保存并连接');
+				await expect(second.locator('#connect-instance')).toHaveText('儲存並連線');
 				await second.locator('#connect-instance').click();
 				await expect(second.locator('#current-instance')).toHaveText(otherOrigin);
 				await expect(second.locator('#instance-origin')).toHaveValue(otherOrigin);
-				await expect(second.locator('#connect-instance')).toHaveText('检查连接');
+				await expect(second.locator('#connect-instance')).toHaveText('檢查連線');
 				await options.bringToFront();
 				await expect(options.locator('#instance-origin')).toHaveValue(draft);
 				await expect(options.locator('#connection-summary')).toBeVisible();
@@ -322,10 +322,10 @@ for (const brand of ['chrome', 'edge']) {
 				await expect(options.locator('#connection-editor')).toBeVisible();
 				await expect(options.locator('#instance-origin')).toHaveValue(otherOrigin);
 				await expect(options.locator('#instance-origin')).toBeFocused();
-				await expect(options.locator('#connect-instance')).toHaveText('检查连接');
+				await expect(options.locator('#connect-instance')).toHaveText('檢查連線');
 				await expect(options.locator('#connection-summary')).toBeHidden();
 				await expect(options.locator('#offline-enabled')).not.toBeChecked();
-				await expect(options.locator('#status')).toContainText('1 个账户');
+				await expect(options.locator('#status')).toContainText('1 個帳戶');
 				await expect(options.locator('#status')).not.toHaveAttribute('data-tone', 'error');
 				await expect(options.locator('#check-instance')).toBeHidden();
 			},
@@ -378,7 +378,7 @@ for (const brand of ['chrome', 'edge']) {
 			Array.from({ length: 187 }, (_, index) => account(index)),
 			async (fixture) => {
 				const { context, worker, options, instanceOrigin, targetOrigin, requestCounts, openPopup, disconnect } = fixture;
-				await expect(options.locator('#status')).toHaveText('可离线使用 · 187 个账户');
+				await expect(options.locator('#status')).toHaveText('可離線使用 · 187 個帳戶');
 				expect(await worker.evaluate(() => globalThis.fixtureFetchPaths)).toEqual(
 					expect.arrayContaining(['/api/secrets', '/api/time', '/api/favicon/google.com']),
 				);
@@ -389,7 +389,7 @@ for (const brand of ['chrome', 'edge']) {
 				const requestsBefore = await requestCounts();
 				const popup = await openPopup();
 				await popup.setViewportSize({ width: 380, height: 600 });
-				await expect(popup.locator('#target-origin')).toHaveText('当前页面仅支持复制');
+				await expect(popup.locator('#target-origin')).toHaveText('目前頁面僅支援複製');
 				await expect(popup.locator('#status')).toBeHidden();
 				await expectPopupLayout(popup, 3);
 				const searchBounds = await popup.locator('#account-search').boundingBox();
@@ -434,7 +434,7 @@ for (const brand of ['chrome', 'edge']) {
 				await popup.locator('.account-card').first().scrollIntoViewIfNeeded();
 				await assertCurrentCode(popup.locator('.preview-code').first(), worker);
 				await popup.locator('.preview-code').first().click();
-				await expect(popup.locator('#copy-toast')).toContainText('验证码已复制');
+				await expect(popup.locator('#copy-toast')).toContainText('驗證碼已複製');
 				const lastCard = popup.locator('.account-card').last();
 				await lastCard.scrollIntoViewIfNeeded();
 				await assertCurrentCode(lastCard.locator('.preview-code'), worker);
@@ -481,13 +481,13 @@ for (const brand of ['chrome', 'edge']) {
 			// Clear through the real switch so both the background's memory and
 			// its persistent cache are gone before reconnecting while offline.
 			await options.locator('#offline-enabled').uncheck();
-			await expect(options.locator('#status')).toHaveText('已关闭离线使用，本地密钥已清除');
+			await expect(options.locator('#status')).toHaveText('已關閉離線使用，本機金鑰已清除');
 			await options.locator('#offline-enabled').check();
 			await expect(options.locator('#status')).toHaveAttribute('data-tone', 'error');
 			await expect(options.locator('#import-offline')).toBeVisible();
 			const requestsBeforeImport = await requestCounts();
 			await options.locator('#import-offline').click();
-			await expect(options.locator('#status')).toHaveText('可离线使用 · 2 个账户');
+			await expect(options.locator('#status')).toHaveText('可離線使用 · 2 個帳戶');
 			await expect(options.locator('#import-offline')).toBeHidden();
 			expect(await requestCounts()).toEqual(requestsBeforeImport);
 			expect(await worker.evaluate(async () => (await chrome.storage.local.get('offlineCache')).offlineCache.serviceIcons)).toEqual({
@@ -508,7 +508,7 @@ for (const brand of ['chrome', 'edge']) {
 			await assertCurrentCode(popup.locator('.preview-code').first(), worker);
 			await expectOfflineServiceIcons(popup);
 			await popup.locator('.preview-code').first().click();
-			await expect(popup.locator('#copy-toast')).toContainText('验证码已复制');
+			await expect(popup.locator('#copy-toast')).toContainText('驗證碼已複製');
 			await popup.close();
 			const reopenedPopup = await openPopup();
 			await expectOfflineServiceIcons(reopenedPopup);
@@ -517,7 +517,7 @@ for (const brand of ['chrome', 'edge']) {
 			expect(await requestCounts()).toEqual(requestsBefore);
 			expect(context.pages().some((page) => page.url().startsWith(instanceOrigin + '/'))).toBe(false);
 			await options.locator('#offline-enabled').uncheck();
-			await expect(options.locator('#status')).toHaveText('已关闭离线使用，本地密钥已清除');
+			await expect(options.locator('#status')).toHaveText('已關閉離線使用，本機金鑰已清除');
 			await expect(options.locator('#connection-mode')).toHaveCount(0);
 			await expect(options.locator('#offline-enabled')).not.toBeChecked();
 			expect(

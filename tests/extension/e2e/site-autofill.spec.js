@@ -162,7 +162,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 							.locator('.account-fill')
 							.first()
 							.evaluate((button) => button.click());
-						await expect(popup.locator('#status')).toContainText('复制');
+						await expect(popup.locator('#status')).toContainText('複製');
 						await expect(popup.locator('#fill-focused')).toBeVisible();
 						await expect(popup.locator('.preview-code').first()).toBeEnabled();
 						// Refreshing a preview consumes another flow, but must not replay
@@ -208,7 +208,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 				// one and stays visible, even for a unique match. It starts checked for
 				// the remembered account, or on a website that remembers none.
 				await expect(rememberChoice).toBeVisible();
-				await expect(rememberChoice).toContainText('以后在此网站自动填入');
+				await expect(rememberChoice).toContainText('以後在此網站自動填入');
 				await expect(popup.locator('#remember-binding')).toBeChecked();
 				await expect(popup.locator('#autofill-site')).toBeChecked({ checked: filledEarlier });
 				if (scenario.name === 'unique-service' || scenario.name === 'no-input') {

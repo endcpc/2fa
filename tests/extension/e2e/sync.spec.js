@@ -178,7 +178,7 @@ async function withSyncFixture(brand, records, run, fixtureOptions = {}) {
 		await expect(options.locator('#connect-instance')).toBeEnabled();
 		await options.locator('#offline-enabled').check();
 		await options.locator('#connect-instance').click();
-		await expect(options.locator('#status')).toContainText(`可离线使用 · ${records.length} 个账户`);
+		await expect(options.locator('#status')).toContainText(`可離線使用 · ${records.length} 個帳戶`);
 		const cacheIds = () =>
 			worker.evaluate(
 				async () => (await chrome.storage.local.get('offlineCache')).offlineCache?.snapshot?.data?.map((record) => record.id) || [],
@@ -333,7 +333,7 @@ for (const brand of ['chrome', 'edge']) {
 				await expect.poll(pendingSecrets).toBe(1);
 				await expect(popup.locator('.account-card')).toHaveCount(records.length);
 				await assertPreview(popup.locator('.account-card').first(), records[0]);
-				await expect(popup.locator('#status')).not.toContainText('正在连接');
+				await expect(popup.locator('#status')).not.toContainText('正在連線');
 				const firstPreviewElapsedMs = Date.now() - startedOpeningAt;
 				const screenshotPath = testInfo.outputPath('cached-popup-before-network.png');
 				await popup.screenshot({ path: screenshotPath });
@@ -357,7 +357,7 @@ for (const brand of ['chrome', 'edge']) {
 					await popup.evaluate(() => window.fixturePopupRequests.filter((message) => message.type === 'START_FLOW').length),
 				).toBeGreaterThan(firstBatchCount);
 				await last.locator('.preview-code').click();
-				await expect(popup.locator('#copy-toast')).toContainText('验证码已复制');
+				await expect(popup.locator('#copy-toast')).toContainText('驗證碼已複製');
 				// No server headers or body have been released: both first paint and a
 				// later nonce/preview batch demonstrably completed without the network.
 				expect(pendingSecrets()).toBe(1);
@@ -371,7 +371,7 @@ for (const brand of ['chrome', 'edge']) {
 				await expect(popup.locator('.account-card')).toHaveCount(records.length);
 				await assertPreview(last, records.at(-1));
 				await last.locator('.preview-code').click();
-				await expect(popup.locator('#copy-toast')).toContainText('验证码已复制');
+				await expect(popup.locator('#copy-toast')).toContainText('驗證碼已複製');
 				expect(await cacheIds()).toEqual(records.map((record) => record.id));
 			},
 		);
@@ -429,7 +429,7 @@ for (const brand of ['chrome', 'edge']) {
 						await popup.locator('#account-search').fill('alice');
 						await expect(popup.locator('.account-card')).toHaveCount(1);
 						await aliceCard.locator('.preview-code').click();
-						await expect(popup.locator('#copy-toast')).toContainText('验证码已复制');
+						await expect(popup.locator('#copy-toast')).toContainText('驗證碼已複製');
 					}
 					expect(pendingSecrets()).toBe(1);
 					releaseSecrets();
@@ -477,7 +477,7 @@ for (const brand of ['chrome', 'edge']) {
 				await expect(target.locator('#otp')).toHaveValue('');
 				releaseSecrets();
 				await expect.poll(cacheIds).toEqual([]);
-				await expect(popup.locator('#status')).toContainText('登录');
+				await expect(popup.locator('#status')).toContainText('登入');
 				await expect(popup.locator('.account-card:visible')).toHaveCount(0);
 				await expect(popup.locator('.preview-code:visible')).toHaveCount(0);
 				await expect(target.locator('#otp')).toHaveValue('');
@@ -584,7 +584,7 @@ for (const brand of ['chrome', 'edge']) {
 				// active tab before the debounced source notification refreshes its flow.
 				await target.bringToFront();
 				await expect.poll(cacheIds).toEqual([alice.id, google.id]);
-				await expect(popup.locator('#scope-all')).toHaveText('全部账户 (2)');
+				await expect(popup.locator('#scope-all')).toHaveText('所有帳戶 (2)');
 				await popup.locator('#scope-all').click();
 				await expect(popup.locator('.account-card')).toHaveCount(2);
 				const googleCard = popup.locator('.account-card[data-account-id="google"]');
@@ -794,7 +794,7 @@ for (const brand of ['chrome', 'edge']) {
 				await expect(popup.locator('.preview-code')).toHaveText(/^\d{6}$/);
 				const offlineFetches = await worker.evaluate(() => globalThis.fixtureFetchPaths.length);
 				await popup.locator('.preview-code').click();
-				await expect(popup.locator('#copy-toast')).toContainText('验证码已复制');
+				await expect(popup.locator('#copy-toast')).toContainText('驗證碼已複製');
 				await popup.close();
 				await enableTarget();
 				const target = await openTarget();
@@ -828,7 +828,7 @@ for (const brand of ['chrome', 'edge']) {
 				// mode changes (one /api/secrets request). It is queued behind the
 				// configuration change and may land after the watcher stops, so wait
 				// for its result before counting requests caused by the webpage.
-				await expect(options.locator('#status')).toHaveText('已连接 · 2 个账户');
+				await expect(options.locator('#status')).toHaveText('已連線 · 2 個帳戶');
 				const stoppedHints = await dirtyHints();
 				const stoppedFetches = await worker.evaluate(() => globalThis.fixtureFetchPaths.length);
 				await writeWebCache(resumedSource, [bob]);
@@ -882,7 +882,7 @@ for (const brand of ['chrome', 'edge']) {
 				await source.bringToFront();
 				await writeWebCache(source, [bob]);
 				await expect.poll(cacheIds, { timeout: 10000 }).toEqual([]);
-				await expect(popup.locator('#status')).toContainText('登录', { timeout: 10000 });
+				await expect(popup.locator('#status')).toContainText('登入', { timeout: 10000 });
 				await expect(target.locator('#otp')).toHaveValue('');
 				// The first clear notification can cause one reread. Once those
 				// handlers settle, repeated clearing of an empty cache must be quiet.

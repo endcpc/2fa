@@ -226,7 +226,7 @@ async function expectProjectCountdown(card) {
 	const progress = card.locator('.progress-top');
 	await expect(progress).toHaveAttribute('role', 'progressbar');
 	await expect(progress).toHaveAttribute('aria-valuemax', '30');
-	await expect(progress).toHaveAttribute('aria-valuetext', /^剩余 \d+ 秒$/);
+	await expect(progress).toHaveAttribute('aria-valuetext', /^剩餘 \d+ 秒$/);
 	const style = await progress.evaluate((element) => {
 		const track = window.getComputedStyle(element);
 		const fill = window.getComputedStyle(element.firstElementChild);
@@ -297,7 +297,7 @@ async function withExtension(browserTarget, testInfo, run) {
 		await targetPage.goto(`${targetOrigin}/target`);
 		const extensionPage = await context.newPage();
 		await extensionPage.goto(optionsUrl);
-		await expect(extensionPage.locator('#status')).toHaveText('已连接 · 1 个账户');
+		await expect(extensionPage.locator('#status')).toHaveText('已連線 · 1 個帳戶');
 		// Every configured Options page now checks automatically. Start network
 		// assertions after that successful setup so tests still measure only the
 		// fill/preview operations they exercise.
@@ -448,11 +448,11 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await trackRealTabFocus(context, sourcePage);
 			await extensionPage.bringToFront();
 			await expect.poll(optionsFocus).toMatchObject({ visibility: 'visible', focused: true });
-			await expect(extensionPage.locator('#status')).toHaveText('已连接 · 1 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('已連線 · 1 個帳戶');
 			expect(await serviceWorker.evaluate(async () => (await chrome.storage.local.get('bindings')).bindings || [])).toEqual([]);
 			await expect(extensionPage.locator('#instance-origin')).toHaveValue(sourceOrigin);
 			await expect(extensionPage.locator('#connection-editor')).toBeVisible();
-			await expect(extensionPage.locator('#connect-instance')).toHaveText('检查连接');
+			await expect(extensionPage.locator('#connect-instance')).toHaveText('檢查連線');
 			await expect(extensionPage.locator('#connection-summary')).toBeHidden();
 			await expect(extensionPage.locator('#cancel-connection')).toBeHidden();
 			await expect(extensionPage.locator('#current-instance')).toHaveAttribute('href', sourceOrigin);
@@ -469,7 +469,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await expect(extensionPage.locator('#connection-editor')).toBeVisible();
 			await extensionPage.locator('#connect-instance').click();
 			await expect.poll(() => requests.secrets.length).toBe(requestsBeforeConnect + 1);
-			await expect(extensionPage.locator('#status')).toHaveText('已连接 · 1 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('已連線 · 1 個帳戶');
 			expect(requests.secrets.at(-1).cookie).toContain('auth_token=e2e-session');
 			await expect(extensionPage.locator('#setup-guide')).toBeHidden();
 			await expect(extensionPage.locator('#connection-editor')).toBeVisible();
@@ -487,11 +487,11 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await expect(extensionPage.locator('#privacy-content')).toBeHidden();
 			await extensionPage.locator('#privacy-toggle').click();
 			await expect(extensionPage.locator('#privacy-toggle')).toHaveAttribute('aria-expanded', 'true');
-			await expect(extensionPage.locator('#privacy-content')).toContainText('账户密钥会保存在此浏览器');
+			await expect(extensionPage.locator('#privacy-content')).toContainText('帳戶金鑰會儲存在此瀏覽器');
 			await extensionPage.locator('#privacy-toggle').click();
 			await expect(extensionPage.locator('#privacy-content')).toBeHidden();
 			await extensionPage.locator('#instance-origin').fill('twofa.example.com');
-			await expect(extensionPage.locator('#connect-instance')).toHaveText('保存并连接');
+			await expect(extensionPage.locator('#connect-instance')).toHaveText('儲存並連線');
 			await expect(extensionPage.locator('#connect-instance')).toBeEnabled();
 			await expect(extensionPage.locator('#connection-summary')).toBeVisible();
 			await expect(extensionPage.locator('#current-instance')).toHaveAttribute('href', sourceOrigin);
@@ -499,15 +499,15 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await saveScreenshot(extensionPage, testInfo, 'connection-address-draft');
 			await extensionPage.locator('#cancel-connection').click();
 			await expect(extensionPage.locator('#instance-origin')).toHaveValue(sourceOrigin);
-			await expect(extensionPage.locator('#status')).toHaveText('已连接 · 1 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('已連線 · 1 個帳戶');
 
 			await context.clearCookies();
 			await extensionPage.locator('#connect-instance').click();
 			await expect(extensionPage.locator('#status')).toHaveAttribute('data-tone', 'error');
-			await expect(extensionPage.locator('#status')).toContainText('登录');
-			await expect(extensionPage.locator('#connect-instance')).toHaveText('检查连接');
-			await expect(extensionPage.locator('#open-instance')).toHaveText('去登录');
-			await expect(extensionPage.locator('#login-next-step')).toContainText('登录完成后回到此页');
+			await expect(extensionPage.locator('#status')).toContainText('登入');
+			await expect(extensionPage.locator('#connect-instance')).toHaveText('檢查連線');
+			await expect(extensionPage.locator('#open-instance')).toHaveText('前往登入');
+			await expect(extensionPage.locator('#login-next-step')).toContainText('登入完成後返回此頁');
 			await expect(extensionPage.locator('#check-instance')).toBeVisible();
 			await expect(extensionPage.locator('#import-offline')).toBeHidden();
 			await expect(extensionPage.locator('#login-next-step')).toBeVisible();
@@ -518,7 +518,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await sourcePage.goto(`${sourceOrigin}/source?after-login=1`);
 			await extensionPage.bringToFront();
 			await expect.poll(optionsFocus).toMatchObject({ visibility: 'visible', focused: true });
-			await expect(extensionPage.locator('#status')).toHaveText('已连接 · 1 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('已連線 · 1 個帳戶');
 			expect((await optionsFocus()).events).toEqual(
 				expect.arrayContaining([
 					expect.objectContaining({ type: 'blur', focused: false, trusted: true }),
@@ -543,14 +543,14 @@ for (const browserTarget of ['chrome', 'edge']) {
 		await withExtension(browserTarget, testInfo, async ({ context, extensionPage, serviceWorker }) => {
 			await expect(extensionPage.locator('#connection-editor')).toBeVisible();
 			await extensionPage.locator('#offline-enabled').check();
-			await expect(extensionPage.locator('#status')).toHaveText('可离线使用 · 1 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('可離線使用 · 1 個帳戶');
 			await expect(extensionPage.locator('#connection-editor')).toBeVisible();
 			expect(await serviceWorker.evaluate(async () => (await chrome.storage.local.get('offlineInstances')).offlineInstances)).toEqual([
 				sourceOrigin,
 			]);
 			expect(await serviceWorker.evaluate(async () => Boolean((await chrome.storage.local.get('offlineCache')).offlineCache))).toBe(true);
 			await extensionPage.reload();
-			await expect(extensionPage.locator('#status')).toHaveText('可离线使用 · 1 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('可離線使用 · 1 個帳戶');
 			await expect(extensionPage.locator('#offline-enabled')).toBeChecked();
 			await context.setOffline(true);
 			await serviceWorker.evaluate(() => {
@@ -563,7 +563,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 				};
 			});
 			await extensionPage.locator('#offline-enabled').uncheck();
-			await expect(extensionPage.locator('#status')).toHaveText('已关闭离线使用，本地密钥已清除');
+			await expect(extensionPage.locator('#status')).toHaveText('已關閉離線使用，本機金鑰已清除');
 			await expect(extensionPage.locator('#offline-enabled')).not.toBeChecked();
 			await expect(extensionPage.locator('#open-instance')).toBeHidden();
 			const state = await serviceWorker.evaluate(async () => ({
@@ -583,11 +583,11 @@ for (const browserTarget of ['chrome', 'edge']) {
 	}, testInfo) => {
 		await withExtension(browserTarget, testInfo, async ({ extensionPage, serviceWorker }) => {
 			await extensionPage.locator('#offline-enabled').check();
-			await expect(extensionPage.locator('#status')).toHaveText('可离线使用 · 1 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('可離線使用 · 1 個帳戶');
 			const before = await serviceWorker.evaluate(() => chrome.storage.local.get(['settings', 'offlineInstances', 'offlineCache']));
 			const previousRequests = requests.secrets.length;
 			await extensionPage.locator('#instance-origin').fill('https://unsaved.example');
-			await expect(extensionPage.locator('#connect-instance')).toHaveText('保存并连接');
+			await expect(extensionPage.locator('#connect-instance')).toHaveText('儲存並連線');
 			await expect(extensionPage.locator('#connection-summary')).toBeVisible();
 			await expect(extensionPage.locator('#current-instance')).toHaveAttribute('href', sourceOrigin);
 			await expect(extensionPage.locator('#connect-instance')).toBeEnabled();
@@ -600,13 +600,13 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await extensionPage.locator('#cancel-connection').click();
 			await expect(extensionPage.locator('#connection-editor')).toBeVisible();
 			await expect(extensionPage.locator('#instance-origin')).toBeFocused();
-			await expect(extensionPage.locator('#connect-instance')).toHaveText('检查连接');
+			await expect(extensionPage.locator('#connect-instance')).toHaveText('檢查連線');
 			await expect(extensionPage.locator('#connection-summary')).toBeHidden();
 			await expect(extensionPage.locator('#cancel-connection')).toBeHidden();
 			await expect(extensionPage.locator('#current-instance')).toHaveAttribute('href', sourceOrigin);
 			await expect(extensionPage.locator('#instance-origin')).toHaveValue(sourceOrigin);
 			await expect(extensionPage.locator('#offline-enabled')).toBeChecked();
-			await expect(extensionPage.locator('#status')).toHaveText('可离线使用 · 1 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('可離線使用 · 1 個帳戶');
 			expect(await serviceWorker.evaluate(async () => (await chrome.storage.local.get('settings')).settings.instanceOrigin)).toBe(
 				sourceOrigin,
 			);
@@ -618,7 +618,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 	}, testInfo) => {
 		await withExtension(browserTarget, testInfo, async ({ extensionId, extensionPage, sourcePage, serviceWorker }) => {
 			await extensionPage.goto(`chrome-extension://${extensionId}/popup.html`);
-			await expect(extensionPage.locator('#target-origin')).toHaveText('当前页面仅支持复制');
+			await expect(extensionPage.locator('#target-origin')).toHaveText('目前頁面僅支援複製');
 			await expect(extensionPage.locator('#account-section')).toBeVisible();
 			await activateTarget(extensionPage);
 			clockAnchor = { serverTimeMs: Math.floor(Date.now() / 30_000) * 30_000 + 23000, wallTimeMs: Date.now() };
@@ -662,17 +662,17 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await expect(extensionPage.locator('#retry')).toBeEnabled();
 			await extensionPage.locator('#retry').evaluate((button) => button.click());
 			await expect(extensionPage.locator('#open-source')).toBeVisible();
-			await expect(extensionPage.locator('#status')).toContainText('登录已失效');
+			await expect(extensionPage.locator('#status')).toContainText('登入已失效');
 			expect((await browserState()).sources).toHaveLength(0);
 			expect((await browserState()).active).toBe(`${targetOrigin}/target`);
 			await expect(extensionPage.locator('#retry')).toBeEnabled();
 			await extensionPage.locator('#retry').evaluate((button) => button.click());
-			await expect(extensionPage.locator('#status')).toContainText('登录已失效');
+			await expect(extensionPage.locator('#status')).toContainText('登入已失效');
 			expect((await browserState()).sources).toHaveLength(0);
 			await expect(extensionPage.locator('#open-source')).toBeEnabled();
 			await extensionPage.locator('#open-source').evaluate((button) => button.click());
 			await expect.poll(async () => (await browserState()).sources.length).toBe(1);
-			await expect(extensionPage.locator('#status')).toContainText('回到目标网站重试');
+			await expect(extensionPage.locator('#status')).toContainText('回到目標網站重試');
 			const sourceId = (await browserState()).sources[0].id;
 			await activateTarget(extensionPage);
 			await expect(extensionPage.locator('#open-source')).toBeEnabled();
@@ -687,7 +687,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 	}, testInfo) => {
 		await withExtension(browserTarget, testInfo, async ({ context, extensionPage, extensionId, serviceWorker }) => {
 			await extensionPage.goto(`chrome-extension://${extensionId}/popup.html`);
-			await expect(extensionPage.locator('#target-origin')).toHaveText('当前页面仅支持复制');
+			await expect(extensionPage.locator('#target-origin')).toHaveText('目前頁面僅支援複製');
 			await expect(extensionPage.locator('#account-section')).toBeVisible();
 			await activateTarget(extensionPage);
 			const sourceId = await serviceWorker.evaluate(async (origin) => {
@@ -698,7 +698,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await expect(extensionPage.locator('#retry')).toBeEnabled();
 			await extensionPage.locator('#retry').evaluate((button) => button.click());
 			await expect(extensionPage.locator('#open-source')).toBeVisible();
-			await expect(extensionPage.locator('#status')).toContainText('登录已失效');
+			await expect(extensionPage.locator('#status')).toContainText('登入已失效');
 			expect(await serviceWorker.evaluate(async (id) => (await chrome.tabs.get(id)).active, sourceId)).toBe(false);
 			await expect(extensionPage.locator('#open-source')).toBeEnabled();
 			await extensionPage.locator('#open-source').evaluate((button) => button.click());
@@ -723,7 +723,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			extraAccounts = [{ id: 'icon', name: 'GitHub', account: 'icon@example.com', secret: TEST_SECRET, type: 'TOTP' }];
 			await extensionPage.setViewportSize({ width: 380, height: 600 });
 			await extensionPage.goto(`chrome-extension://${extensionId}/popup.html`);
-			await expect(extensionPage.locator('#target-origin')).toHaveText('当前页面仅支持复制');
+			await expect(extensionPage.locator('#target-origin')).toHaveText('目前頁面僅支援複製');
 			await expect(extensionPage.locator('#account-section')).toBeVisible();
 			await activateTarget(extensionPage);
 			await extensionPage.locator('#retry').evaluate((button) => button.click());
@@ -755,7 +755,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			}));
 			await extensionPage.setViewportSize({ width: 380, height: 600 });
 			await extensionPage.goto(`chrome-extension://${extensionId}/popup.html`);
-			await expect(extensionPage.locator('#target-origin')).toHaveText('当前页面仅支持复制');
+			await expect(extensionPage.locator('#target-origin')).toHaveText('目前頁面僅支援複製');
 			await expect(extensionPage.locator('#account-section')).toBeVisible();
 			const viewCards = extensionPage.locator('.account-card');
 			await expect(viewCards).toHaveCount(5);
@@ -767,7 +767,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 				await expect(viewCards.nth(index).locator(':focus-visible')).toHaveCount(0);
 				if (index === 0) {
 					await extensionPage.keyboard.press('Enter');
-					await expect(extensionPage.locator('#copy-toast')).toHaveText('验证码已复制');
+					await expect(extensionPage.locator('#copy-toast')).toHaveText('驗證碼已複製');
 				}
 			}
 			await expect(viewCards.last().locator('.preview-code')).toHaveText(/^\d{6}$/);
@@ -798,7 +798,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 				});
 			const lightBorder = { width: '2px', offset: '3px', style: 'solid', color: 'rgb(15, 108, 189)' };
 			await expectReadableText(extensionPage.locator('#open-options'));
-			await expect(extensionPage.locator('#account-search')).toHaveAttribute('title', '↑↓ 切换 · Enter 填充');
+			await expect(extensionPage.locator('#account-search')).toHaveAttribute('title', '↑↓ 切換 · Enter 填入');
 			expect(await ring()).toEqual(lightBorder);
 			expect(await card.boundingBox()).toEqual(cardBounds);
 			const clearance = await card.evaluate((node) => {
@@ -865,24 +865,24 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await extensionPage.mouse.up();
 			expect((await ring()).style).toBe('none');
 			await expect(extensionPage.locator('#copy-toast')).toBeVisible();
-			await expect(extensionPage.locator('#copy-toast')).toHaveText('验证码已复制');
+			await expect(extensionPage.locator('#copy-toast')).toHaveText('驗證碼已複製');
 			await expect(extensionPage.locator('#copy-toast')).toBeHidden({ timeout: 3000 });
 			// The card's border/padding is also a copy target.
 			await card.click({ position: { x: 10, y: 16 } });
 			await expect(extensionPage.locator('#copy-toast')).toBeVisible();
-			await expect(extensionPage.locator('#copy-toast')).toHaveText('验证码已复制');
+			await expect(extensionPage.locator('#copy-toast')).toHaveText('驗證碼已複製');
 			await expect(extensionPage.locator('#copy-toast')).toBeHidden({ timeout: 3000 });
 			const statusBefore = await extensionPage.locator('#status').textContent();
 			await card.locator('.preview-code').click();
 			await expect(extensionPage.locator('#copy-toast')).toBeVisible();
-			await expect(extensionPage.locator('#copy-toast')).toHaveText('验证码已复制');
+			await expect(extensionPage.locator('#copy-toast')).toHaveText('驗證碼已複製');
 			await expect(extensionPage.locator('#copy-toast')).toHaveCSS('opacity', '1');
 			await expect(extensionPage.locator('#status')).toHaveText(statusBefore);
 			expect((await ring()).style).toBe('none');
 			await saveScreenshot(extensionPage, testInfo, 'copy-toast');
 			await expect(extensionPage.locator('#copy-toast')).toBeHidden({ timeout: 3000 });
 			await card.locator('.preview-next-code').click();
-			await expect(extensionPage.locator('#copy-toast')).toHaveText('下一组验证码已复制');
+			await expect(extensionPage.locator('#copy-toast')).toHaveText('下一組驗證碼已複製');
 			await expect(extensionPage.locator('#copy-toast')).toBeVisible();
 			await expect(extensionPage.locator('#copy-toast')).toHaveCSS('opacity', '1');
 			const toastLayout = await extensionPage.locator('#copy-toast-message').evaluate((element) => {
@@ -909,7 +909,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 		await withExtension(browserTarget, testInfo, async ({ extensionId, extensionPage, targetPage, serviceWorker }) => {
 			await extensionPage.setViewportSize({ width: 380, height: 580 });
 			await extensionPage.goto(`chrome-extension://${extensionId}/popup.html`);
-			await expect(extensionPage.locator('#target-origin')).toHaveText('当前页面仅支持复制');
+			await expect(extensionPage.locator('#target-origin')).toHaveText('目前頁面僅支援複製');
 			await expect(extensionPage.locator('#account-section')).toBeVisible();
 			await activateTarget(extensionPage);
 			clockAnchor = { serverTimeMs: Math.floor(Date.now() / 30_000) * 30_000 + 23000, wallTimeMs: Date.now() };
@@ -925,7 +925,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await expect(card.locator('.preview-next-code')).toHaveText(/^\d{6}$/);
 			const futureCode = await card.locator('.preview-next-code').textContent();
 			expect(futureCode).not.toBe(initialCode);
-			await expect(card.locator('.preview-next-time')).toHaveText(/秒后生效$/);
+			await expect(card.locator('.preview-next-time')).toHaveText(/秒後生效$/);
 			await card.locator('.account-fill').evaluate((button) => button.focus());
 			const countdownBefore = await card.locator('.progress-top').getAttribute('aria-valuenow');
 			await expect(card.locator('.progress-top')).not.toHaveAttribute('aria-valuenow', countdownBefore);
@@ -972,7 +972,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			}));
 			await extensionPage.setViewportSize({ width: 380, height: 600 });
 			await extensionPage.goto(`chrome-extension://${extensionId}/popup.html`);
-			await expect(extensionPage.locator('#target-origin')).toHaveText('当前页面仅支持复制');
+			await expect(extensionPage.locator('#target-origin')).toHaveText('目前頁面僅支援複製');
 			await expect(extensionPage.locator('#account-section')).toBeVisible();
 			await activateTarget(extensionPage);
 			await extensionPage.locator('#retry').evaluate((button) => button.click());
@@ -1031,14 +1031,14 @@ for (const browserTarget of ['chrome', 'edge']) {
 			];
 			await extensionPage.setViewportSize({ width: 380, height: 500 });
 			await extensionPage.goto(`chrome-extension://${extensionId}/popup.html`);
-			await expect(extensionPage.locator('#target-origin')).toHaveText('当前页面仅支持复制');
+			await expect(extensionPage.locator('#target-origin')).toHaveText('目前頁面僅支援複製');
 			await expect(extensionPage.locator('#account-section')).toBeVisible();
 			await expect(extensionPage.locator('.account-fill').first()).toBeDisabled();
 			await expect(extensionPage.locator('.preview-code').first()).toHaveText(/^\d{6}$/);
 			await activateTarget(extensionPage);
 			await extensionPage.locator('#retry').evaluate((button) => button.click());
 			await expect(extensionPage.locator('.account-card')).toHaveCount(2);
-			const search = extensionPage.getByPlaceholder('搜索服务或账户名称');
+			const search = extensionPage.getByPlaceholder('搜尋服務或帳戶名稱');
 			await expect(search).toBeEnabled();
 			const enterQuery = (query) =>
 				search.evaluate((input, value) => {
@@ -1054,7 +1054,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await expect(extensionPage.locator('.account-card')).toHaveCount(0);
 			await enterQuery('TEST@');
 			await expect(extensionPage.locator('.account-card')).toHaveAttribute('data-account-id', 'e2e-account');
-			await enterQuery('其他服务');
+			await enterQuery('其他服務');
 			await expect(extensionPage.locator('.account-card')).toHaveAttribute('data-account-id', 'e2e-account');
 			await extensionPage.locator('#account-search-clear').evaluate((button) => button.click());
 			await expect(search).toHaveValue('');
@@ -1206,7 +1206,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 	}, testInfo) => {
 		await withExtension(browserTarget, testInfo, async ({ extensionId, targetPage, extensionPage }) => {
 			await expect(extensionPage.locator('#instance-origin')).toHaveValue(sourceOrigin);
-			await expect(extensionPage.locator('#status')).toHaveText('已连接 · 1 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('已連線 · 1 個帳戶');
 			await saveScreenshot(extensionPage, testInfo, 'options-connected');
 			await extensionPage.emulateMedia({ colorScheme: 'dark' });
 			for (const selector of ['#instance-origin', '#instance-form .primary-button']) {
@@ -1230,7 +1230,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await extensionPage.goto(`chrome-extension://${extensionId}/popup.html`);
 			// A popup opened as a normal tab initially targets itself. Retry after
 			// making the login tab active, preserving actual popup script/DOM code.
-			await expect(extensionPage.locator('#target-origin')).toHaveText('当前页面仅支持复制');
+			await expect(extensionPage.locator('#target-origin')).toHaveText('目前頁面僅支援複製');
 			await expect(extensionPage.locator('#account-section')).toBeVisible();
 			await expect(extensionPage.locator('.account-fill').first()).toBeDisabled();
 			await expect(extensionPage.locator('.preview-code').first()).toHaveText(/^\d{6}$/);
@@ -1245,7 +1245,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await expect(extensionPage.locator('#actions')).toBeHidden();
 			await expect(extensionPage.locator('#status')).toBeHidden();
 			await expect(extensionPage.locator('.search-label')).toHaveCount(0);
-			await expect(extensionPage.getByRole('searchbox', { name: '搜索服务或账户名称' })).toBeVisible();
+			await expect(extensionPage.getByRole('searchbox', { name: '搜尋服務或帳戶名稱' })).toBeVisible();
 			await saveScreenshot(extensionPage, testInfo, 'popup-accounts');
 			await extensionPage.locator('#remember-binding').evaluate((checkbox) => {
 				checkbox.checked = true;
@@ -1358,7 +1358,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 				},
 			];
 			await extensionPage.goto(`chrome-extension://${extensionId}/popup.html`);
-			await expect(extensionPage.locator('#account-warning')).toContainText('已跳过 1 个重复或不兼容的账户');
+			await expect(extensionPage.locator('#account-warning')).toContainText('已略過 1 個重複或不相容的帳戶');
 			await expect(extensionPage.locator('#account-warning')).toContainText('Legacy account');
 			await expect(extensionPage.locator('.account-card')).toHaveCount(1);
 			await expect(extensionPage.locator('.preview-code')).toHaveText(/^\d{6}$/);
@@ -1426,7 +1426,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await expect(extensionPage.locator('#binding-search')).toHaveCSS('outline-color', 'rgb(98, 171, 245)');
 			await extensionPage.locator('#binding-search').fill('missing');
 			await expect(extensionPage.locator('.binding-item')).toHaveCount(0);
-			await expect(extensionPage.locator('#clear-site-search')).toHaveAccessibleName('清空搜索');
+			await expect(extensionPage.locator('#clear-site-search')).toHaveAccessibleName('清空搜尋');
 			await extensionPage.locator('#clear-site-search').click();
 			await expect(extensionPage.locator('#binding-search')).toHaveValue('');
 			await expect(extensionPage.locator('.binding-item')).toHaveCount(5);
@@ -1488,20 +1488,20 @@ for (const browserTarget of ['chrome', 'edge']) {
 				expect(response.ok, response.error?.message).toBe(true);
 			}
 			await extensionPage.reload();
-			await expect(extensionPage.locator('#status')).toHaveText('已连接 · 2 个账户');
+			await expect(extensionPage.locator('#status')).toHaveText('已連線 · 2 個帳戶');
 			const sites = extensionPage.locator('#site-list > .site-card');
 			const both = extensionPage.locator(`.site-card[data-origin="${targetOrigin}"]`);
 			const authorizedOnly = extensionPage.locator(`.site-card[data-origin="${authorizedOnlyOrigin}"]`);
 			const rememberedOnly = extensionPage.locator(`.site-card[data-origin="${rememberedOnlyOrigin}"]`);
 			await expect(sites).toHaveCount(3);
-			await expect(extensionPage.locator('#site-count')).toHaveText('3 个网站');
+			await expect(extensionPage.locator('#site-count')).toHaveText('3 個網站');
 			await expect(extensionPage.locator('#site-search-wrapper')).toBeHidden();
 			await expect(both.locator('.binding-item')).toHaveCount(2);
-			await expect(both.locator('.site-autofill-state')).toHaveText('自动填充已开启');
+			await expect(both.locator('.site-autofill-state')).toHaveText('自動填入已開啟');
 			await expect(authorizedOnly.locator('.binding-item')).toHaveCount(0);
 			await expect(authorizedOnly.locator('.autofill-disable')).toBeVisible();
 			await expect(rememberedOnly.locator('.binding-account')).toContainText('test@example.com');
-			await expect(rememberedOnly.locator('.site-autofill-state')).toHaveText('自动填充未开启');
+			await expect(rememberedOnly.locator('.site-autofill-state')).toHaveText('自動填入未開啟');
 			await expect(rememberedOnly.locator('.autofill-disable')).toHaveCount(0);
 			await saveScreenshot(extensionPage, testInfo, 'website-settings-light');
 			await extensionPage.emulateMedia({ colorScheme: 'dark' });
@@ -1523,7 +1523,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await both.locator('.site-autofill-path[data-path="/login"] .autofill-disable').click();
 			await expect(both.locator('.site-autofill-path')).toHaveCount(1);
 			await expect(both.locator('.site-path')).toHaveText('/second');
-			await expect(both.locator('.site-autofill-state')).toHaveText('自动填充已开启');
+			await expect(both.locator('.site-autofill-state')).toHaveText('自動填入已開啟');
 			await expect(both.locator('.binding-item')).toHaveCount(2);
 			const remaining = await serviceWorker.evaluate(() => chrome.storage.local.get('autofillSites'));
 			expect(remaining.autofillSites).toContainEqual({ instanceOrigin: sourceOrigin, targetOrigin, targetPath: '/second' });
@@ -1543,7 +1543,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await both.locator('.binding-item').filter({ hasText: 'test@example.com' }).locator('.binding-forget').click();
 			await expect(both.locator('.binding-item')).toHaveCount(1);
 			await expect(both.locator('.binding-account')).toContainText('backup@example.com');
-			await expect(both.locator('.site-autofill-state')).toHaveText('自动填充已开启');
+			await expect(both.locator('.site-autofill-state')).toHaveText('自動填入已開啟');
 			expect(await serviceWorker.evaluate(() => chrome.permissions.contains({ origins: ['http://127.0.0.1/*'] }))).toBe(true);
 			let stored = await serviceWorker.evaluate(() => chrome.storage.local.get(['bindings', 'autofillSites']));
 			expect(stored.autofillSites).toEqual(
@@ -1554,7 +1554,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 				]),
 			);
 			await both.locator('.autofill-disable').click();
-			await expect(both.locator('.site-autofill-state')).toHaveText('自动填充未开启');
+			await expect(both.locator('.site-autofill-state')).toHaveText('自動填入未開啟');
 			await expect(both.locator('.binding-account')).toContainText('backup@example.com');
 			stored = await serviceWorker.evaluate(() => chrome.storage.local.get(['bindings', 'autofillSites']));
 			expect(stored.autofillSites).toEqual([
@@ -1572,7 +1572,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await both.locator('.binding-forget').click();
 			await expect(both).toHaveCount(0);
 			await expect(rememberedOnly).toBeVisible();
-			await expect(extensionPage.locator('#site-count')).toHaveText('1 个网站');
+			await expect(extensionPage.locator('#site-count')).toHaveText('1 個網站');
 			stored = await serviceWorker.evaluate(() => chrome.storage.local.get(['bindings', 'autofillSites']));
 			expect(stored.autofillSites).toEqual([{ instanceOrigin: otherInstance, targetOrigin, targetPath: '/login' }]);
 			expect(stored.bindings).toEqual([

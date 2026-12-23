@@ -201,8 +201,8 @@ async function queueEntries(page) {
 }
 
 async function enqueueAdd(page, name) {
-	await page.getByRole('button', { name: '打开操作菜单', exact: true }).click();
-	await page.locator('#actionSubmenu').getByRole('button', { name: /添加/ }).click();
+	await page.getByRole('button', { name: '開啟操作選單', exact: true }).click();
+	await page.locator('#actionSubmenu').getByRole('button', { name: /新增/ }).click();
 	await page.locator('#secretName').fill(name);
 	await page.locator('#secretService').fill('offline@example.test');
 	await page.locator('#secretKey').fill(SEED);
@@ -212,8 +212,8 @@ async function enqueueAdd(page, name) {
 
 async function enqueueEdit(page) {
 	const card = page.locator('.secret-card').filter({ hasText: 'Existing account' });
-	await card.getByRole('button', { name: '账户操作', exact: true }).click();
-	await card.getByRole('button', { name: '编辑', exact: true }).click();
+	await card.getByRole('button', { name: '帳號操作', exact: true }).click();
+	await card.getByRole('button', { name: '編輯', exact: true }).click();
 	await page.locator('#secretName').fill('Edited while offline');
 	await page.locator('#submitBtn').click();
 	await expect(page.locator('#secretModal')).toBeHidden();
@@ -269,7 +269,7 @@ test('real service worker pauses offline add/edit on 401, resumes on login, and 
 
 		fixture.state.expired = true;
 		await context.setOffline(false);
-		await expect(page.locator('#offlineQueueSummary')).toHaveText('有更改等待登录后同步');
+		await expect(page.locator('#offlineQueueSummary')).toHaveText('有變更等待登入後同步');
 		await expect.poll(async () => (await queueEntries(page)).some((item) => item.status === 'awaiting_auth')).toBe(true);
 		// The replay's login pause is confirmed with an account read: the expired
 		// session clears cached codes exactly like an online 401, keeping the queue.
@@ -293,7 +293,7 @@ test('real service worker pauses offline add/edit on 401, resumes on login, and 
 		await page.locator('#loginToken').fill(PASSWORD);
 		await page
 			.locator('#loginForm')
-			.getByRole('button', { name: /登录|验证/ })
+			.getByRole('button', { name: /登入|驗證/ })
 			.click();
 		await expect.poll(async () => (await queueEntries(page)).length).toBe(0);
 		expect(fixture.state.loginCount).toBe(1);
@@ -314,14 +314,14 @@ test('real service worker pauses offline add/edit on 401, resumes on login, and 
 		await expect.poll(async () => (await queueEntries(page)).map((item) => item.status)).toEqual(['failed', 'failed']);
 		await page.locator('#offlineQueueToggle').click();
 		const cancel = page.locator('#offlineQueueList li').filter({ hasText: 'Cancel this change' });
-		await cancel.getByRole('button', { name: '取消更改', exact: true }).click();
+		await cancel.getByRole('button', { name: '取消變更', exact: true }).click();
 		await page.locator('#confirmDialogConfirm').click();
 		await expect.poll(async () => (await queueEntries(page)).length).toBe(1);
 		fixture.state.writeStatus = 200;
 		await page
 			.locator('#offlineQueueList li')
 			.filter({ hasText: 'Retry this change' })
-			.getByRole('button', { name: '重试', exact: true })
+			.getByRole('button', { name: '重試', exact: true })
 			.click();
 		await expect.poll(async () => (await queueEntries(page)).length).toBe(0);
 		expect(fixture.state.records.some((item) => item.name === 'Retry this change')).toBe(true);
@@ -346,12 +346,12 @@ test('real service worker stops a rejected offline change at once and reopens it
 		await page.goto(fixture.origin);
 		await expect(page.locator('.secret-card').filter({ hasText: 'Existing account' })).toBeVisible();
 		await expect(page.locator('.secret-card')).toHaveCount(1);
-		await expect(page.locator('#emptyState')).not.toContainText('账户数据暂时无法读取');
+		await expect(page.locator('#emptyState')).not.toContainText('暫時無法讀取帳戶資料');
 		await reloadUnderWorker(page);
 
 		await context.setOffline(true);
-		await page.getByRole('button', { name: '打开操作菜单', exact: true }).click();
-		await page.locator('#actionSubmenu').getByRole('button', { name: /添加/ }).click();
+		await page.getByRole('button', { name: '開啟操作選單', exact: true }).click();
+		await page.locator('#actionSubmenu').getByRole('button', { name: /新增/ }).click();
 		await page.locator('#secretName').fill('N'.repeat(51));
 		await page.locator('#secretKey').fill(SEED);
 		await page.locator('#submitBtn').click();
@@ -373,7 +373,7 @@ test('real service worker stops a rejected offline change at once and reopens it
 		await expect(row.locator('.offline-queue-reason')).toHaveText('原因：Synthetic write failure');
 
 		fixture.state.writeStatus = 200;
-		await row.getByRole('button', { name: '编辑后重试', exact: true }).click();
+		await row.getByRole('button', { name: '編輯後重試', exact: true }).click();
 		await expect(page.locator('#secretModal')).toBeVisible();
 		await expect(page.locator('#secretName')).toHaveValue('Rejected by server');
 		await expect(page.locator('#secretKey')).toHaveValue(SEED);
