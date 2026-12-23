@@ -361,7 +361,7 @@ for (const browserTarget of ['chrome', 'edge']) {
 			await expect(extensionPage.locator('.account-fill').first()).toBeEnabled();
 			// This checks the shared popup layout in Chromium. Native Android
 			// popup behavior is verified separately on the target browsers.
-			for (const language of ['zh-CN', 'en', 'de']) {
+			for (const language of ['zh-TW', 'en', 'de']) {
 				await extensionPage.evaluate((preference) => chrome.runtime.sendMessage({ type: 'SAVE_LANGUAGE', preference }), language);
 				await expect(extensionPage.locator('html')).toHaveAttribute('lang', language);
 				for (const viewport of [
